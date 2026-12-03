@@ -23,7 +23,7 @@ model DataCategory {
 }
 
 model DataRequirement {
-  dataCategoryId String          @unique @map("data_category_id") @db.UniqueIdentifier
+  dataCategoryId String          @map("data_category_id") @db.UniqueIdentifier
   id             String          @id @db.UniqueIdentifier
   frequencyCode  String          @map("frequency_code") @db.VarChar(32)
   name           String          @db.VarChar(500)
@@ -91,6 +91,8 @@ model Account {
   departmentAssignments    DepartmentHistory[]   @relation("DepartmentHistoryAssigner")
   actionLogs               ActionLog[]
   departmentPicAssignments DepartmentPic[]       @relation("DepartmentPicAssigner")
+  submissionsSubmitted     DataSubmission[]      @relation("DataSubmissionSubmitter")
+  submissionsReviewed      DataSubmission[]      @relation("DataSubmissionReviewer")
   departmentsCreated      Department[]          @relation("DepartmentCreator")
   departmentsUpdated      Department[]          @relation("DepartmentUpdater")
 
@@ -161,14 +163,18 @@ model DataSubmission {
   id                String          @id @db.UniqueIdentifier
   dataRequirementId String          @map("data_requirement_id") @db.UniqueIdentifier
   periodId          String          @map("period_id") @db.UniqueIdentifier
+  accountIdSubmitter String          @map("account_id_submitter") @db.UniqueIdentifier
+  accountIdReviewer  String?         @map("account_id_reviewer") @db.UniqueIdentifier
   status            String          @default("hold") @db.VarChar(8)
   reviewerMessage   String?         @map("reviewer_message") @db.VarChar(255)
   reviewedAt        DateTime?       @map("reviewed_at") @db.DateTime2
   createdAt         DateTime        @map("created_at") @db.DateTime2
   updatedAt         DateTime        @map("updated_at") @db.DateTime2
   deletedAt         DateTime?       @map("deleted_at") @db.DateTime2
-  requirement       DataRequirement @relation(fields: [dataRequirementId], references: [dataCategoryId], onDelete: NoAction, onUpdate: NoAction)
+  requirement       DataRequirement @relation(fields: [dataRequirementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   period            Period          @relation(fields: [periodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  submitter         Account         @relation("DataSubmissionSubmitter", fields: [accountIdSubmitter], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reviewer          Account?        @relation("DataSubmissionReviewer", fields: [accountIdReviewer], references: [id], onDelete: NoAction, onUpdate: NoAction)
   dataEntry         DataEntry?
   scoringResults    ScoringResult[]
 

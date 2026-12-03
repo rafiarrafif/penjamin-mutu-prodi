@@ -1,12 +1,13 @@
+'use client'
+
 import {
   createContext,
   useCallback,
   useContext,
   useMemo,
-  useState
-  
+  useState,
+  type ReactNode,
 } from 'react'
-import type {ReactNode} from 'react';
 
 export type ToastVariant = 'success' | 'error' | 'info' | 'warning'
 

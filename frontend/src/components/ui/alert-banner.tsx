@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 
 export function InfoBanner({
   title,
   children,
-  className = '',
+  className,
 }: {
   title?: string
   children: ReactNode
@@ -11,10 +12,13 @@ export function InfoBanner({
 }) {
   return (
     <div
-      className={`rounded-[6px] bg-surface-subtle px-3.5 py-2.5 text-[12.5px] leading-relaxed text-ink-secondary ${className}`}
+      className={cn(
+        'rounded-[6px] border border-[#E2E9EE] bg-surface-readonly px-3.5 py-3 text-[12px] leading-relaxed text-[#6E7E8A]',
+        className,
+      )}
     >
       {title && (
-        <strong className="mb-0.5 block text-[12px] font-semibold text-ink-primary">
+        <strong className="mb-0.5 block text-[11.5px] font-bold text-ink-secondary">
           {title}
         </strong>
       )}
@@ -26,7 +30,7 @@ export function InfoBanner({
 export function DangerBanner({
   title,
   children,
-  className = '',
+  className,
 }: {
   title?: string
   children: ReactNode
@@ -35,10 +39,13 @@ export function DangerBanner({
   return (
     <div
       role="alert"
-      className={`rounded-[6px] border border-danger-border bg-danger-soft px-3.5 py-2.5 text-[12.5px] leading-relaxed text-danger-text ${className}`}
+      className={cn(
+        'rounded-[6px] border border-danger-border bg-danger-soft px-3.5 py-3 text-[12px] leading-relaxed text-danger-text',
+        className,
+      )}
     >
       {title && (
-        <strong className="mb-0.5 block text-[12px] font-semibold">
+        <strong className="mb-0.5 block text-[11.5px] font-bold">
           ! {title}
         </strong>
       )}
@@ -50,7 +57,7 @@ export function DangerBanner({
 export function SuccessBanner({
   title,
   children,
-  className = '',
+  className,
 }: {
   title?: string
   children: ReactNode
@@ -59,10 +66,13 @@ export function SuccessBanner({
   return (
     <div
       role="status"
-      className={`rounded-[6px] border border-[#ABEFC6] bg-success-soft px-3.5 py-2.5 text-[12.5px] leading-relaxed text-success-text ${className}`}
+      className={cn(
+        'rounded-[6px] border border-success-border bg-success-soft px-3.5 py-3 text-[12px] leading-relaxed text-success-text',
+        className,
+      )}
     >
       {title && (
-        <strong className="mb-0.5 block text-[12px] font-semibold">
+        <strong className="mb-0.5 block text-[11.5px] font-bold">
           [OK] {title}
         </strong>
       )}

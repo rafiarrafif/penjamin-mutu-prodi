@@ -1,4 +1,5 @@
 import type { HTMLAttributes, ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   variant?: 'default' | 'tinted' | 'subtle' | 'danger'
@@ -23,20 +24,18 @@ const PADDING_STYLES = {
 export function Card({
   variant = 'default',
   padding = 'md',
-  className = '',
+  className,
   children,
   ...props
 }: CardProps) {
   return (
     <div
-      className={[
+      className={cn(
         'rounded-[8px]',
         VARIANT_STYLES[variant],
         PADDING_STYLES[padding],
         className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      )}
       {...props}
     >
       {children}
@@ -45,7 +44,7 @@ export function Card({
 }
 
 export function CardTitle({
-  className = '',
+  className,
   children,
 }: {
   className?: string
@@ -53,7 +52,10 @@ export function CardTitle({
 }) {
   return (
     <h2
-      className={`text-[14.5px] font-semibold leading-snug tracking-[-0.01em] text-ink-primary ${className}`}
+      className={cn(
+        'text-[14.5px] font-semibold leading-snug tracking-[-0.01em] text-ink-primary',
+        className,
+      )}
     >
       {children}
     </h2>
@@ -61,14 +63,14 @@ export function CardTitle({
 }
 
 export function CardDescription({
-  className = '',
+  className,
   children,
 }: {
   className?: string
   children: ReactNode
 }) {
   return (
-    <p className={`text-[12.5px] leading-relaxed text-ink-muted ${className}`}>
+    <p className={cn('text-[12.5px] leading-relaxed text-ink-muted', className)}>
       {children}
     </p>
   )

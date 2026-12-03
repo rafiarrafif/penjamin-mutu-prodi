@@ -194,8 +194,10 @@ Table "dbo"."data_categories" {
 
 Table "dbo"."data_submissions" {
   "id" uniqueidentifier [pk, not null]
-  "data_requirement_id" uniqueidentifier [not null, ref: > "dbo"."data_requirements"."data_category_id"]
+  "data_requirement_id" uniqueidentifier [not null, ref: > "dbo"."data_requirements"."id"]
   "period_id" uniqueidentifier [not null, ref: > "dbo"."periods"."id"]
+  "account_id_submitter" uniqueidentifier [not null, ref: > "dbo"."accounts"."id"]
+  "account_id_reviewer" uniqueidentifier [ref: > "dbo"."accounts"."id"]
   "status" varchar(8) [not null, default: 'hold', note: 'enum: hold, accept, reject, revision']
   "reviewer_message" varchar(255)
   "reviewed_at" datetime2

@@ -4,6 +4,8 @@ dist
 dist-ssr
 *.local
 .env
+.data
+.next
 .nitro
 .tanstack
 .wrangler

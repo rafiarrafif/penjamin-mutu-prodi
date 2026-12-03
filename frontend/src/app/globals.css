@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-canvas: #F7FAFC;
+  --color-hero-top: #F4F8FB;
+  --color-hero-bottom: #EAF2F7;
+  --color-surface: #FFFFFF;
+  --color-surface-tinted: #EEF5F9;
+  --color-surface-subtle: #F2F6F9;
+  --color-surface-readonly: #F4F7FA;
+  --color-table-head: #4698CA;
+  --color-nav-active: #E1EFF7;
+
+  --color-border-default: #DCE5EC;
+  --color-border-strong: #C5D2DC;
+  --color-border-tinted: #C2DDEC;
+
+  --color-ink-primary: #162129;
+  --color-ink-secondary: #2B343B;
+  --color-ink-muted: #5A6872;
+  --color-ink-subtle: #7D8C97;
+
+  --color-brand-deep: #064E73;
+  --color-brand-deep-hover: #053E5C;
+  --color-brand-teal: #0C7C98;
+  --color-brand-action: #499FD1;
+  --color-brand-action-hover: #3B8EC0;
+  --color-accent-yellow: #F4C430;
+
+  --color-danger-soft: #FDF2F2;
+  --color-danger-border: #F2D6D6;
+  --color-danger-text: #D9534F;
+
+  --color-success-soft: #E8F7F0;
+  --color-success-border: #A7E0C5;
+  --color-success-text: #186A45;
+
+  --color-warning-soft: #FDF3E7;
+  --color-warning-border: #F3D7B6;
+  --color-warning-text: #A86420;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+  background-color: var(--color-canvas);
+  color: var(--color-ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

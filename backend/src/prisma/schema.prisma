@@ -135,8 +135,6 @@ model DepartmentHistory {
   endDate           DateTime?  @map("end_date") @db.Date
   accountIdAssigner String     @map("account_id_assigner") @db.UniqueIdentifier
   createdAt         DateTime   @map("created_at") @db.DateTime2
-  updatedAt         DateTime   @map("updated_at") @db.DateTime2
-  deletedAt         DateTime?  @map("deleted_at") @db.DateTime2
   account           Account    @relation("DepartmentHistoryAccount", fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   assigner          Account    @relation("DepartmentHistoryAssigner", fields: [accountIdAssigner], references: [id], onDelete: NoAction, onUpdate: NoAction)
   department        Department @relation(fields: [departmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)

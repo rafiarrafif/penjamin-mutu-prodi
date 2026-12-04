@@ -12,17 +12,13 @@ export class UnassignDepartmentMemberRepository implements UnassignDepartmentMem
   constructor(private readonly db: typeof prisma) {}
 
   findActive(departmentId: string, accountId: string) {
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
     return this.db.departmentHistory.findFirst({
       where: {
         departmentId,
         accountId,
-        deletedAt: null,
         department: { deletedAt: null },
         account: { deletedAt: null },
-        startDate: { lte: today },
-        OR: [{ endDate: null }, { endDate: { gte: today } }],
+        endDate: null,
       },
       select: { id: true, startDate: true },
       orderBy: { startDate: "desc" },
@@ -30,10 +26,9 @@ export class UnassignDepartmentMemberRepository implements UnassignDepartmentMem
   }
 
   end(id: string, endDate: Date) {
-    const now = new Date();
     return this.db.departmentHistory.update({
       where: { id },
-      data: { endDate, updatedAt: now },
+      data: { endDate },
     });
   }
 }

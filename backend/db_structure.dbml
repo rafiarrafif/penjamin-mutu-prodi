@@ -36,8 +36,6 @@ Table "dbo"."department_histories" {
   "end_date" date
   "account_id_assigner" uniqueidentifier [not null, ref: > "dbo"."accounts"."id"]
   "created_at" datetime2 [not null]
-  "updated_at" datetime2 [not null]
-  "deleted_at" datetime2
 }
 
 Table "dbo"."account_notification" {

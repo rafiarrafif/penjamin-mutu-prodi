@@ -32,16 +32,12 @@ export class AssignDepartmentMemberRepository implements AssignDepartmentMemberR
     );
   }
   async hasActiveMembership(departmentId: string, accountId: string) {
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
     return (
       (await this.db.departmentHistory.count({
         where: {
           departmentId,
           accountId,
-          deletedAt: null,
-          startDate: { lte: today },
-          OR: [{ endDate: null }, { endDate: { gte: today } }],
+          endDate: null,
         },
       })) > 0
     );
@@ -62,8 +58,6 @@ export class AssignDepartmentMemberRepository implements AssignDepartmentMemberR
         endDate: null,
         accountIdAssigner: input.accountIdAssigner,
         createdAt: now,
-        updatedAt: now,
-        deletedAt: null,
       },
     });
   }

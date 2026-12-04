@@ -1,8 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { Link, useParams } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { EntryList } from '@/components/shared/EntryList'
@@ -206,7 +205,7 @@ export default function SubmissionDetailPage() {
         actions={
           canUploadRevision ? (
             <Link
-              href={`/submissions/new?requirement_id=${encodeURIComponent(
+              to={`/submissions/new?requirement_id=${encodeURIComponent(
                 activeSub.data_requirement_id,
               )}&period_id=${encodeURIComponent(activeSub.period_id)}`}
             >
@@ -221,7 +220,7 @@ export default function SubmissionDetailPage() {
           Anda sedang melihat versi submission terdahulu. Versi terbaru dapat
           dibuka pada{' '}
           <Link
-            href={`/submissions/${latestVersionId}`}
+            to={`/submissions/${latestVersionId}`}
             className="font-semibold text-brand-deep underline"
           >
             halaman versi terbaru
@@ -250,7 +249,7 @@ export default function SubmissionDetailPage() {
                 </dt>
                 <dd className="mt-1 text-[13px] font-bold text-ink-primary">
                   <Link
-                    href={`/master/requirements/${activeSub.data_requirement_id}`}
+                    to={`/master/requirements/${activeSub.data_requirement_id}`}
                     className="text-brand-deep no-underline hover:underline"
                   >
                     {req?.name ?? activeSub.data_requirement_id}
@@ -362,7 +361,7 @@ export default function SubmissionDetailPage() {
                             <StatusBadge status={item.status} compact />
                           </td>
                           <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                            <Link href={`/submissions/${item.id}`}>
+                            <Link to={`/submissions/${item.id}`}>
                               <Button variant="outline" size="sm">
                                 {isCurrentRow ? 'Sedang dibuka' : 'Lihat'}
                               </Button>
@@ -464,7 +463,7 @@ export default function SubmissionDetailPage() {
               {canUploadRevision && (
                 <div className="mt-4">
                   <Link
-                    href={`/submissions/new?requirement_id=${encodeURIComponent(
+                    to={`/submissions/new?requirement_id=${encodeURIComponent(
                       activeSub.data_requirement_id,
                     )}&period_id=${encodeURIComponent(activeSub.period_id)}`}
                   >

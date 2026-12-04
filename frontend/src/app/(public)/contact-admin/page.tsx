@@ -1,8 +1,7 @@
 'use client'
 
 import { Suspense, useEffect, useState, type FormEvent } from 'react'
-import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Copy, ExternalLink, LogOut, Mail, Send } from 'lucide-react'
 import { PublicFooter, PublicNavbar } from '@/components/layout/PublicShell'
 import {
@@ -17,7 +16,7 @@ import { useToast } from '@/components/ui/toast'
 import { useSession } from '@/features/session/session-context'
 
 const ADMIN_EMAIL =
-  process.env.NEXT_PUBLIC_ADMIN_EMAIL?.trim() || 'spm-prodi@staff.uns.ac.id'
+  import.meta.env.VITE_ADMIN_EMAIL?.trim() || 'spm-prodi@staff.uns.ac.id'
 
 interface SubmittedTicket {
   ticketId: string
@@ -26,7 +25,7 @@ interface SubmittedTicket {
 }
 
 function ContactAdminInner() {
-  const searchParams = useSearchParams()
+  const [searchParams] = useSearchParams()
   const { account, isAuthenticated, logout, isLoggingOut } = useSession()
   const { showToast } = useToast()
 
@@ -205,7 +204,7 @@ function ContactAdminInner() {
   return (
     <main className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col gap-5 px-6 py-8 lg:px-10">
       <Link
-        href="/login"
+        to="/login"
         className="w-fit text-[12px] font-semibold text-brand-teal no-underline hover:underline"
       >
         &larr; Kembali ke Halaman Masuk
@@ -239,7 +238,7 @@ function ContactAdminInner() {
               Ganti Akun Google
             </Button>
           )}
-          <Link href="/login">
+          <Link to="/login">
             <Button variant="outline">Coba Masuk Ulang</Button>
           </Link>
         </div>

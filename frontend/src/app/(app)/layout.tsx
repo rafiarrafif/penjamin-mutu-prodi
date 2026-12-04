@@ -1,22 +1,22 @@
 'use client'
 
 import { useEffect, type ReactNode } from 'react'
-import { useRouter } from 'next/navigation'
+import { Outlet, useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { useSession } from '@/features/session/session-context'
 
 export default function ProtectedAppLayout({
   children,
 }: {
-  children: ReactNode
+  children?: ReactNode
 }) {
-  const router = useRouter()
+  const navigate = useNavigate()
   const { account, isAuthenticated, isLoading } = useSession()
 
   useEffect(() => {
     if (isLoading) return
     if (!isAuthenticated) {
-      router.replace('/login')
+      navigate('/login', { replace: true })
       return
     }
     if (account && account.isVerified === false) {
@@ -29,9 +29,9 @@ export default function ProtectedAppLayout({
         description:
           'Akun Google Anda sudah terdaftar namun belum berstatus terverifikasi. Silakan kirim permohonan persetujuan kepada Admin melalui halaman ini.',
       })
-      router.replace(`/contact-admin?${params.toString()}`)
+      navigate(`/contact-admin?${params.toString()}`, { replace: true })
     }
-  }, [account, isAuthenticated, isLoading, router])
+  }, [account, isAuthenticated, isLoading, navigate])
 
   if (isLoading) {
     return (
@@ -51,5 +51,5 @@ export default function ProtectedAppLayout({
     return null
   }
 
-  return <AppShell>{children}</AppShell>
+  return <AppShell>{children ?? <Outlet />}</AppShell>
 }

@@ -1,7 +1,6 @@
 'use client'
 
-import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { Link, useParams } from 'react-router-dom'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Skeleton } from '@/components/shared/Skeleton'
@@ -85,7 +84,7 @@ export default function CategoryDetailPage() {
                 {category.name}
               </div>
             </div>
-            <Link href="/master/requirements">
+            <Link to="/master/requirements">
               <Button variant="action">Kelola Kebutuhan Data</Button>
             </Link>
           </div>
@@ -124,7 +123,7 @@ export default function CategoryDetailPage() {
                         {req.frequency?.label ?? req.frequencyCode}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Link href={`/master/requirements/${req.id}`}>
+                        <Link to={`/master/requirements/${req.id}`}>
                           <Button variant="outline" size="sm">
                             Detail
                           </Button>

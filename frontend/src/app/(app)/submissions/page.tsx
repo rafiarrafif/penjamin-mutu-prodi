@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import Link from 'next/link'
+import { Link } from 'react-router-dom'
 import { Lock } from 'lucide-react'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -81,7 +81,7 @@ export default function SubmissionsPage() {
         return (
           <div className="flex flex-col gap-0.5">
             <Link
-              href={`/submissions/${row.id}`}
+              to={`/submissions/${row.id}`}
               className="font-bold text-ink-primary no-underline hover:text-brand-deep hover:underline"
             >
               {req?.name ?? row.data_requirement_id}
@@ -133,7 +133,7 @@ export default function SubmissionsPage() {
       header: 'Aksi',
       align: 'right',
       render: (row) => (
-        <Link href={`/submissions/${row.id}`}>
+        <Link to={`/submissions/${row.id}`}>
           <Button variant="outline" size="sm">
             Detail &amp; Berkas
           </Button>
@@ -149,7 +149,7 @@ export default function SubmissionsPage() {
         title="Daftar submissions"
         description="Versi terbaru pengumpulan bukti mutu sesuai penugasan dan hak akses Anda."
         actions={
-          <Link href="/submissions/new">
+          <Link to="/submissions/new">
             <Button variant="deep">+ Unggah Dokumen</Button>
           </Link>
         }

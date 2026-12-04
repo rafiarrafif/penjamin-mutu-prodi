@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { Link } from 'react-router-dom'
 
 export default function NotFoundPage() {
   return (
@@ -8,7 +8,7 @@ export default function NotFoundPage() {
           aria-label="Navigasi Halaman Tidak Ditemukan"
           className="mx-auto flex max-w-[1380px] items-center justify-between gap-4 rounded-full bg-brand-deep px-6 py-3.5 text-white shadow-[0_6px_20px_rgba(6,78,115,0.16)] sm:px-9"
         >
-          <Link href="/" className="no-underline">
+          <Link to="/" className="no-underline">
             <div className="text-[18.5px] font-bold tracking-[-0.015em] text-white">
               SPM-Prodi
             </div>
@@ -17,7 +17,7 @@ export default function NotFoundPage() {
             </div>
           </Link>
           <Link
-            href="/"
+            to="/"
             className="text-[13px] font-semibold text-white/90 no-underline hover:text-white"
           >
             Beranda
@@ -39,13 +39,13 @@ export default function NotFoundPage() {
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <Link
-              href="/"
+              to="/"
               className="inline-flex h-[38px] items-center justify-center rounded-[6px] border border-[#CFD9E0] bg-surface px-4 text-[12.5px] font-semibold text-ink-secondary no-underline hover:bg-[#F3F7FA]"
             >
               Ke Beranda
             </Link>
             <Link
-              href="/dashboard"
+              to="/dashboard"
               className="inline-flex h-[38px] items-center justify-center rounded-[6px] bg-brand-deep px-5 text-[12.5px] font-semibold text-white no-underline hover:bg-brand-deep-hover"
             >
               Buka Dashboard

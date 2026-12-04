@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { Link } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { getActivePeriods } from '@/features/derived/use-derived'
 import { usePeriodsQuery } from '@/features/documents/use-documents'
@@ -66,7 +66,7 @@ export function PageHeader({
       <div className="border-b border-border-default bg-surface px-4 pt-5 pb-4 lg:px-8">
         {backHref && (
           <Link
-            href={backHref}
+            to={backHref}
             className="mb-1.5 inline-block text-[12px] font-semibold text-brand-teal no-underline hover:underline"
           >
             &larr; {backLabel}

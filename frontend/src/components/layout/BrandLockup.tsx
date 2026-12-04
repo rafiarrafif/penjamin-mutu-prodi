@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { Link } from 'react-router-dom'
 
 export function BrandLockup({
   href = '/',
@@ -13,7 +13,7 @@ export function BrandLockup({
 
   return (
     <Link
-      href={href}
+      to={href}
       className="flex flex-col no-underline transition-opacity hover:opacity-90"
     >
       <span

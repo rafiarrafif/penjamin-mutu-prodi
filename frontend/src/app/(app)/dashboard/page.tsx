@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import Link from 'next/link'
+import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { SegmentedTabs } from '@/components/shared/SegmentedTabs'
 import { TableSkeleton } from '@/components/shared/Skeleton'
@@ -182,7 +182,7 @@ export default function DashboardPage() {
             >
               Segarkan Data
             </Button>
-            <Link href="/submissions/new">
+            <Link to="/submissions/new">
               <Button variant="deep">+ Unggah Dokumen</Button>
             </Link>
           </>
@@ -362,7 +362,7 @@ export default function DashboardPage() {
                             >
                               <td className="px-4 py-3 font-semibold text-ink-primary">
                                 <Link
-                                  href={`/master/requirements/${req.id}`}
+                                  to={`/master/requirements/${req.id}`}
                                   className="text-brand-deep no-underline hover:underline"
                                 >
                                   {req.name}
@@ -379,7 +379,7 @@ export default function DashboardPage() {
                                   >
                                     {sub ? (
                                       <Link
-                                        href={`/submissions/${sub.id}`}
+                                        to={`/submissions/${sub.id}`}
                                         className="no-underline"
                                       >
                                         <StatusBadge
@@ -389,7 +389,7 @@ export default function DashboardPage() {
                                       </Link>
                                     ) : (
                                       <Link
-                                        href={`/submissions/new?requirement_id=${encodeURIComponent(
+                                        to={`/submissions/new?requirement_id=${encodeURIComponent(
                                           req.id,
                                         )}&period_id=${encodeURIComponent(
                                           period.id,
@@ -440,7 +440,7 @@ export default function DashboardPage() {
                           >
                             <td className="px-4 py-3 font-semibold text-ink-primary">
                               <Link
-                                href={`/departments/${d.id}`}
+                                to={`/departments/${d.id}`}
                                 className="text-brand-deep no-underline hover:underline"
                               >
                                 {d.name}
@@ -479,7 +479,7 @@ export default function DashboardPage() {
                         >
                           <td className="px-4 py-3 font-semibold text-ink-primary">
                             <Link
-                              href={`/master/categories/${c.id}`}
+                              to={`/master/categories/${c.id}`}
                               className="text-brand-deep no-underline hover:underline"
                             >
                               {c.name}
@@ -556,7 +556,7 @@ export default function DashboardPage() {
               {quickLinks.map((item) => (
                 <Link
                   key={item.href}
-                  href={item.href}
+                  to={item.href}
                   className="group rounded-[6px] border border-border-default bg-surface px-3.5 py-2.5 no-underline transition-colors hover:border-brand-teal hover:bg-surface-tinted"
                 >
                   <div className="flex items-center justify-between text-[12.5px] font-bold text-ink-primary group-hover:text-brand-deep">

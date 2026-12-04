@@ -1,7 +1,6 @@
 'use client'
 
-import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { Link, useParams } from 'react-router-dom'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Skeleton } from '@/components/shared/Skeleton'
@@ -75,7 +74,7 @@ export default function RequirementDetailPage() {
         backLabel="Kembali ke daftar"
         actions={
           <Link
-            href={`/submissions/new?requirement_id=${encodeURIComponent(req.id)}`}
+            to={`/submissions/new?requirement_id=${encodeURIComponent(req.id)}`}
           >
             <Button variant="deep">+ Unggah Dokumen</Button>
           </Link>
@@ -92,7 +91,7 @@ export default function RequirementDetailPage() {
                 ini.
               </CardDescription>
             </div>
-            <Link href="/departments">
+            <Link to="/departments">
               <Button variant="outline" size="sm">
                 Kelola di Departemen
               </Button>
@@ -123,7 +122,7 @@ export default function RequirementDetailPage() {
                         {pic.department?.name ?? pic.departmentId}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Link href={`/departments/${pic.departmentId}`}>
+                        <Link to={`/departments/${pic.departmentId}`}>
                           <Button variant="outline" size="sm">
                             Buka Departemen
                           </Button>
@@ -152,7 +151,7 @@ export default function RequirementDetailPage() {
           </div>
           <div className="mt-1 text-[13px]">
             <Link
-              href={`/master/categories/${req.dataCategoryId}`}
+              to={`/master/categories/${req.dataCategoryId}`}
               className="font-semibold text-brand-deep no-underline hover:underline"
             >
               {req.category?.name ?? req.dataCategoryId}

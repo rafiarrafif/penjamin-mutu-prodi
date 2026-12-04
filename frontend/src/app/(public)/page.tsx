@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { Link } from 'react-router-dom'
 import { PublicFooter, PublicNavbar } from '@/components/layout/PublicShell'
 import { useSession } from '@/features/session/session-context'
 
@@ -95,14 +95,14 @@ export default function LandingPage() {
 
           {isAuthenticated ? (
             <Link
-              href="/dashboard"
+              to="/dashboard"
               className="inline-flex items-center justify-center rounded-[8px] bg-brand-deep px-[56px] py-[14px] text-[14px] font-semibold text-white no-underline shadow-[0_4px_12px_rgba(6,78,115,0.18)] transition-colors hover:bg-brand-deep-hover"
             >
               Buka Workspace
             </Link>
           ) : (
             <Link
-              href="/login"
+              to="/login"
               className="inline-flex items-center justify-center rounded-[8px] bg-brand-deep px-[68px] py-[14px] text-[14px] font-semibold text-white no-underline shadow-[0_4px_12px_rgba(6,78,115,0.18)] transition-colors hover:bg-brand-deep-hover"
             >
               Masuk

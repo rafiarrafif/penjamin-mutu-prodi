@@ -1,14 +1,14 @@
 'use client'
 
 import { Suspense, useEffect, useRef } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PublicFooter, PublicNavbar } from '@/components/layout/PublicShell'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { useSession } from '@/features/session/session-context'
 
 function CallbackProcessor() {
-  const router = useRouter()
-  const searchParams = useSearchParams()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { refetchSession } = useSession()
   const startedRef = useRef(false)
 
@@ -32,7 +32,7 @@ function CallbackProcessor() {
         description: opts.description,
         ...(opts.status ? { status: String(opts.status) } : {}),
       })
-      router.replace(`/contact-admin?${p.toString()}`)
+      navigate(`/contact-admin?${p.toString()}`, { replace: true })
     }
 
     if (error) {
@@ -81,7 +81,7 @@ function CallbackProcessor() {
         }
 
         await refetchSession()
-        router.replace('/dashboard')
+        navigate('/dashboard', { replace: true })
       } catch {
         goToContactAdmin({
           reason: 'auth_failed',
@@ -92,7 +92,7 @@ function CallbackProcessor() {
         })
       }
     })()
-  }, [refetchSession, router, searchParams])
+  }, [refetchSession, navigate, searchParams])
 
   return (
     <Card className="w-full max-w-[440px]" padding="lg">

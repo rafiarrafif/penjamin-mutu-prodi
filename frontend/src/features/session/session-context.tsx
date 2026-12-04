@@ -8,7 +8,7 @@ import {
   useMemo,
   type ReactNode,
 } from 'react'
-import { useRouter } from 'next/navigation'
+import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AUTH_UNAUTHORIZED_EVENT, call } from '@/lib/api/client'
 import { clearCachedAccounts, upsertCachedAccount } from '@/features/accounts/account-cache'
@@ -30,7 +30,7 @@ const SessionContext = createContext<SessionContextValue | null>(null)
 export const SESSION_QUERY_KEY = ['session', 'current'] as const
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const router = useRouter()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
 
   const sessionQuery = useQuery({
@@ -73,13 +73,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       clearCachedAccounts()
       queryClient.setQueryData(SESSION_QUERY_KEY, null)
       queryClient.clear()
-      router.replace('/login')
+      navigate('/login', { replace: true })
     }
     window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized)
     return () => {
       window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized)
     }
-  }, [queryClient, router])
+  }, [queryClient, navigate])
 
   const logoutMutation = useMutation({
     mutationFn: () =>
@@ -91,7 +91,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       clearCachedAccounts()
       queryClient.setQueryData(SESSION_QUERY_KEY, null)
       queryClient.clear()
-      router.replace('/login')
+      navigate('/login', { replace: true })
     },
   })
 

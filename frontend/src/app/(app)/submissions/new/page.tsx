@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import type { z } from 'zod'
@@ -31,8 +31,8 @@ import {
 type CreateSubmissionFormInput = z.input<typeof CreateSubmissionFormSchema>
 
 function UploadSubmissionForm() {
-  const router = useRouter()
-  const searchParams = useSearchParams()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { account, role } = useSession()
   const { showToast } = useToast()
 
@@ -148,9 +148,9 @@ function UploadSubmissionForm() {
           'Submission baru berstatus Menunggu review (hold).',
       })
       if (created?.id) {
-        router.replace(`/submissions/${created.id}`)
+        navigate(`/submissions/${created.id}`, { replace: true })
       } else {
-        router.replace('/submissions')
+        navigate('/submissions', { replace: true })
       }
     } catch (err) {
       if (err instanceof ApiError) {
@@ -338,7 +338,7 @@ function UploadSubmissionForm() {
                 <Button
                   variant="outline"
                   disabled={uploadMut.isPending}
-                  onClick={() => router.push('/submissions')}
+                  onClick={() => navigate('/submissions')}
                 >
                   Batal
                 </Button>

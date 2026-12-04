@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 5173",
-    "build": "next build",
-    "start": "next start --port 5173",
-    "lint": "next lint",
+    "dev": "vite --port 5173",
+    "build": "vite build",
+    "start": "vite preview --port 5173",
+    "preview": "vite preview --port 5173",
+    "lint": "eslint src tests",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test"
@@ -17,10 +18,10 @@
     "clsx": "^2.1.1",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^0.511.0",
-    "next": "^15.3.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-hook-form": "^7.56.4",
+    "react-router-dom": "^7.18.7",
     "tailwind-merge": "^3.3.0",
     "zod": "^3.25.28"
   },
@@ -34,11 +35,11 @@
     "@types/react-dom": "^19.1.5",
     "@vitejs/plugin-react": "^4.5.0",
     "eslint": "^9.27.0",
-    "eslint-config-next": "^15.3.3",
     "jsdom": "^26.1.0",
     "msw": "^2.8.4",
     "tailwindcss": "^4.1.7",
     "typescript": "^5.8.3",
+    "vite": "^7.3.8",
     "vitest": "^3.1.4"
   }
 }

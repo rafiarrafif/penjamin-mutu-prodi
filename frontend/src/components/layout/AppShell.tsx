@@ -1,8 +1,7 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { Link, useLocation } from 'react-router-dom'
 import {
   canCrudMasterData,
   canManageAccounts,
@@ -27,7 +26,7 @@ export function AppShell({
   breadcrumb?: string
   children: ReactNode
 }) {
-  const pathname = usePathname()
+  const { pathname } = useLocation()
   const { account, role, logout, isLoggingOut } = useSession()
   const [mobileOpen, setMobileOpen] = useState(false)
   const canReview = canViewReviewQueue(role)
@@ -132,7 +131,7 @@ export function AppShell({
                 return (
                   <li key={item.href}>
                     <Link
-                      href={item.href}
+                      to={item.href}
                       onClick={() => setMobileOpen(false)}
                       className={[
                         'flex items-center justify-between rounded-[6px] px-3 py-[9px] text-[12px] transition-colors no-underline',
@@ -161,7 +160,7 @@ export function AppShell({
       <ul className="m-0 flex list-none flex-col gap-[3px] p-0">
         <li>
           <Link
-            href="/profile"
+            to="/profile"
             onClick={() => setMobileOpen(false)}
             className={[
               'block rounded-[6px] px-3 py-[9px] text-[12px] transition-colors no-underline',
@@ -256,7 +255,7 @@ export function AppShell({
           <div className="flex shrink-0 items-center gap-4 text-[12px] font-medium">
             {canReview && holdCount > 0 && (
               <Link
-                href="/review"
+                to="/review"
                 className="inline-flex items-center rounded-[5px] bg-white px-3 py-1 text-[11px] font-bold text-brand-deep no-underline transition-opacity hover:opacity-90"
               >
                 Antrian Review ({holdCount})

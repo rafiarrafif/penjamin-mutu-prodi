@@ -1,8 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { Link, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { PublicFooter, PublicNavbar } from '@/components/layout/PublicShell'
 import { Button } from '@/components/ui/button'
@@ -44,7 +43,7 @@ function GoogleColorLogo() {
 }
 
 export default function LoginPage() {
-  const router = useRouter()
+  const navigate = useNavigate()
   const { account, isAuthenticated, isLoading } = useSession()
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -60,11 +59,11 @@ export default function LoginPage() {
         description:
           'Akun Anda sudah terdaftar namun belum berstatus terverifikasi. Kirim permohonan persetujuan akun ke Admin di bawah ini.',
       })
-      router.replace(`/contact-admin?${params.toString()}`)
+      navigate(`/contact-admin?${params.toString()}`, { replace: true })
       return
     }
-    router.replace('/dashboard')
-  }, [account, isAuthenticated, isLoading, router])
+    navigate('/dashboard', { replace: true })
+  }, [account, isAuthenticated, isLoading, navigate])
 
   async function handleGoogleLogin() {
     setIsSubmitting(true)
@@ -84,7 +83,7 @@ export default function LoginPage() {
       )
       const url = res.data[0]?.authorizationUrl
       if (!url) {
-        router.push(
+        navigate(
           '/contact-admin?reason=missing_auth_url&title=URL+otorisasi+tidak+tersedia&description=Server+tidak+mengembalikan+tautan+login+Google.',
         )
         return
@@ -98,9 +97,9 @@ export default function LoginPage() {
           title: err.title,
           description: err.description,
         })
-        router.push(`/contact-admin?${params.toString()}`)
+        navigate(`/contact-admin?${params.toString()}`)
       } else {
-        router.push(
+        navigate(
           '/contact-admin?reason=auth_request_failed&title=Gagal+memulai+login+Google&description=Terjadi+kesalahan+saat+menghubungi+layanan+autentikasi.',
         )
       }
@@ -159,7 +158,7 @@ export default function LoginPage() {
               <div className="rounded-[8px] border border-[#E2E9EE] bg-[#F8FBFD] px-4 py-3 text-center text-[12px] leading-relaxed text-[#5A6872]">
                 Akun belum terdaftar atau belum disetujui Direktur?{' '}
                 <Link
-                  href="/contact-admin?reason=request_access"
+                  to="/contact-admin?reason=request_access"
                   className="font-bold text-brand-deep no-underline hover:underline"
                 >
                   Kirim permohonan ke Admin &rarr;

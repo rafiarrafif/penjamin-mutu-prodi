@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
+import { Link } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -123,7 +123,7 @@ export default function DepartmentsPage() {
       render: (row) => (
         <div>
           <Link
-            href={`/departments/${row.id}`}
+            to={`/departments/${row.id}`}
             className="font-bold text-ink-primary no-underline hover:text-brand-deep hover:underline"
           >
             {row.name}
@@ -158,7 +158,7 @@ export default function DepartmentsPage() {
       align: 'right',
       render: (row) => (
         <div className="inline-flex items-center gap-1.5">
-          <Link href={`/departments/${row.id}`}>
+          <Link to={`/departments/${row.id}`}>
             <Button variant="outline" size="sm">
               Atur PIC &amp; Anggota
             </Button>

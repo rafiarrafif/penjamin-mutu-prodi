@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
+import { Link } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -124,7 +124,7 @@ export default function CategoriesPage() {
       sortValue: (row) => row.name.toLowerCase(),
       render: (row) => (
         <Link
-          href={`/master/categories/${row.id}`}
+          to={`/master/categories/${row.id}`}
           className="font-bold text-ink-primary no-underline hover:text-brand-deep hover:underline"
         >
           {row.name}
@@ -147,7 +147,7 @@ export default function CategoriesPage() {
       align: 'right',
       render: (row) => (
         <div className="inline-flex items-center justify-end gap-1.5">
-          <Link href={`/master/categories/${row.id}`}>
+          <Link to={`/master/categories/${row.id}`}>
             <Button variant="outline" size="sm">
               Detail
             </Button>

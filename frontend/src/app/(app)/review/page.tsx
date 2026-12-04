@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import Link from 'next/link'
+import { Link } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
@@ -132,7 +132,7 @@ export default function ReviewQueuePage() {
       render: (row) => (
         <div className="flex flex-col">
           <Link
-            href={`/submissions/${row.id}`}
+            to={`/submissions/${row.id}`}
             className="font-bold text-ink-primary no-underline hover:text-brand-deep hover:underline"
           >
             {reqMap.get(row.data_requirement_id)?.name ??
@@ -172,7 +172,7 @@ export default function ReviewQueuePage() {
       align: 'right',
       render: (row) => (
         <div className="inline-flex items-center gap-1.5">
-          <Link href={`/submissions/${row.id}`}>
+          <Link to={`/submissions/${row.id}`}>
             <Button variant="outline" size="sm">
               Periksa
             </Button>

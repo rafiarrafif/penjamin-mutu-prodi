@@ -1,0 +1,601 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { z } from 'zod'
+import {
+  getBackendEndpoint,
+  getSessionCookieOptions,
+  SESSION_COOKIE_NAME,
+} from '../lib/auth/cookies'
+
+const MAX_MULTIPART_BYTES = 11 * 1024 * 1024 // ~11 MB (10 MB file + multipart overhead)
+const UPSTREAM_TIMEOUT_MS = 60_000
+
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  headers?: HeadersInit,
+): Response {
+  const resHeaders = new Headers(headers)
+  if (!resHeaders.has('Content-Type')) {
+    resHeaders.set('Content-Type', 'application/json; charset=utf-8')
+  }
+  return new Response(JSON.stringify(body), { status, headers: resHeaders })
+}
+
+function serializeCookie(
+  name: string,
+  value: string,
+  options: ReturnType<typeof getSessionCookieOptions> & { maxAge?: number },
+): string {
+  const parts = [`${name}=${encodeURIComponent(value)}`]
+  parts.push(`Path=${options.path || '/'}`)
+  if (typeof options.maxAge === 'number') {
+    parts.push(`Max-Age=${options.maxAge}`)
+  }
+  if (options.httpOnly) parts.push('HttpOnly')
+  if (options.secure) parts.push('Secure')
+  if (options.sameSite) {
+    const sameSite =
+      options.sameSite.charAt(0).toUpperCase() + options.sameSite.slice(1)
+    parts.push(`SameSite=${sameSite}`)
+  }
+  return parts.join('; ')
+}
+
+export function parseCookieHeader(cookieHeader: string | null): Record<string, string> {
+  if (!cookieHeader) return {}
+  const result: Record<string, string> = {}
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=')
+    if (idx === -1) continue
+    const key = part.slice(0, idx).trim()
+    const val = part.slice(idx + 1).trim()
+    if (key) {
+      try {
+        result[key] = decodeURIComponent(val)
+      } catch {
+        result[key] = val
+      }
+    }
+  }
+  return result
+}
+
+export async function handleProxy(
+  request: Request,
+  joinedPath: string,
+): Promise<Response> {
+  const url = new URL(request.url)
+  const search = url.search
+  const targetUrl = `${getBackendEndpoint()}/${joinedPath}${search}`
+
+  const isAuthEndpoint = joinedPath.startsWith('accounts/auth/')
+  const isRevokeEndpoint = joinedPath === 'sessions/revokecurrent'
+
+  const contentType = request.headers.get('content-type') || ''
+  const isMultipart = contentType.toLowerCase().includes('multipart/form-data')
+
+  if (isMultipart) {
+    const contentLengthHeader = request.headers.get('content-length')
+    const contentLength = contentLengthHeader
+      ? Number.parseInt(contentLengthHeader, 10)
+      : 0
+    if (Number.isFinite(contentLength) && contentLength > MAX_MULTIPART_BYTES) {
+      return jsonResponse(
+        {
+          success: false,
+          status: 413,
+          message: {
+            title: 'Ukuran file melebihi batas',
+            description: 'Ukuran file melebihi batas maksimum 10 MB.',
+          },
+          errors: [],
+        },
+        413,
+      )
+    }
+  }
+
+  const cookies = parseCookieHeader(request.headers.get('cookie'))
+  const token = cookies[SESSION_COOKIE_NAME]
+
+  const headers = new Headers()
+  headers.set('Accept', 'application/json')
+
+  if (contentType) {
+    headers.set('Content-Type', contentType)
+  }
+
+  if (!isAuthEndpoint && token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+
+  let body: BodyInit | undefined
+  let needsDuplex = false
+
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    if (isMultipart && request.body) {
+      body = request.body
+      needsDuplex = true
+    } else {
+      body = await request.text()
+    }
+  }
+
+  let upstreamResponse: Response
+  try {
+    const fetchInit: RequestInit & { duplex?: 'half' } = {
+      method: request.method,
+      headers,
+      body,
+      cache: 'no-store',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      ...(needsDuplex ? { duplex: 'half' } : {}),
+    }
+    upstreamResponse = await fetch(targetUrl, fetchInit)
+  } catch (err) {
+    const isTimeout =
+      err instanceof Error &&
+      (err.name === 'TimeoutError' || err.name === 'AbortError')
+    return jsonResponse(
+      {
+        success: false,
+        status: isTimeout ? 504 : 502,
+        message: {
+          title: isTimeout
+            ? 'Waktu tunggu server habis'
+            : 'Server backend tidak terjangkau',
+          description: isTimeout
+            ? 'Permintaan ke backend melebihi batas waktu 60 detik.'
+            : 'Proxy BFF gagal menghubungi server backend. Coba beberapa saat lagi.',
+        },
+        errors: [],
+      },
+      isTimeout ? 504 : 502,
+    )
+  }
+
+  const rawText = await upstreamResponse.text()
+  let parsedBody: unknown = null
+  try {
+    parsedBody = rawText ? JSON.parse(rawText) : null
+  } catch {
+    parsedBody = {
+      success: false,
+      status: upstreamResponse.status,
+      message: {
+        title: 'Respons server tidak valid',
+        description: rawText || 'Server mengembalikan format non-JSON.',
+      },
+      errors: [],
+    }
+  }
+
+  const resHeaders = new Headers()
+  if (
+    (upstreamResponse.status === 401 && !isAuthEndpoint) ||
+    (isRevokeEndpoint &&
+      (upstreamResponse.ok || upstreamResponse.status === 404))
+  ) {
+    resHeaders.append(
+      'Set-Cookie',
+      serializeCookie(SESSION_COOKIE_NAME, '', {
+        ...getSessionCookieOptions(),
+        maxAge: 0,
+      }),
+    )
+  }
+
+  return jsonResponse(parsedBody, upstreamResponse.status, resHeaders)
+}
+
+export async function handleApiAuthCallback(request: Request): Promise<Response> {
+  const params = new URL(request.url).searchParams
+  const code = params.get('code')
+  const state = params.get('state')
+  const providerError = params.get('error')
+
+  if (providerError) {
+    return jsonResponse(
+      {
+        success: false,
+        status: 400,
+        message: {
+          title: 'Otorisasi Google ditolak',
+          description: `Permintaan masuk ditolak oleh Google (${providerError}).`,
+        },
+        errors: [],
+      },
+      400,
+    )
+  }
+
+  if (!code || !state) {
+    return jsonResponse(
+      {
+        success: false,
+        status: 400,
+        message: {
+          title: 'Parameter callback tidak valid',
+          description: 'Parameter code dan state wajib disertakan.',
+        },
+        errors: [],
+      },
+      400,
+    )
+  }
+
+  try {
+    const query = new URLSearchParams({ code, state })
+    const upstream = await fetch(
+      `${getBackendEndpoint()}/accounts/auth/callback/google?${query.toString()}`,
+      {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      },
+    )
+
+    const payload = (await upstream.json()) as {
+      success?: boolean
+      status?: number
+      message?: { title?: string; description?: string }
+      data?: Array<{ token?: string }>
+      errors?: unknown[]
+    }
+
+    const token = payload.data?.[0]?.token
+    if (!upstream.ok || !payload.success || !token) {
+      return jsonResponse(
+        {
+          success: false,
+          status: payload.status ?? upstream.status,
+          message: payload.message ?? {
+            title: 'Autentikasi gagal',
+            description:
+              'Akun belum terdaftar atau email Google belum terverifikasi.',
+          },
+          errors: payload.errors ?? [],
+        },
+        payload.status ?? upstream.status ?? 400,
+      )
+    }
+
+    const headers = new Headers()
+    headers.append(
+      'Set-Cookie',
+      serializeCookie(SESSION_COOKIE_NAME, token, getSessionCookieOptions()),
+    )
+    return jsonResponse(
+      {
+        success: true,
+        status: 200,
+        message: payload.message ?? {
+          title: 'Autentikasi berhasil',
+          description: 'Sesi aktif telah disimpan.',
+        },
+        data: [{ authenticated: true }],
+      },
+      200,
+      headers,
+    )
+  } catch {
+    return jsonResponse(
+      {
+        success: false,
+        status: 502,
+        message: {
+          title: 'Server autentikasi tidak terjangkau',
+          description: 'Tidak dapat menghubungi backend saat verifikasi login.',
+        },
+        errors: [],
+      },
+      502,
+    )
+  }
+}
+
+function buildContactAdminUrl(
+  origin: string,
+  opts: {
+    reason: string
+    status?: number
+    title: string
+    description: string
+    name?: string
+    email?: string
+  },
+) {
+  const url = new URL('/contact-admin', origin)
+  url.searchParams.set('reason', opts.reason)
+  url.searchParams.set('title', opts.title)
+  url.searchParams.set('description', opts.description)
+  if (opts.status) url.searchParams.set('status', String(opts.status))
+  if (opts.name) url.searchParams.set('name', opts.name)
+  if (opts.email) url.searchParams.set('email', opts.email)
+  return url
+}
+
+function decodeJwtAccountHint(token: string): {
+  isVerified?: boolean
+  email?: string
+  fullname?: string
+} | null {
+  try {
+    const parts = token.split('.')
+    if (parts.length < 2) return null
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const json = Buffer.from(base64, 'base64').toString('utf-8')
+    const claims = JSON.parse(json) as {
+      account?: {
+        isVerified?: boolean
+        email?: string
+        fullname?: string
+      }
+    }
+    return claims.account ?? null
+  } catch {
+    return null
+  }
+}
+
+function redirectResponse(location: URL | string, cookieHeader?: string): Response {
+  const headers = new Headers({ Location: location.toString() })
+  if (cookieHeader) {
+    headers.append('Set-Cookie', cookieHeader)
+  }
+  return new Response(null, { status: 307, headers })
+}
+
+export async function handleGoogleCallbackRedirect(request: Request): Promise<Response> {
+  const reqUrl = new URL(request.url)
+  const origin = reqUrl.origin
+  const params = reqUrl.searchParams
+  const providerError = params.get('error')
+  const code = params.get('code')
+  const state = params.get('state')
+
+  if (providerError) {
+    return redirectResponse(
+      buildContactAdminUrl(origin, {
+        reason: 'denied',
+        title: 'Otorisasi Google ditolak',
+        description: `Permintaan masuk ditolak atau dibatalkan oleh Google (${providerError}).`,
+      }),
+    )
+  }
+
+  if (!code || !state) {
+    return redirectResponse(
+      buildContactAdminUrl(origin, {
+        reason: 'invalid_callback',
+        status: 400,
+        title: 'Parameter callback tidak valid',
+        description:
+          'URL callback tidak membawa parameter code dan state yang diperlukan.',
+      }),
+    )
+  }
+
+  try {
+    const query = new URLSearchParams({ code, state })
+    const upstream = await fetch(
+      `${getBackendEndpoint()}/accounts/auth/callback/google?${query.toString()}`,
+      {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      },
+    )
+
+    const payload = (await upstream.json()) as {
+      success?: boolean
+      status?: number
+      message?: { title?: string; description?: string }
+      data?: Array<{ token?: string }>
+    }
+
+    const token = payload.data?.[0]?.token
+    if (!upstream.ok || !payload.success || !token) {
+      return redirectResponse(
+        buildContactAdminUrl(origin, {
+          reason: 'auth_failed',
+          status: payload.status ?? upstream.status,
+          title: payload.message?.title || 'Akun belum terdaftar atau belum disetujui',
+          description:
+            payload.message?.description ||
+            'Akun Google Anda belum terdaftar atau belum disetujui oleh Admin/Direktur.',
+        }),
+      )
+    }
+
+    const cookieStr = serializeCookie(
+      SESSION_COOKIE_NAME,
+      token,
+      getSessionCookieOptions(),
+    )
+    const accountHint = decodeJwtAccountHint(token)
+    if (accountHint?.isVerified === false) {
+      const unverifiedUrl = buildContactAdminUrl(origin, {
+        reason: 'unverified',
+        status: 403,
+        name: accountHint.fullname,
+        email: accountHint.email,
+        title: 'Akun Belum Disetujui Admin / Direktur',
+        description:
+          'Akun Google Anda sudah terdaftar namun belum mendapat persetujuan verifikasi. Silakan kirim permohonan persetujuan akun ke Admin di bawah ini.',
+      })
+      return redirectResponse(unverifiedUrl, cookieStr)
+    }
+
+    return redirectResponse(new URL('/dashboard', origin), cookieStr)
+  } catch {
+    return redirectResponse(
+      buildContactAdminUrl(origin, {
+        reason: 'upstream_unreachable',
+        status: 502,
+        title: 'Gagal menghubungi server autentikasi',
+        description:
+          'Server backend tidak merespons saat memverifikasi callback Google.',
+      }),
+    )
+  }
+}
+
+const ContactAdminPayloadSchema = z.object({
+  senderName: z
+    .string()
+    .trim()
+    .min(2, 'Nama lengkap minimal 2 karakter.')
+    .max(255, 'Nama lengkap maksimal 255 karakter.'),
+  senderEmail: z
+    .string()
+    .trim()
+    .email('Format email Google tidak valid.')
+    .max(255, 'Email maksimal 255 karakter.'),
+  requestedRole: z.enum(['lecturer', 'verificator', 'admin']),
+  reason: z.string().trim().max(80).optional().default('manual'),
+  status: z.string().trim().max(20).optional().default(''),
+  errorTitle: z.string().trim().max(255).optional().default(''),
+  errorDescription: z.string().trim().max(500).optional().default(''),
+  notes: z.string().trim().max(1000).optional().default(''),
+})
+
+export interface StoredAdminRequest {
+  ticketId: string
+  submittedAt: string
+  senderName: string
+  senderEmail: string
+  requestedRole: 'lecturer' | 'verificator' | 'admin'
+  reason: string
+  status: string
+  errorTitle: string
+  errorDescription: string
+  notes: string
+}
+
+const DEFAULT_ADMIN_EMAIL =
+  process.env.VITE_ADMIN_EMAIL?.trim() ||
+  process.env.NEXT_PUBLIC_ADMIN_EMAIL?.trim() ||
+  'spm-prodi@staff.uns.ac.id'
+
+function generateTicketId(now: Date): string {
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase()
+  return `SPM-${y}${m}${d}-${rand}`
+}
+
+async function persistAdminRequest(entry: StoredAdminRequest): Promise<void> {
+  try {
+    const dataDir = path.join(process.cwd(), '.data')
+    const filePath = path.join(dataDir, 'admin-requests.json')
+    await mkdir(dataDir, { recursive: true })
+
+    let existing: StoredAdminRequest[] = []
+    try {
+      const raw = await readFile(filePath, 'utf-8')
+      const parsed = JSON.parse(raw) as unknown
+      if (Array.isArray(parsed)) {
+        existing = parsed as StoredAdminRequest[]
+      }
+    } catch {
+      existing = []
+    }
+
+    const updated = [entry, ...existing].slice(0, 200)
+    await writeFile(filePath, JSON.stringify(updated, null, 2), 'utf-8')
+  } catch {
+    // Non-fatal fallback on read-only environments
+  }
+}
+
+export async function handleContactAdmin(request: Request): Promise<Response> {
+  let rawBody: unknown
+  try {
+    rawBody = await request.json()
+  } catch {
+    return jsonResponse(
+      {
+        success: false,
+        status: 400,
+        message: {
+          title: 'Permintaan tidak valid',
+          description: 'Body request harus berupa JSON yang valid.',
+        },
+        errors: [],
+      },
+      400,
+    )
+  }
+
+  const parsed = ContactAdminPayloadSchema.safeParse(rawBody)
+  if (!parsed.success) {
+    return jsonResponse(
+      {
+        success: false,
+        status: 422,
+        message: {
+          title: 'Validasi formulir gagal',
+          description:
+            parsed.error.issues[0]?.message ||
+            'Periksa kembali isian formulir Anda.',
+        },
+        errors: parsed.error.issues.map((issue) => ({
+          field: String(issue.path[0] ?? 'form'),
+          message: issue.message,
+        })),
+      },
+      422,
+    )
+  }
+
+  const now = new Date()
+  const ticketId = generateTicketId(now)
+  const submittedAt = now.toISOString()
+
+  const record: StoredAdminRequest = {
+    ticketId,
+    submittedAt,
+    senderName: parsed.data.senderName,
+    senderEmail: parsed.data.senderEmail,
+    requestedRole: parsed.data.requestedRole,
+    reason: parsed.data.reason,
+    status: parsed.data.status,
+    errorTitle: parsed.data.errorTitle,
+    errorDescription: parsed.data.errorDescription,
+    notes: parsed.data.notes,
+  }
+
+  await persistAdminRequest(record)
+
+  const webhookUrl = process.env.ADMIN_REQUEST_WEBHOOK_URL?.trim()
+  if (webhookUrl) {
+    try {
+      await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(record),
+        signal: AbortSignal.timeout(5000),
+      })
+    } catch {
+      // Do not fail user feedback if optional webhook is unreachable
+    }
+  }
+
+  return jsonResponse(
+    {
+      success: true,
+      status: 201,
+      ticketId,
+      submittedAt,
+      adminEmail: DEFAULT_ADMIN_EMAIL,
+      message: {
+        title: 'Permohonan akses berhasil dikirim',
+        description: `Pesan Anda telah diteruskan kepada Admin dengan nomor tiket ${ticketId}.`,
+      },
+    },
+    201,
+  )
+}

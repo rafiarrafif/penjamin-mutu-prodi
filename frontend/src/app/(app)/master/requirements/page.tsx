@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import Link from 'next/link'
+import { Link } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -172,7 +172,7 @@ export default function RequirementsPage() {
       sortValue: (row) => row.name.toLowerCase(),
       render: (row) => (
         <Link
-          href={`/master/requirements/${row.id}`}
+          to={`/master/requirements/${row.id}`}
           className="font-bold text-ink-primary no-underline hover:text-brand-deep hover:underline"
         >
           {row.name}
@@ -201,7 +201,7 @@ export default function RequirementsPage() {
       align: 'right',
       render: (row) => (
         <div className="inline-flex items-center justify-end gap-1.5">
-          <Link href={`/master/requirements/${row.id}`}>
+          <Link to={`/master/requirements/${row.id}`}>
             <Button variant="outline" size="sm">
               Detail
             </Button>

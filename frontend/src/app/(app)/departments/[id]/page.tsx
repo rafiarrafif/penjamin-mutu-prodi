@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useNavigate, useParams } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -47,8 +47,8 @@ type DetailTab = 'members' | 'pic' | 'info'
 
 export default function DepartmentDetailPage() {
   const params = useParams<{ id: string }>()
-  const router = useRouter()
-  const departmentId = params.id
+  const navigate = useNavigate()
+  const departmentId = params.id ?? ''
   const { role } = useSession()
   const { showToast } = useToast()
   const cachedAccounts = useSessionAccountCache()
@@ -136,7 +136,7 @@ export default function DepartmentDetailPage() {
         title: res.message.title,
         description: res.message.description,
       })
-      router.replace('/departments')
+      navigate('/departments', { replace: true })
     } catch (err) {
       setDeleteOpen(false)
       if (err instanceof ApiError) {

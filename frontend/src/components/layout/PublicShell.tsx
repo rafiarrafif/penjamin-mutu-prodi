@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { Link } from 'react-router-dom'
 import { useSession } from '@/features/session/session-context'
 import { BrandLockup } from './BrandLockup'
 
@@ -30,14 +30,14 @@ export function PublicNavbar({
           <div className="flex items-center gap-5 text-[13px] font-semibold">
             {isVerifiedUser ? (
               <Link
-                href="/dashboard"
+                to="/dashboard"
                 className="text-white no-underline transition-opacity hover:opacity-85"
               >
                 Dashboard
               </Link>
             ) : (
               <Link
-                href="/"
+                to="/"
                 className={`no-underline transition-opacity hover:opacity-85 ${
                   activeNav === 'beranda' ? 'text-white' : 'text-white/90'
                 }`}

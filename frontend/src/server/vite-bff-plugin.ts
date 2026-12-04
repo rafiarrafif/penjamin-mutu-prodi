@@ -8,12 +8,16 @@ import {
   handleProxy,
 } from './bff'
 
+function firstHeaderValue(header: string | string[] | undefined): string | undefined {
+  const raw = Array.isArray(header) ? header[0] : header
+  return raw?.split(',')[0]?.trim() || undefined
+}
+
 function toWebRequest(req: IncomingMessage): Request {
-  const proto =
-    (req.headers['x-forwarded-proto'] as string | undefined) || 'http'
+  const proto = firstHeaderValue(req.headers['x-forwarded-proto']) || 'http'
   const host =
-    (req.headers['x-forwarded-host'] as string | undefined) ||
-    req.headers.host ||
+    firstHeaderValue(req.headers['x-forwarded-host']) ||
+    firstHeaderValue(req.headers.host) ||
     'localhost:5173'
   const url = `${proto}://${host}${req.url || '/'}`
 

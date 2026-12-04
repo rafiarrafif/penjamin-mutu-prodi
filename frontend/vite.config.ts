@@ -26,12 +26,14 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
+      host: true,
       port: 5173,
-      allowedHosts: ['simutu.my.id'],
+      allowedHosts: ['test.simutu.my.id', 'simutu.my.id'],
     },
     preview: {
+      host: true,
       port: 5173,
-      allowedHosts: ['simutu.my.id'],
+      allowedHosts: ['test.simutu.my.id', 'simutu.my.id'],
     },
   }
 })

@@ -35,7 +35,7 @@ export class GetDepartmentMembersRepository implements GetDepartmentMembersRepos
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
     return (
-      (await this.db.departmentHistory.count({
+      (await this.db.departmentMember.count({
         where: {
           departmentId,
           accountId,
@@ -55,7 +55,7 @@ export class GetDepartmentMembersRepository implements GetDepartmentMembersRepos
   ): Promise<DepartmentMemberRecord[]> {
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
-    const rows = await this.db.departmentHistory.findMany({
+    const rows = await this.db.departmentMember.findMany({
       where: {
         departmentId,
         deletedAt: null,

@@ -41,10 +41,9 @@ export class DeleteDepartmentRepository implements DeleteDepartmentRepositoryPor
         );
       }
 
-      await tx.departmentHistory.updateMany({
+      await tx.departmentMember.updateMany({
         where: {
           departmentId,
-          deletedAt: null,
           startDate: { lte: today },
           OR: [{ endDate: null }, { endDate: { gte: today } }],
         },

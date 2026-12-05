@@ -2,6 +2,8 @@ import { deleteStoredFile, writeStoredFile } from "../../../helper/storage";
 import { GetAccountPicRequirementIdsService } from "../../departments/services/getAccountPicRequirementIds.service";
 import type { CreateSubmissionInput } from "../schemas/createSubmission.schema";
 import { CreateSubmissionRepository } from "../repositories/createSubmission.repository";
+import { GetRequirementColumnsService } from "../../documents/services/getRequirementColumns.service";
+import { parseSubmissionCsv } from "../../../helper/parseSubmissionCsv";
 
 const ALLOWED_EXTENSIONS = new Set([
   "png",
@@ -67,6 +69,28 @@ export abstract class CreateSubmissionService {
         "An active PIC department membership is required for this requirement.",
         403,
       );
+
+    const columns = await GetRequirementColumnsService.execute({
+      data_requirement_id: input.data_requirement_id,
+    });
+    if (columns.length > 0) {
+      if (!input.file.name.toLowerCase().endsWith(".csv"))
+        throw createError(
+          "The uploaded file must be a CSV for this requirement.",
+          400,
+        );
+
+      const parsed = parseSubmissionCsv(await input.file.text(), columns);
+      if (!parsed.ok) {
+        throw Object.assign(new Error("Submission CSV validation failed."), {
+          statusCode: 400,
+          issues: parsed.issues.map((message) => ({
+            field: "file",
+            message,
+          })),
+        });
+      }
+    }
 
     const storedFilename = await writeStoredFile(input.file);
     try {

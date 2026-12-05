@@ -20,7 +20,7 @@ export class GetSpecificRequirementRepository {
           include: {
             department: {
               include: {
-                histories: {
+                members: {
                   where: {
                     startDate: { lte: today },
                     OR: [{ endDate: null }, { endDate: { gte: today } }],

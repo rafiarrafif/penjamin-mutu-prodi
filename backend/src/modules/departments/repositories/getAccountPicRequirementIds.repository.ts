@@ -7,14 +7,14 @@ export abstract class GetAccountPicRequirementIdsRepository {
 
     const assignments = await prisma.departmentPic.findMany({
       where: {
-        deletedAt: null,
+        startDate: { lte: today },
+        OR: [{ endDate: null }, { endDate: { gte: today } }],
         requirement: { deletedAt: null },
         department: {
           deletedAt: null,
           histories: {
             some: {
               accountId,
-              deletedAt: null,
               startDate: { lte: today },
               OR: [{ endDate: null }, { endDate: { gte: today } }],
               account: { deletedAt: null },

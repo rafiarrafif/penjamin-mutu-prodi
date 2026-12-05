@@ -6,11 +6,13 @@ export interface AssignDepartmentPicRepositoryPort {
   findPair(
     departmentId: string,
     requirementId: string,
-  ): Promise<{ deletedAt: Date | null } | null>;
+    startDate: Date,
+  ): Promise<{ id: string } | null>;
   assign(
     departmentId: string,
     requirementId: string,
     accountIdAssigner: string,
+    startDate: Date,
   ): Promise<unknown>;
 }
 
@@ -30,38 +32,33 @@ export class AssignDepartmentPicRepository implements AssignDepartmentPicReposit
       })) > 0
     );
   }
-  findPair(departmentId: string, requirementId: string) {
-    return this.db.departmentPic.findUnique({
+  findPair(departmentId: string, requirementId: string, startDate: Date) {
+    return this.db.departmentPic.findFirst({
       where: {
-        departmentId_dataRequirementId: {
-          departmentId,
-          dataRequirementId: requirementId,
-        },
+        departmentId,
+        dataRequirementId: requirementId,
+        OR: [{ endDate: null }, { endDate: { gte: startDate } }],
       },
-      select: { deletedAt: true },
+      select: { id: true },
     });
   }
   async assign(
     departmentId: string,
     requirementId: string,
     accountIdAssigner: string,
+    startDate: Date,
   ) {
     const now = new Date();
-    return this.db.departmentPic.upsert({
-      where: {
-        departmentId_dataRequirementId: {
-          departmentId,
-          dataRequirementId: requirementId,
-        },
-      },
-      update: { deletedAt: null, accountIdAssigner, updatedAt: now },
-      create: {
+    return this.db.departmentPic.create({
+      data: {
+        id: crypto.randomUUID(),
         departmentId,
         dataRequirementId: requirementId,
         accountIdAssigner,
+        startDate,
+        endDate: null,
         createdAt: now,
         updatedAt: now,
-        deletedAt: null,
       },
     });
   }

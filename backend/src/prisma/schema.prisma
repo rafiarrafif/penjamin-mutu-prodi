@@ -143,17 +143,18 @@ model DepartmentHistory {
 }
 
 model DepartmentPic {
+  id                String          @id @db.UniqueIdentifier
   departmentId      String          @map("department_id") @db.UniqueIdentifier
   dataRequirementId String          @map("data_requirement_id") @db.UniqueIdentifier
   accountIdAssigner String          @map("account_id_assigner") @db.UniqueIdentifier
+  startDate         DateTime        @map("start_date") @db.Date
+  endDate           DateTime?       @map("end_date") @db.Date
   createdAt         DateTime        @map("created_at") @db.DateTime2
   updatedAt         DateTime        @map("updated_at") @db.DateTime2
-  deletedAt         DateTime?       @map("deleted_at") @db.DateTime2
   department        Department      @relation(fields: [departmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   requirement       DataRequirement @relation(fields: [dataRequirementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   assigner          Account         @relation("DepartmentPicAssigner", fields: [accountIdAssigner], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  @@id([departmentId, dataRequirementId])
   @@map("department_pics")
 }
 

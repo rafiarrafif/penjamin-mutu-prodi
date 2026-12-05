@@ -1,20 +1,6 @@
 Table "dbo"."frequencies" {
   "code" varchar(32) [pk, not null]
   "label" varchar(225) [not null]
-  "created_at" datetime2 [not null]
-  "updated_at" datetime2 [not null]
-  "deleted_at" datetime2
-}
-
-Table "dbo"."scoring_formula" {
-  "id" uniqueidentifier [pk, not null]
-  "scoring_method_id" uniqueidentifier [not null, ref: > "dbo"."scoring_methods"."id"]
-  "attribute" varchar(255) [unique, not null]
-  "attribute_type" varchar(10) [not null, note: 'enum: variable, hasil']
-  "description" varchar(400)
-  "created_at" datetime2 [not null]
-  "update_at" datetime2 [not null]
-  "deleted_at" datetime2
 }
 
 Table "dbo"."action_logs" {
@@ -28,13 +14,13 @@ Table "dbo"."action_logs" {
   "created_at" datetime2 [not null]
 }
 
-Table "dbo"."department_histories" {
+Table "dbo"."department_members" {
   "id" uniqueidentifier [pk, not null]
   "account_id" uniqueidentifier [not null, ref: > "dbo"."accounts"."id"]
   "department_id" uniqueidentifier [not null, ref: > "dbo"."departments"."id"]
+  "account_id_assigner" uniqueidentifier [not null, ref: > "dbo"."accounts"."id"]
   "start_date" date [not null]
   "end_date" date
-  "account_id_assigner" uniqueidentifier [not null, ref: > "dbo"."accounts"."id"]
   "created_at" datetime2 [not null]
 }
 
@@ -42,7 +28,7 @@ Table "dbo"."account_notification" {
   "id" uniqueidentifier [pk, not null]
   "account_id" uniqueidentifier [not null, ref: > "dbo"."accounts"."id"]
   "title" varchar(500) [not null]
-  "description" varchar(500) [not null]
+  "content" nvarchar(500) [not null]
 }
 
 Table "dbo"."failed_login_logs" {
@@ -60,31 +46,30 @@ Table "dbo"."failed_login_logs" {
 }
 
 Table "dbo"."department_pics" {
+  "id" uniqueidentifier [pk, not null]
   "department_id" uniqueidentifier [not null, ref: > "dbo"."departments"."id"]
   "data_requirement_id" uniqueidentifier [not null, ref: > "dbo"."data_requirements"."id"]
   "account_id_assigner" uniqueidentifier [not null, ref: > "dbo"."accounts"."id"]
+  "start_date" datetime2 [not null]
+  "end_date" datetime2
   "created_at" datetime2 [not null]
-  "updated_at" datetime2 [not null]
-  "deleted_at" datetime2
-
-  Indexes {
-    (department_id, data_requirement_id) [pk]
-  }
 }
 
 Table "dbo"."scoring_methods" {
   "id" uniqueidentifier [pk, not null]
+  "data_requirements_objective" uniqueidentifier [not null, ref: > "dbo"."data_requirements"."id"]
   "name" varchar(255) [not null]
-  "success_rate" numeric(5,2) [not null]
-  "pass_rate" numeric(5,2) [not null]
+  "formula" nvarchar(500) [not null]
+  "success_rate" numeric(5,2)
+  "description" varchar(255)
   "created_at" datetime2 [not null]
   "update_at" datetime2 [not null]
   "deleted_at" datetime2
 }
 
 Table "dbo"."accounts" {
-  "id" uniqueidentifier [not null]
-  "sub" varchar(255) [not null]
+  "id" uniqueidentifier [pk, not null]
+  "sub" varchar(255)
   "fullname" varchar(255) [not null]
   "email" varchar(255) [unique, not null]
   "profile_picture" varchar(255)
@@ -96,15 +81,11 @@ Table "dbo"."accounts" {
   "updated_at" datetime2 [not null]
   "created_at" datetime2 [not null]
   "deleted_at" datetime2
-
-  Indexes {
-    (id, sub) [pk]
-  }
 }
 
 Table "dbo"."data_requirements" {
-  "data_category_id" uniqueidentifier [not null, ref: > "dbo"."data_categories"."id"]
   "id" uniqueidentifier [pk, not null]
+  "data_category_id" uniqueidentifier [not null, ref: > "dbo"."data_categories"."id"]
   "frequency_code" varchar(32) [not null, ref: > "dbo"."frequencies"."code"]
   "name" varchar(500) [not null]
   "created_at" datetime2 [not null]
@@ -117,7 +98,6 @@ Table "dbo"."departments" {
   "name" varchar(115) [not null]
   "description" varchar(255)
   "account_id_creator" uniqueidentifier [not null, ref: > "dbo"."accounts"."id"]
-  "account_id_updater" uniqueidentifier [ref: > "dbo"."accounts"."id"]
   "created_at" datetime2 [not null]
   "updated_at" datetime2 [not null]
   "deleted_at" datetime2
@@ -132,22 +112,18 @@ Table "dbo"."periods" {
   "semester" smallint
   "start_date" date [not null]
   "end_date" date [not null]
-  "created_at" datetime2 [not null]
-  "updated_at" datetime2 [not null]
-  "deleted_at" datetime2
 }
 
 Table "dbo"."scoring_result" {
   "data_submission_id" uniqueidentifier [not null, ref: > "dbo"."data_submissions"."id"]
   "scoring_method_id" uniqueidentifier [not null, ref: > "dbo"."scoring_methods"."id"]
-  "proof_link" varchar(255) [not null]
-  "period" varchar(255) [not null]
+  "period" uniqueidentifier [not null, ref: > "dbo"."periods"."id"]
+  "result" varchar(255) [not null]
   "created_at" datetime2 [not null]
   "updated_at" datetime2 [not null]
-  "deleted_at" datetime2
 
   Indexes {
-    (data_submission_id, scoring_method_id) [pk]
+    (data_submission_id, scoring_method_id, period) [pk]
   }
 }
 
@@ -172,9 +148,6 @@ Table "dbo"."data_entries" {
   "file_size_bytes" bigint [not null]
   "storage_path" varchar(300) [not null]
   "is_secret" bit [not null]
-  "created_at" datetime2 [not null]
-  "updated_at" datetime2 [not null]
-  "deleted_at" datetime2
 }
 
 Table "dbo"."data_categories" {
@@ -194,12 +167,22 @@ Table "dbo"."data_submissions" {
   "id" uniqueidentifier [pk, not null]
   "data_requirement_id" uniqueidentifier [not null, ref: > "dbo"."data_requirements"."id"]
   "period_id" uniqueidentifier [not null, ref: > "dbo"."periods"."id"]
-  "account_id_submitter" uniqueidentifier [not null, ref: > "dbo"."accounts"."id"]
-  "account_id_reviewer" uniqueidentifier [ref: > "dbo"."accounts"."id"]
   "status" varchar(8) [not null, default: 'hold', note: 'enum: hold, accept, reject, revision']
   "reviewer_message" varchar(255)
   "reviewed_at" datetime2
   "created_at" datetime2 [not null]
   "updated_at" datetime2 [not null]
   "deleted_at" datetime2
+}
+
+Table "dbo"."data_requirement_columns" {
+  "data_requirement_id" uniqueidentifier [not null, ref: > "dbo"."data_requirements"."id"]
+  "column_no" int [not null]
+  "column_name" varchar(155) [not null]
+  "column_type" varchar(155) [not null]
+  "description" varchar(255)
+
+  Indexes {
+    (data_requirement_id, column_no) [pk]
+  }
 }

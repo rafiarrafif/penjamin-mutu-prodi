@@ -19,7 +19,6 @@ export class GetSpecificDepartmentRepository implements GetSpecificDepartmentRep
       include: {
         histories: {
           where: {
-            deletedAt: null,
             startDate: { lte: today },
             OR: [{ endDate: null }, { endDate: { gte: today } }],
           },
@@ -27,7 +26,11 @@ export class GetSpecificDepartmentRepository implements GetSpecificDepartmentRep
           orderBy: { startDate: "asc" },
         },
         pics: {
-          where: { deletedAt: null, requirement: { deletedAt: null } },
+          where: {
+            startDate: { lte: today },
+            OR: [{ endDate: null }, { endDate: { gte: today } }],
+            requirement: { deletedAt: null },
+          },
           include: { requirement: { select: { id: true, name: true } } },
         },
       },
@@ -57,7 +60,6 @@ export class GetSpecificDepartmentRepository implements GetSpecificDepartmentRep
         where: {
           departmentId,
           accountId,
-          deletedAt: null,
           department: { deletedAt: null },
           startDate: { lte: today },
           OR: [{ endDate: null }, { endDate: { gte: today } }],

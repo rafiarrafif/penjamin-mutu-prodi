@@ -26,7 +26,8 @@ export class DeleteDepartmentRepository implements DeleteDepartmentRepositoryPor
       const activePicCount = await tx.departmentPic.count({
         where: {
           departmentId,
-          deletedAt: null,
+          startDate: { lte: today },
+          OR: [{ endDate: null }, { endDate: { gte: today } }],
           department: { deletedAt: null },
           requirement: { deletedAt: null },
         },

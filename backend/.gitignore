@@ -48,3 +48,5 @@ AGENT_TASKS*
 .env
 *.env
 PRD.md
+
+drift_change.md

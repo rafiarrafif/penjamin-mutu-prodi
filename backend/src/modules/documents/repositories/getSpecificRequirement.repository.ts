@@ -12,13 +12,16 @@ export class GetSpecificRequirementRepository {
         category: true,
         frequency: true,
         departmentPics: {
-          where: { deletedAt: null, department: { deletedAt: null } },
+          where: {
+            startDate: { lte: today },
+            OR: [{ endDate: null }, { endDate: { gte: today } }],
+            department: { deletedAt: null },
+          },
           include: {
             department: {
               include: {
                 histories: {
                   where: {
-                    deletedAt: null,
                     startDate: { lte: today },
                     OR: [{ endDate: null }, { endDate: { gte: today } }],
                   },

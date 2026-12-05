@@ -31,25 +31,6 @@ export abstract class CreateSubmissionRepository {
           400,
         );
 
-      const latestSubmission = await tx.dataSubmission.findFirst({
-        where: {
-          dataRequirementId: requirement.id,
-          periodId: period.id,
-          deletedAt: null,
-        },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        select: { accountIdSubmitter: true },
-      });
-      if (
-        latestSubmission &&
-        latestSubmission.accountIdSubmitter !== accountId
-      ) {
-        throw createError(
-          "Only the original submitter may upload a new version.",
-          403,
-        );
-      }
-
       const now = new Date();
       const submissionId = crypto.randomUUID();
       await tx.dataSubmission.create({

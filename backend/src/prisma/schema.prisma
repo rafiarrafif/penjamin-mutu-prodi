@@ -193,7 +193,7 @@ model ScoringMethod {
   id                         String          @id @db.UniqueIdentifier
   dataRequirementObjectiveId String          @map("data_requirements_objective") @db.UniqueIdentifier
   name                       String          @db.VarChar(255)
-  formula                    String          @db.NVarChar(500)
+  formula                    String          @db.NVarChar(2000)
   successRate                Decimal?        @map("success_rate") @db.Decimal(5, 2)
   description                String?         @db.VarChar(255)
   createdAt                  DateTime        @map("created_at") @db.DateTime2
@@ -209,7 +209,8 @@ model ScoringResult {
   dataSubmissionId String         @map("data_submission_id") @db.UniqueIdentifier
   scoringMethodId  String         @map("scoring_method_id") @db.UniqueIdentifier
   periodId         String         @map("period") @db.UniqueIdentifier
-  result           String         @db.VarChar(255)
+  result           String?        @db.VarChar(255)
+  status           String         @default("loading") @db.VarChar(8)
   createdAt        DateTime       @map("created_at") @db.DateTime2
   updatedAt        DateTime       @map("updated_at") @db.DateTime2
   dataSubmission   DataSubmission @relation(fields: [dataSubmissionId], references: [id], onDelete: NoAction, onUpdate: NoAction)

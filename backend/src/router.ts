@@ -7,6 +7,7 @@ import { documentsRouter } from "./modules/documents/router";
 import { logsRouter } from "./modules/logs/router";
 import { submissionsRouter } from "./modules/submissions/router";
 import { entriesRouter } from "./modules/entries/router";
+import { scoringRouter } from "./modules/scoring/router";
 
 export const router = new Elysia()
   .use(
@@ -30,4 +31,5 @@ export const router = new Elysia()
   .use(documentsRouter)
   .use(logsRouter)
   .use(submissionsRouter)
-  .use(entriesRouter);
+  .use(entriesRouter)
+  .use(scoringRouter);

@@ -13,12 +13,15 @@
     "arctic": "2.3.4",
     "dotenv": "^18.0.10",
     "elysia": "latest",
+    "mathjs": "^15.3.0",
     "mssql": "^12.7.14",
+    "papaparse": "^5.7.1",
     "redis": "6.3.1",
     "slug": "^12.0.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@types/papaparse": "^5.5.2",
     "@types/slug": "^5.0.9",
     "bun-types": "latest",
     "prisma": "7.10.1"

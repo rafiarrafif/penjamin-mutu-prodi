@@ -85,6 +85,20 @@ import { DeleteRequirementRepository } from "./repositories/deleteRequirement.re
 import { DeleteRequirementService } from "./services/deleteRequirement.service";
 import { DeleteRequirementController } from "./controllers/deleteRequirement.controller";
 import { deleteRequirementDocumentation } from "./documentations/deleteRequirement.documentation";
+import { GetRequirementColumnListController } from "./controllers/getRequirementColumnList.controller";
+import { GetRequirementColumnListService } from "./services/getRequirementColumnList.service";
+import { getRequirementColumnListDocumentation } from "./documentations/getRequirementColumnList.documentation";
+import { CreateRequirementColumnsController } from "./controllers/createRequirementColumns.controller";
+import { CreateRequirementColumnsService } from "./services/createRequirementColumns.service";
+import { createRequirementColumnsDocumentation } from "./documentations/createRequirementColumns.documentation";
+import { EditRequirementColumnsController } from "./controllers/editRequirementColumns.controller";
+import { EditRequirementColumnsService } from "./services/editRequirementColumns.service";
+import { editRequirementColumnsDocumentation } from "./documentations/editRequirementColumns.documentation";
+import { DeleteRequirementColumnsController } from "./controllers/deleteRequirementColumns.controller";
+import { DeleteRequirementColumnsService } from "./services/deleteRequirementColumns.service";
+import { deleteRequirementColumnsDocumentation } from "./documentations/deleteRequirementColumns.documentation";
+import { DownloadRequirementColumnsController } from "./controllers/downloadRequirementColumns.controller";
+import { downloadRequirementColumnsDocumentation } from "./documentations/downloadRequirementColumns.documentation";
 
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret) throw new Error("JWT_SECRET is not configured");
@@ -184,7 +198,10 @@ const editRequirementController = new EditRequirementController(
 const deleteRequirementController = new DeleteRequirementController(
   new DeleteRequirementService(new DeleteRequirementRepository(prisma)),
 );
-
+const getRequirementColumnListController = GetRequirementColumnListController;
+const createRequirementColumnsController = CreateRequirementColumnsController;
+const editRequirementColumnsController = EditRequirementColumnsController;
+const deleteRequirementColumnsController = DeleteRequirementColumnsController;
 const activeSessionService = new FindActiveSessionService(
   new FindActiveSessionRepository(prisma),
 );
@@ -282,4 +299,31 @@ export const documentsRouter = new Elysia({ name: "documents" })
     "/documents/requirements/delete",
     (context) => deleteRequirementController.handle(context),
     { detail: deleteRequirementDocumentation },
-  );
+  )
+  .post(
+    "/documents/requirements/columns/getlist",
+    (context) => getRequirementColumnListController.handle(context),
+    { detail: getRequirementColumnListDocumentation },
+  )
+  .derive(requireRoles(["admin", "director"], activeSessionService))
+  .post(
+    "/documents/requirements/columns/",
+    (context) => createRequirementColumnsController.handle(context),
+    { detail: createRequirementColumnsDocumentation },
+  )
+  .post(
+    "/documents/requirements/columns/edit",
+    (context) => editRequirementColumnsController.handle(context),
+    { detail: editRequirementColumnsDocumentation },
+  )
+  .post(
+    "/documents/requirements/columns/delete",
+    (context) => deleteRequirementColumnsController.handle(context),
+    { detail: deleteRequirementColumnsDocumentation },
+  )
+  .post(
+    "/documents/requirements/columns/download",
+    (context) => DownloadRequirementColumnsController.handle(context),
+    { detail: downloadRequirementColumnsDocumentation },
+  )
+  .derive(requireRoles(["admin", "director"], activeSessionService));

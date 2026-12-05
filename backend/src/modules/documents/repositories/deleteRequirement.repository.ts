@@ -10,14 +10,24 @@ export class DeleteRequirementRepository {
   async softDeleteWithPics(id: string, accountId: string, sessionId: string) {
     return this.db.$transaction(async (tx) => {
       const now = new Date();
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
       const pics = await tx.departmentPic.findMany({
-        where: { dataRequirementId: id, deletedAt: null },
-        select: { departmentId: true, dataRequirementId: true },
+        where: { dataRequirementId: id, endDate: null },
+        select: {
+          id: true,
+          departmentId: true,
+          dataRequirementId: true,
+          startDate: true,
+        },
       });
-      await tx.departmentPic.updateMany({
-        where: { dataRequirementId: id, deletedAt: null },
-        data: { deletedAt: now, updatedAt: now },
-      });
+      for (const pic of pics) {
+        const endDate = pic.startDate > today ? pic.startDate : today;
+        await tx.departmentPic.update({
+          where: { id: pic.id },
+          data: { endDate, updatedAt: now },
+        });
+      }
       const requirement = await tx.dataRequirement.update({
         where: { id },
         data: { deletedAt: now, updatedAt: now },
@@ -31,7 +41,7 @@ export class DeleteRequirementRepository {
             tableIdRelated: `${pic.departmentId}:${pic.dataRequirementId}`,
             tableName: "department_pics",
             action: "delete",
-            description: `Soft deleted PIC assignment for department "${pic.departmentId}" and data requirement "${pic.dataRequirementId}".`,
+            description: `Ended PIC assignment for department "${pic.departmentId}" and data requirement "${pic.dataRequirementId}".`,
             createdAt: now,
           },
         });

@@ -37,6 +37,12 @@ export class GetAllDepartmentsRepository implements GetAllDepartmentsRepositoryP
           select: { departmentId: true },
         }),
         this.db.departmentPic.findMany({
+          where: {
+            startDate: { lte: today },
+            OR: [{ endDate: null }, { endDate: { gte: today } }],
+            department: { deletedAt: null },
+            requirement: { deletedAt: null },
+          },
           select: { departmentId: true, dataRequirementId: true },
         }),
         this.db.dataRequirement.findMany({

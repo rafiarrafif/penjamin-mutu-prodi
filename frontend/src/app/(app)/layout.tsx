@@ -4,6 +4,21 @@ import { useEffect, type ReactNode } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { useSession } from '@/features/session/session-context'
+import type { ApiError } from '@/lib/api/errors'
+
+function isAccountRoleOrAccessError(err: ApiError | null | undefined): boolean {
+  if (!err) return false
+  if (err.status === 403) return true
+  if (err.errors.some((e) => e.field === 'role')) return true
+  const combined = `${err.title} ${err.description}`.toLowerCase()
+  return (
+    combined.includes('invalid account') ||
+    combined.includes('recognized role') ||
+    combined.includes('account role') ||
+    combined.includes('not verified') ||
+    combined.includes('belum terverifikasi')
+  )
+}
 
 export default function ProtectedAppLayout({
   children,
@@ -11,11 +26,27 @@ export default function ProtectedAppLayout({
   children?: ReactNode
 }) {
   const navigate = useNavigate()
-  const { account, isAuthenticated, isLoading } = useSession()
+  const { account, isAuthenticated, isLoading, sessionError } = useSession()
 
   useEffect(() => {
     if (isLoading) return
     if (!isAuthenticated) {
+      if (isAccountRoleOrAccessError(sessionError) && sessionError) {
+        const fieldDetail = sessionError.errors
+          .map((e) => e.message)
+          .filter(Boolean)
+          .join(' ')
+        const params = new URLSearchParams({
+          reason: 'invalid_role',
+          status: String(sessionError.status),
+          title: sessionError.title || 'Akun Belum Memiliki Role / Akses',
+          description: [sessionError.description, fieldDetail]
+            .filter(Boolean)
+            .join(' '),
+        })
+        navigate(`/contact-admin?${params.toString()}`, { replace: true })
+        return
+      }
       navigate('/login', { replace: true })
       return
     }
@@ -31,7 +62,7 @@ export default function ProtectedAppLayout({
       })
       navigate(`/contact-admin?${params.toString()}`, { replace: true })
     }
-  }, [account, isAuthenticated, isLoading, navigate])
+  }, [account, isAuthenticated, isLoading, sessionError, navigate])
 
   if (isLoading) {
     return (

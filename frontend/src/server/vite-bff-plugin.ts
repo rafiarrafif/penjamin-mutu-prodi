@@ -5,7 +5,9 @@ import {
   handleApiAuthCallback,
   handleContactAdmin,
   handleGoogleCallbackRedirect,
+  handleListAdminRequests,
   handleProxy,
+  handleUpdateAdminRequest,
 } from './bff'
 
 function firstHeaderValue(header: string | string[] | undefined): string | undefined {
@@ -95,6 +97,18 @@ function createBffMiddleware(): Connect.NextHandleFunction {
 
       if (pathname === '/api/contact-admin' && req.method === 'POST') {
         const webRes = await handleContactAdmin(toWebRequest(req))
+        await sendWebResponse(res, webRes)
+        return
+      }
+
+      if (pathname === '/api/admin-requests' && req.method === 'GET') {
+        const webRes = await handleListAdminRequests(toWebRequest(req))
+        await sendWebResponse(res, webRes)
+        return
+      }
+
+      if (pathname === '/api/admin-requests' && req.method === 'PATCH') {
+        const webRes = await handleUpdateAdminRequest(toWebRequest(req))
         await sendWebResponse(res, webRes)
         return
       }

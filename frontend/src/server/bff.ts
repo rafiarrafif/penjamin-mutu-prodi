@@ -22,6 +22,16 @@ function jsonResponse(
   return new Response(JSON.stringify(body), { status, headers: resHeaders })
 }
 
+function isRequestHttps(request: Request): boolean {
+  const forwarded = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase()
+  if (forwarded) return forwarded === 'https'
+  try {
+    return new URL(request.url).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 function serializeCookie(
   name: string,
   value: string,
@@ -180,7 +190,7 @@ export async function handleProxy(
     resHeaders.append(
       'Set-Cookie',
       serializeCookie(SESSION_COOKIE_NAME, '', {
-        ...getSessionCookieOptions(),
+        ...getSessionCookieOptions(isRequestHttps(request)),
         maxAge: 0,
       }),
     )
@@ -264,7 +274,11 @@ export async function handleApiAuthCallback(request: Request): Promise<Response>
     const headers = new Headers()
     headers.append(
       'Set-Cookie',
-      serializeCookie(SESSION_COOKIE_NAME, token, getSessionCookieOptions()),
+      serializeCookie(
+        SESSION_COOKIE_NAME,
+        token,
+        getSessionCookieOptions(isRequestHttps(request)),
+      ),
     )
     return jsonResponse(
       {
@@ -412,7 +426,7 @@ export async function handleGoogleCallbackRedirect(request: Request): Promise<Re
     const cookieStr = serializeCookie(
       SESSION_COOKIE_NAME,
       token,
-      getSessionCookieOptions(),
+      getSessionCookieOptions(isRequestHttps(request)),
     )
     const accountHint = decodeJwtAccountHint(token)
     if (accountHint?.isVerified === false) {
@@ -472,6 +486,8 @@ export interface StoredAdminRequest {
   errorTitle: string
   errorDescription: string
   notes: string
+  reviewStatus?: 'pending' | 'approved' | 'rejected'
+  reviewedAt?: string
 }
 
 const DEFAULT_ADMIN_EMAIL =
@@ -566,6 +582,7 @@ export async function handleContactAdmin(request: Request): Promise<Response> {
     errorTitle: parsed.data.errorTitle,
     errorDescription: parsed.data.errorDescription,
     notes: parsed.data.notes,
+    reviewStatus: 'pending',
   }
 
   await persistAdminRequest(record)
@@ -597,5 +614,160 @@ export async function handleContactAdmin(request: Request): Promise<Response> {
       },
     },
     201,
+  )
+}
+
+async function readAdminRequestsFile(): Promise<StoredAdminRequest[]> {
+  try {
+    const filePath = path.join(process.cwd(), '.data', 'admin-requests.json')
+    const raw = await readFile(filePath, 'utf-8')
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? (parsed as StoredAdminRequest[]) : []
+  } catch {
+    return []
+  }
+}
+
+export async function handleListAdminRequests(
+  request: Request,
+): Promise<Response> {
+  const cookies = parseCookieHeader(request.headers.get('cookie'))
+  if (!cookies[SESSION_COOKIE_NAME]) {
+    return jsonResponse(
+      {
+        success: false,
+        status: 401,
+        message: {
+          title: 'Tidak terautentikasi',
+          description: 'Sesi aktif diperlukan untuk melihat permohonan akun.',
+        },
+        errors: [],
+      },
+      401,
+    )
+  }
+
+  const items = await readAdminRequestsFile()
+  return jsonResponse(
+    {
+      success: true,
+      status: 200,
+      message: {
+        title: 'Daftar permohonan akun',
+        description: 'Berhasil memuat permohonan akses.',
+      },
+      data: items.map((item) => ({
+        ...item,
+        reviewStatus: item.reviewStatus ?? 'pending',
+      })),
+    },
+    200,
+  )
+}
+
+const UpdateAdminRequestSchema = z.object({
+  ticketId: z.string().min(1),
+  reviewStatus: z.enum(['approved', 'rejected']),
+})
+
+export async function handleUpdateAdminRequest(
+  request: Request,
+): Promise<Response> {
+  const cookies = parseCookieHeader(request.headers.get('cookie'))
+  if (!cookies[SESSION_COOKIE_NAME]) {
+    return jsonResponse(
+      {
+        success: false,
+        status: 401,
+        message: {
+          title: 'Tidak terautentikasi',
+          description: 'Sesi aktif diperlukan untuk memproses permohonan.',
+        },
+        errors: [],
+      },
+      401,
+    )
+  }
+
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return jsonResponse(
+      {
+        success: false,
+        status: 400,
+        message: { title: 'Body tidak valid', description: 'Harus JSON.' },
+        errors: [],
+      },
+      400,
+    )
+  }
+
+  const parsed = UpdateAdminRequestSchema.safeParse(body)
+  if (!parsed.success) {
+    return jsonResponse(
+      {
+        success: false,
+        status: 422,
+        message: {
+          title: 'Payload tidak valid',
+          description: 'ticketId dan reviewStatus wajib diisi.',
+        },
+        errors: [],
+      },
+      422,
+    )
+  }
+
+  const items = await readAdminRequestsFile()
+  const now = new Date().toISOString()
+  let found = false
+  const updated = items.map((item) => {
+    if (item.ticketId === parsed.data.ticketId) {
+      found = true
+      return {
+        ...item,
+        reviewStatus: parsed.data.reviewStatus,
+        reviewedAt: now,
+      }
+    }
+    return item
+  })
+
+  if (!found) {
+    return jsonResponse(
+      {
+        success: false,
+        status: 404,
+        message: {
+          title: 'Tiket tidak ditemukan',
+          description: `Tiket ${parsed.data.ticketId} tidak ditemukan.`,
+        },
+        errors: [],
+      },
+      404,
+    )
+  }
+
+  const dataDir = path.join(process.cwd(), '.data')
+  await mkdir(dataDir, { recursive: true })
+  await writeFile(
+    path.join(dataDir, 'admin-requests.json'),
+    JSON.stringify(updated, null, 2),
+    'utf-8',
+  )
+
+  return jsonResponse(
+    {
+      success: true,
+      status: 200,
+      message: {
+        title: 'Status permohonan diperbarui',
+        description: `Tiket ${parsed.data.ticketId} ditandai sebagai ${parsed.data.reviewStatus}.`,
+      },
+      data: updated.filter((i) => i.ticketId === parsed.data.ticketId),
+    },
+    200,
   )
 }

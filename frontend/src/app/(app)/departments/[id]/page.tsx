@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FormDialog } from '@/components/shared/FormDialog'
@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { RoleGate } from '@/components/shared/RoleGate'
 import { SegmentedTabs } from '@/components/shared/SegmentedTabs'
 import { TableSkeleton } from '@/components/shared/Skeleton'
+import { UserSearchSelect } from '@/components/shared/UserSearchSelect'
 import { DangerBanner } from '@/components/ui/alert-banner'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
@@ -447,29 +448,20 @@ export default function DepartmentDetailPage() {
                 )}
                 className="mt-4 flex flex-col gap-3.5"
               >
-                {cachedAccounts.length > 0 && (
-                  <SelectField
-                    label="Pilih Cepat dari Direktori"
-                    placeholder="— Pilih akun —"
-                    options={cachedAccounts.map((a) => ({
-                      value: a.id,
-                      label: `${a.fullname} (${a.email})`,
-                    }))}
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        memberForm.setValue('account_id', e.target.value)
-                      }
-                    }}
-                  />
-                )}
-
-                <FormField
-                  label="Account ID (UUID)"
-                  required
-                  placeholder="Tempel UUID akun"
-                  className="font-mono text-[12px]"
-                  error={memberForm.formState.errors.account_id?.message}
-                  {...memberForm.register('account_id')}
+                <Controller
+                  control={memberForm.control}
+                  name="account_id"
+                  render={({ field }) => (
+                    <UserSearchSelect
+                      label="Pilih Pegawai (Nama / NIP / Email)"
+                      required
+                      placeholder="Cari nama atau NIP pegawai..."
+                      helperText="Menampilkan Nama/NIP di UI, menyimpan UUID akun."
+                      value={field.value}
+                      onChange={field.onChange}
+                      error={memberForm.formState.errors.account_id?.message}
+                    />
+                  )}
                 />
 
                 <FormField

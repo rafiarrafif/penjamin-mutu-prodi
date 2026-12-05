@@ -19,11 +19,7 @@ export class EditDepartmentService {
     const data: { name?: string; description?: string | null } = {};
     if (input.name !== undefined) data.name = input.name;
     if (input.description !== undefined) data.description = input.description;
-    const department = await this.repository.update(
-      input.department_id,
-      data,
-      accountId,
-    );
+    const department = await this.repository.update(input.department_id, data);
     await this.actionLogger.execute({
       accountIdRelated: accountId,
       sessionIdRelated: sessionId,

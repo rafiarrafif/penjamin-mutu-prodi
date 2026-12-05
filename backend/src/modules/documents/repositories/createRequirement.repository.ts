@@ -2,18 +2,21 @@ import type { prisma } from "../../../utils/prisma";
 
 export class CreateRequirementRepository {
   constructor(private readonly db: typeof prisma) {}
+
   findCategory(id: string) {
     return this.db.dataCategory.findFirst({
       where: { id, deletedAt: null },
       select: { id: true },
     });
   }
+
   findFrequency(code: string) {
     return this.db.frequency.findFirst({
-      where: { code, deletedAt: null },
+      where: { code },
       select: { code: true },
     });
   }
+
   create(input: { categoryId: string; frequencyCode: string; name: string }) {
     const now = new Date();
     return this.db.dataRequirement.create({

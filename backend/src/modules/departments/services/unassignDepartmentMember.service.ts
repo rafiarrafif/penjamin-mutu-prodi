@@ -39,7 +39,7 @@ export class UnassignDepartmentMemberService {
       accountIdRelated: accountId,
       sessionIdRelated: sessionId,
       tableIdRelated: active.id,
-      tableName: "department_histories",
+      tableName: "department_members",
       action: "update",
       description: `Ended membership "${active.id}" of account "${input.account_id}" in department "${input.department_id}".`,
     });

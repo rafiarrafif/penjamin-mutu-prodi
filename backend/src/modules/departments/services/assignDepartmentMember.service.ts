@@ -44,7 +44,7 @@ export class AssignDepartmentMemberService {
       accountIdRelated: accountId,
       sessionIdRelated: sessionId,
       tableIdRelated: `${input.department_id}:${input.account_id}`,
-      tableName: "department_histories",
+      tableName: "department_members",
       action: "create",
       description: `Assigned account "${input.account_id}" to department "${input.department_id}".`,
     });

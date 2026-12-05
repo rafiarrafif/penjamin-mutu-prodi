@@ -13,12 +13,9 @@ export class CreateFrequencyService {
     sessionId: string,
   ) {
     if (await this.repository.findByCode(input.code))
-      throw Object.assign(
-        new Error(
-          "Frequency code already exists, including if it was previously soft-deleted.",
-        ),
-        { statusCode: 409 },
-      );
+      throw Object.assign(new Error("Frequency code already exists."), {
+        statusCode: 409,
+      });
     const frequency = await this.repository.create(input.code, input.label);
     await this.actionLogger.execute({
       accountIdRelated: accountId,

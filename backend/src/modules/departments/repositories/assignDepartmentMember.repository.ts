@@ -17,6 +17,7 @@ export interface AssignDepartmentMemberRepositoryPort {
 
 export class AssignDepartmentMemberRepository implements AssignDepartmentMemberRepositoryPort {
   constructor(private readonly db: typeof prisma) {}
+
   async departmentExists(departmentId: string) {
     return (
       (await this.db.department.count({
@@ -24,6 +25,7 @@ export class AssignDepartmentMemberRepository implements AssignDepartmentMemberR
       })) > 0
     );
   }
+
   async lecturerExists(accountId: string) {
     return (
       (await this.db.account.count({
@@ -31,9 +33,10 @@ export class AssignDepartmentMemberRepository implements AssignDepartmentMemberR
       })) > 0
     );
   }
+
   async hasActiveMembership(departmentId: string, accountId: string) {
     return (
-      (await this.db.departmentHistory.count({
+      (await this.db.departmentMember.count({
         where: {
           departmentId,
           accountId,
@@ -42,6 +45,7 @@ export class AssignDepartmentMemberRepository implements AssignDepartmentMemberR
       })) > 0
     );
   }
+
   create(input: {
     departmentId: string;
     accountId: string;
@@ -49,7 +53,7 @@ export class AssignDepartmentMemberRepository implements AssignDepartmentMemberR
     accountIdAssigner: string;
   }) {
     const now = new Date();
-    return this.db.departmentHistory.create({
+    return this.db.departmentMember.create({
       data: {
         id: crypto.randomUUID(),
         accountId: input.accountId,

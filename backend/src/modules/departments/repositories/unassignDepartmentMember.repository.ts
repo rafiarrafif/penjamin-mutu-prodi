@@ -12,7 +12,7 @@ export class UnassignDepartmentMemberRepository implements UnassignDepartmentMem
   constructor(private readonly db: typeof prisma) {}
 
   findActive(departmentId: string, accountId: string) {
-    return this.db.departmentHistory.findFirst({
+    return this.db.departmentMember.findFirst({
       where: {
         departmentId,
         accountId,
@@ -26,7 +26,7 @@ export class UnassignDepartmentMemberRepository implements UnassignDepartmentMem
   }
 
   end(id: string, endDate: Date) {
-    return this.db.departmentHistory.update({
+    return this.db.departmentMember.update({
       where: { id },
       data: { endDate },
     });

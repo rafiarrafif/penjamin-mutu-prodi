@@ -19,7 +19,7 @@ export const deleteFrequencyDocumentation: OpenAPIV3.OperationObject = {
     },
   },
   responses: {
-    200: { description: "Frequency soft-deleted." },
+    200: { description: "Frequency deleted." },
     404: { description: "Frequency not found." },
     409: { description: "Frequency is still referenced." },
   },

@@ -18,7 +18,7 @@ export class GetAllDepartmentsRepository implements GetAllDepartmentsRepositoryP
       OR: [{ endDate: null }, { endDate: { gte: today } }],
     };
 
-    const [departments, activeHistories, activePics, activeRequirements] =
+    const [departments, activeMembers, activePics, activeRequirements] =
       await Promise.all([
         this.db.department.findMany({
           where: { deletedAt: null },
@@ -29,7 +29,7 @@ export class GetAllDepartmentsRepository implements GetAllDepartmentsRepositoryP
           },
           orderBy: { name: "asc" },
         }),
-        this.db.departmentHistory.findMany({
+        this.db.departmentMember.findMany({
           where: {
             ...activeHistoryWhere,
             ...(isLecturer ? { accountId } : {}),
@@ -52,23 +52,24 @@ export class GetAllDepartmentsRepository implements GetAllDepartmentsRepositoryP
       ]);
 
     const activeDepartmentIds = new Set(
-      activeHistories
-        .map((history) => history.departmentId)
+      activeMembers
+        .map((member: { departmentId: string }) => member.departmentId)
         .filter(
-          (departmentId, index, ids) => ids.indexOf(departmentId) === index,
+          (departmentId: string, index: number, ids: string[]) =>
+            ids.indexOf(departmentId) === index,
         ),
     );
 
     const memberCounts = new Map<string, number>();
-    for (const history of activeHistories) {
+    for (const member of activeMembers) {
       memberCounts.set(
-        history.departmentId,
-        (memberCounts.get(history.departmentId) ?? 0) + 1,
+        member.departmentId,
+        (memberCounts.get(member.departmentId) ?? 0) + 1,
       );
     }
 
     const activeRequirementIds = new Set(
-      activeRequirements.map((requirement) => requirement.id),
+      activeRequirements.map((requirement: { id: string }) => requirement.id),
     );
     const picCounts = new Map<string, number>();
     for (const pic of activePics) {
@@ -80,17 +81,23 @@ export class GetAllDepartmentsRepository implements GetAllDepartmentsRepositoryP
     }
 
     const visibleDepartments = isLecturer
-      ? departments.filter((department) =>
+      ? departments.filter((department: { id: string }) =>
           activeDepartmentIds.has(department.id),
         )
       : departments;
 
-    return visibleDepartments.map((department) => ({
-      id: department.id,
-      name: department.name,
-      description: department.description,
-      active_member_count: memberCounts.get(department.id) ?? 0,
-      active_pic_assignment_count: picCounts.get(department.id) ?? 0,
-    }));
+    return visibleDepartments.map(
+      (department: {
+        id: string;
+        name: string;
+        description: string | null;
+      }) => ({
+        id: department.id,
+        name: department.name,
+        description: department.description,
+        active_member_count: memberCounts.get(department.id) ?? 0,
+        active_pic_assignment_count: picCounts.get(department.id) ?? 0,
+      }),
+    );
   }
 }

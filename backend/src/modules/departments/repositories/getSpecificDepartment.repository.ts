@@ -17,7 +17,7 @@ export class GetSpecificDepartmentRepository implements GetSpecificDepartmentRep
     const department = await this.db.department.findFirst({
       where: { id: departmentId, deletedAt: null },
       include: {
-        histories: {
+        members: {
           where: {
             startDate: { lte: today },
             OR: [{ endDate: null }, { endDate: { gte: today } }],
@@ -40,15 +40,23 @@ export class GetSpecificDepartmentRepository implements GetSpecificDepartmentRep
       id: department.id,
       name: department.name,
       description: department.description,
-      active_members: department.histories.map((history: any) => ({
-        account_id: history.accountId,
-        fullname: history.account.fullname,
-        start_date: history.startDate.toISOString().slice(0, 10),
-      })),
-      assigned_data_requirements: department.pics.map((pic: any) => ({
-        id: pic.requirement.id,
-        name: pic.requirement.name,
-      })),
+      active_members: department.members.map(
+        (member: {
+          accountId: string;
+          startDate: Date;
+          account: { fullname: string };
+        }) => ({
+          account_id: member.accountId,
+          fullname: member.account.fullname,
+          start_date: member.startDate.toISOString().slice(0, 10),
+        }),
+      ),
+      assigned_data_requirements: department.pics.map(
+        (pic: { requirement: { id: string; name: string } }) => ({
+          id: pic.requirement.id,
+          name: pic.requirement.name,
+        }),
+      ),
     };
   }
 
@@ -56,7 +64,7 @@ export class GetSpecificDepartmentRepository implements GetSpecificDepartmentRep
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
     return (
-      (await this.db.departmentHistory.count({
+      (await this.db.departmentMember.count({
         where: {
           departmentId,
           accountId,

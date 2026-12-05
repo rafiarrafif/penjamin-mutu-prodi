@@ -7,6 +7,7 @@ export class DeleteFrequencyService {
     private readonly repository: DeleteFrequencyRepository,
     private readonly actionLogger: AppendActionLogService,
   ) {}
+
   async execute(
     input: DeleteFrequencyInput,
     accountId: string,
@@ -17,24 +18,26 @@ export class DeleteFrequencyService {
       throw Object.assign(new Error("Frequency not found."), {
         statusCode: 404,
       });
+
     const [requirements, periods] = await this.repository.countReferences(
       input.code,
     );
     if (requirements > 0 || periods > 0)
       throw Object.assign(
         new Error(
-          "Frequency cannot be deleted while non-deleted data requirements or periods reference it.",
+          "Frequency cannot be deleted while data requirements or periods reference it.",
         ),
         { statusCode: 409 },
       );
-    await this.repository.softDelete(input.code);
+
+    await this.repository.delete(input.code);
     await this.actionLogger.execute({
       accountIdRelated: accountId,
       sessionIdRelated: sessionId,
       tableIdRelated: input.code,
       tableName: "frequencies",
       action: "delete",
-      description: `Soft deleted frequency "${input.code}".`,
+      description: `Deleted frequency "${input.code}".`,
     });
     return { code: input.code };
   }

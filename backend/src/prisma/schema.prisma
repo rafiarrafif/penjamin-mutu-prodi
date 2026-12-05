@@ -9,6 +9,15 @@ datasource db {
   provider = "sqlserver"
 }
 
+model Frequency {
+  code         String            @id @db.VarChar(32)
+  label        String            @db.VarChar(225)
+  requirements DataRequirement[]
+  periods      Period[]
+
+  @@map("frequencies")
+}
+
 model DataCategory {
   id           String            @id @db.UniqueIdentifier
   slug         String            @db.VarChar(255)
@@ -23,57 +32,66 @@ model DataCategory {
 }
 
 model DataRequirement {
-  dataCategoryId String          @map("data_category_id") @db.UniqueIdentifier
-  id             String          @id @db.UniqueIdentifier
-  frequencyCode  String          @map("frequency_code") @db.VarChar(32)
-  name           String          @db.VarChar(500)
-  createdAt      DateTime        @map("created_at") @db.DateTime2
-  updatedAt      DateTime        @map("update_at") @db.DateTime2
-  deletedAt      DateTime?       @map("deleted_at") @db.DateTime2
-  category       DataCategory    @relation(fields: [dataCategoryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  frequency      Frequency       @relation(fields: [frequencyCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  dataCategoryId String                  @map("data_category_id") @db.UniqueIdentifier
+  id             String                  @id @db.UniqueIdentifier
+  frequencyCode  String                  @map("frequency_code") @db.VarChar(32)
+  name           String                  @db.VarChar(500)
+  createdAt      DateTime                @map("created_at") @db.DateTime2
+  updatedAt      DateTime                @map("update_at") @db.DateTime2
+  deletedAt      DateTime?               @map("deleted_at") @db.DateTime2
+  category       DataCategory            @relation(fields: [dataCategoryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  frequency      Frequency               @relation(fields: [frequencyCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
   submissions    DataSubmission[]
   departmentPics DepartmentPic[]
+  columns        DataRequirementColumn[]
+  scoringMethods ScoringMethod[]         @relation("ScoringMethodObjective")
 
   @@map("data_requirements")
 }
 
+model DataRequirementColumn {
+  dataRequirementId String          @map("data_requirement_id") @db.UniqueIdentifier
+  columnNo          Int             @map("column_no")
+  columnName        String          @map("column_name") @db.VarChar(155)
+  columnType        String          @map("column_type") @db.VarChar(155)
+  description       String?         @map("description") @db.VarChar(255)
+  requirement       DataRequirement @relation(fields: [dataRequirementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([dataRequirementId, columnNo])
+  @@map("data_requirement_columns")
+}
+
 model DataEntry {
-  id            String        @id @db.UniqueIdentifier
-  submissionId  String        @unique @map("submission_id") @db.UniqueIdentifier
-  fileName      String        @map("file_name") @db.VarChar(255)
-  fileType      String        @map("file_type") @db.VarChar(12)
-  fileSizeBytes BigInt        @map("file_size_bytes") @db.BigInt
-  storagePath   String        @map("storage_path") @db.VarChar(300)
-  isSecret      Boolean       @map("is_secret") @db.Bit
-  createdAt     DateTime      @map("created_at") @db.DateTime2
-  updatedAt     DateTime      @map("updated_at") @db.DateTime2
-  deletedAt     DateTime?     @map("deleted_at") @db.DateTime2
+  id            String         @id @db.UniqueIdentifier
+  submissionId  String         @unique @map("submission_id") @db.UniqueIdentifier
+  fileName      String         @map("file_name") @db.VarChar(255)
+  fileType      String         @map("file_type") @db.VarChar(12)
+  fileSizeBytes BigInt         @map("file_size_bytes") @db.BigInt
+  storagePath   String         @map("storage_path") @db.VarChar(300)
+  isSecret      Boolean        @map("is_secret") @db.Bit
   submission    DataSubmission @relation(fields: [submissionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@map("data_entries")
 }
 
 model Department {
-  id              String              @id @db.UniqueIdentifier
-  name            String              @db.VarChar(115)
-  description     String?             @db.VarChar(255)
-  accountIdCreator String              @map("account_id_creator") @db.UniqueIdentifier
-  accountIdUpdater String?             @map("account_id_updater") @db.UniqueIdentifier
-  createdAt       DateTime            @map("created_at") @db.DateTime2
-  updatedAt       DateTime            @map("updated_at") @db.DateTime2
-  deletedAt       DateTime?           @map("deleted_at") @db.DateTime2
-  creator         Account             @relation("DepartmentCreator", fields: [accountIdCreator], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  updater         Account?            @relation("DepartmentUpdater", fields: [accountIdUpdater], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  histories       DepartmentHistory[]
-  pics            DepartmentPic[]
+  id               String             @id @db.UniqueIdentifier
+  name             String             @db.VarChar(115)
+  description      String?            @db.VarChar(255)
+  accountIdCreator String             @map("account_id_creator") @db.UniqueIdentifier
+  createdAt        DateTime           @map("created_at") @db.DateTime2
+  updatedAt        DateTime           @map("updated_at") @db.DateTime2
+  deletedAt        DateTime?          @map("deleted_at") @db.DateTime2
+  creator          Account            @relation("DepartmentCreator", fields: [accountIdCreator], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  members          DepartmentMember[]
+  pics             DepartmentPic[]
 
   @@map("departments")
 }
 
 model Account {
-  id                       String                @unique @db.UniqueIdentifier
-  sub                      String                @db.VarChar(255)
+  id                       String                @id @db.UniqueIdentifier
+  sub                      String?               @db.VarChar(255)
   fullname                 String                @db.VarChar(255)
   email                    String                @unique @db.VarChar(255)
   profilePicture           String?               @map("profile_picture") @db.VarChar(255)
@@ -87,16 +105,12 @@ model Account {
   deletedAt                DateTime?             @map("deleted_at") @db.DateTime2
   sessions                 Session[]
   notifications            AccountNotification[]
-  departmentHistories      DepartmentHistory[]   @relation("DepartmentHistoryAccount")
-  departmentAssignments    DepartmentHistory[]   @relation("DepartmentHistoryAssigner")
+  departmentMembers        DepartmentMember[]    @relation("DepartmentMemberAccount")
+  departmentAssignments    DepartmentMember[]    @relation("DepartmentMemberAssigner")
   actionLogs               ActionLog[]
   departmentPicAssignments DepartmentPic[]       @relation("DepartmentPicAssigner")
-  submissionsSubmitted     DataSubmission[]      @relation("DataSubmissionSubmitter")
-  submissionsReviewed      DataSubmission[]      @relation("DataSubmissionReviewer")
-  departmentsCreated      Department[]          @relation("DepartmentCreator")
-  departmentsUpdated      Department[]          @relation("DepartmentUpdater")
+  departmentsCreated       Department[]          @relation("DepartmentCreator")
 
-  @@id([id, sub])
   @@map("accounts")
 }
 
@@ -118,28 +132,28 @@ model Session {
 }
 
 model AccountNotification {
-  id          String  @id @db.UniqueIdentifier
-  accountId   String  @map("account_id") @db.UniqueIdentifier
-  title       String  @db.VarChar(500)
-  description String  @db.VarChar(500)
-  account     Account @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id        String  @id @db.UniqueIdentifier
+  accountId String  @map("account_id") @db.UniqueIdentifier
+  title     String  @db.VarChar(500)
+  content   String  @db.NVarChar(500)
+  account   Account @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@map("account_notification")
 }
 
-model DepartmentHistory {
+model DepartmentMember {
   id                String     @id @db.UniqueIdentifier
   accountId         String     @map("account_id") @db.UniqueIdentifier
   departmentId      String     @map("department_id") @db.UniqueIdentifier
+  accountIdAssigner String     @map("account_id_assigner") @db.UniqueIdentifier
   startDate         DateTime   @map("start_date") @db.Date
   endDate           DateTime?  @map("end_date") @db.Date
-  accountIdAssigner String     @map("account_id_assigner") @db.UniqueIdentifier
   createdAt         DateTime   @map("created_at") @db.DateTime2
-  account           Account    @relation("DepartmentHistoryAccount", fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  assigner          Account    @relation("DepartmentHistoryAssigner", fields: [accountIdAssigner], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  account           Account    @relation("DepartmentMemberAccount", fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  assigner          Account    @relation("DepartmentMemberAssigner", fields: [accountIdAssigner], references: [id], onDelete: NoAction, onUpdate: NoAction)
   department        Department @relation(fields: [departmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  @@map("department_histories")
+  @@map("department_members")
 }
 
 model DepartmentPic {
@@ -147,10 +161,9 @@ model DepartmentPic {
   departmentId      String          @map("department_id") @db.UniqueIdentifier
   dataRequirementId String          @map("data_requirement_id") @db.UniqueIdentifier
   accountIdAssigner String          @map("account_id_assigner") @db.UniqueIdentifier
-  startDate         DateTime        @map("start_date") @db.Date
-  endDate           DateTime?       @map("end_date") @db.Date
+  startDate         DateTime        @map("start_date") @db.DateTime2
+  endDate           DateTime?       @map("end_date") @db.DateTime2
   createdAt         DateTime        @map("created_at") @db.DateTime2
-  updatedAt         DateTime        @map("updated_at") @db.DateTime2
   department        Department      @relation(fields: [departmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   requirement       DataRequirement @relation(fields: [dataRequirementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   assigner          Account         @relation("DepartmentPicAssigner", fields: [accountIdAssigner], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -162,8 +175,6 @@ model DataSubmission {
   id                String          @id @db.UniqueIdentifier
   dataRequirementId String          @map("data_requirement_id") @db.UniqueIdentifier
   periodId          String          @map("period_id") @db.UniqueIdentifier
-  accountIdSubmitter String          @map("account_id_submitter") @db.UniqueIdentifier
-  accountIdReviewer  String?         @map("account_id_reviewer") @db.UniqueIdentifier
   status            String          @default("hold") @db.VarChar(8)
   reviewerMessage   String?         @map("reviewer_message") @db.VarChar(255)
   reviewedAt        DateTime?       @map("reviewed_at") @db.DateTime2
@@ -172,8 +183,6 @@ model DataSubmission {
   deletedAt         DateTime?       @map("deleted_at") @db.DateTime2
   requirement       DataRequirement @relation(fields: [dataRequirementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   period            Period          @relation(fields: [periodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  submitter         Account         @relation("DataSubmissionSubmitter", fields: [accountIdSubmitter], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  reviewer          Account?        @relation("DataSubmissionReviewer", fields: [accountIdReviewer], references: [id], onDelete: NoAction, onUpdate: NoAction)
   dataEntry         DataEntry?
   scoringResults    ScoringResult[]
 
@@ -181,101 +190,75 @@ model DataSubmission {
 }
 
 model ScoringMethod {
-  id          String           @id @db.UniqueIdentifier
-  name        String           @db.VarChar(255)
-  successRate Decimal          @map("success_rate") @db.Decimal(5, 2)
-  passRate    Decimal          @map("pass_rate") @db.Decimal(5, 2)
-  createdAt   DateTime         @map("created_at") @db.DateTime2
-  updatedAt   DateTime         @map("update_at") @db.DateTime2
-  deletedAt   DateTime?        @map("deleted_at") @db.DateTime2
-  formulas         ScoringFormula[]
-  results          ScoringResult[]
+  id                         String          @id @db.UniqueIdentifier
+  dataRequirementObjectiveId String          @map("data_requirements_objective") @db.UniqueIdentifier
+  name                       String          @db.VarChar(255)
+  formula                    String          @db.NVarChar(500)
+  successRate                Decimal?        @map("success_rate") @db.Decimal(5, 2)
+  description                String?         @db.VarChar(255)
+  createdAt                  DateTime        @map("created_at") @db.DateTime2
+  updatedAt                  DateTime        @map("update_at") @db.DateTime2
+  deletedAt                  DateTime?       @map("deleted_at") @db.DateTime2
+  objective                  DataRequirement @relation("ScoringMethodObjective", fields: [dataRequirementObjectiveId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  results                    ScoringResult[]
 
   @@map("scoring_methods")
 }
 
-model ScoringFormula {
-  id              String        @id @db.UniqueIdentifier
-  scoringMethodId String        @map("scoring_method_id") @db.UniqueIdentifier
-  attribute       String        @unique @db.VarChar(255)
-  attributeType   String        @map("attribute_type") @db.VarChar(10)
-  description     String?       @db.VarChar(400)
-  createdAt       DateTime      @map("created_at") @db.DateTime2
-  updatedAt       DateTime      @map("update_at") @db.DateTime2
-  deletedAt       DateTime?     @map("deleted_at") @db.DateTime2
-  scoringMethod   ScoringMethod @relation(fields: [scoringMethodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-
-  @@map("scoring_formula")
-}
-
 model ScoringResult {
-  dataSubmissionId String        @map("data_submission_id") @db.UniqueIdentifier
-  scoringMethodId  String        @map("scoring_method_id") @db.UniqueIdentifier
-  proofLink        String        @map("proof_link") @db.VarChar(255)
-  period           String        @db.VarChar(255)
-  createdAt        DateTime      @map("created_at") @db.DateTime2
-  updatedAt        DateTime      @map("updated_at") @db.DateTime2
-  deletedAt        DateTime?     @map("deleted_at") @db.DateTime2
+  dataSubmissionId String         @map("data_submission_id") @db.UniqueIdentifier
+  scoringMethodId  String         @map("scoring_method_id") @db.UniqueIdentifier
+  periodId         String         @map("period") @db.UniqueIdentifier
+  result           String         @db.VarChar(255)
+  createdAt        DateTime       @map("created_at") @db.DateTime2
+  updatedAt        DateTime       @map("updated_at") @db.DateTime2
   dataSubmission   DataSubmission @relation(fields: [dataSubmissionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   scoringMethod    ScoringMethod  @relation(fields: [scoringMethodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  period           Period         @relation(fields: [periodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  @@id([dataSubmissionId, scoringMethodId])
+  @@id([dataSubmissionId, scoringMethodId, periodId])
   @@map("scoring_result")
 }
 
-model Frequency {
-  code         String            @id @db.VarChar(32)
-  label        String            @db.VarChar(225)
-  createdAt    DateTime          @map("created_at") @db.DateTime2
-  updatedAt    DateTime          @map("updated_at") @db.DateTime2
-  deletedAt    DateTime?         @map("deleted_at") @db.DateTime2
-  requirements DataRequirement[]
-  periods      Period[]
-
-  @@map("frequencies")
-}
-
 model Period {
-  id            String      @id @db.UniqueIdentifier
-  frequencyCode String      @map("frequency_code") @db.VarChar(32)
-  label         String      @db.VarChar(64)
-  year          Int         @db.SmallInt
-  month         Int?        @db.SmallInt
-  semester      Int?        @db.SmallInt
-  startDate     DateTime    @map("start_date") @db.Date
-  endDate       DateTime    @map("end_date") @db.Date
-  createdAt     DateTime    @map("created_at") @db.DateTime2
-  updatedAt     DateTime    @map("updated_at") @db.DateTime2
-  deletedAt     DateTime?   @map("deleted_at") @db.DateTime2
-  frequency     Frequency   @relation(fields: [frequencyCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  submissions   DataSubmission[]
+  id             String           @id @db.UniqueIdentifier
+  frequencyCode  String           @map("frequency_code") @db.VarChar(32)
+  label          String           @db.VarChar(64)
+  year           Int              @db.SmallInt
+  month          Int?             @db.SmallInt
+  semester       Int?             @db.SmallInt
+  startDate      DateTime         @map("start_date") @db.Date
+  endDate        DateTime         @map("end_date") @db.Date
+  frequency      Frequency        @relation(fields: [frequencyCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  submissions    DataSubmission[]
+  scoringResults ScoringResult[]
 
   @@map("periods")
 }
 
 model ActionLog {
-  id               String    @id @db.UniqueIdentifier
-  accountIdRelated String    @map("account_id_related") @db.UniqueIdentifier
-  sessionIdRelated String?   @map("session_id_related") @db.UniqueIdentifier
-  tableIdRelated   String    @map("table_id_related") @db.VarChar(155)
-  tableName        String    @map("table_name") @db.VarChar(155)
-  action           String    @db.VarChar(8)
-  description      String    @db.VarChar(500)
-  createdAt        DateTime  @map("created_at") @db.DateTime2
-  account          Account   @relation(fields: [accountIdRelated], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  session          Session?  @relation(fields: [sessionIdRelated], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id               String   @id @db.UniqueIdentifier
+  accountIdRelated String   @map("account_id_related") @db.UniqueIdentifier
+  sessionIdRelated String?  @map("session_id_related") @db.UniqueIdentifier
+  tableIdRelated   String   @map("table_id_related") @db.VarChar(155)
+  tableName        String   @map("table_name") @db.VarChar(155)
+  action           String   @db.VarChar(8)
+  description      String   @db.VarChar(500)
+  createdAt        DateTime @map("created_at") @db.DateTime2
+  account          Account  @relation(fields: [accountIdRelated], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  session          Session? @relation(fields: [sessionIdRelated], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@map("action_logs")
 }
 
 model FailedLoginLog {
-  id          String    @db.UniqueIdentifier
-  email       String    @db.VarChar(255)
-  name        String?   @db.VarChar(255)
-  ipAddress   String?   @map("ip_address") @db.VarChar(45)
-  deviceInfo  String?   @map("device_info") @db.VarChar(255)
-  browserInfo String?   @map("browser_info") @db.VarChar(255)
-  attemptAt   DateTime  @map("attempt_at") @db.DateTime2
+  id          String   @db.UniqueIdentifier
+  email       String   @db.VarChar(255)
+  name        String?  @db.VarChar(255)
+  ipAddress   String?  @map("ip_address") @db.VarChar(45)
+  deviceInfo  String?  @map("device_info") @db.VarChar(255)
+  browserInfo String?  @map("browser_info") @db.VarChar(255)
+  attemptAt   DateTime @map("attempt_at") @db.DateTime2
 
   @@id([id, email])
   @@map("failed_login_logs")

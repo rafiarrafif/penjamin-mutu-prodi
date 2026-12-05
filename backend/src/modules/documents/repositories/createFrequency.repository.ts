@@ -9,9 +9,8 @@ export class CreateFrequencyRepository {
     });
   }
   create(code: string, label: string) {
-    const now = new Date();
     return this.db.frequency.create({
-      data: { code, label, createdAt: now, updatedAt: now },
+      data: { code, label },
     });
   }
 }

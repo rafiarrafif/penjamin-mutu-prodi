@@ -19,7 +19,7 @@ export const deletePeriodDocumentation: OpenAPIV3.OperationObject = {
     },
   },
   responses: {
-    200: { description: "Period soft-deleted." },
+    200: { description: "Period deleted." },
     404: { description: "Period not found." },
     409: { description: "Period has submissions." },
   },

@@ -2,9 +2,12 @@ import { getGoogleProvider } from "../../../utils/googleOAuth";
 import { getRedisClient, getRedisKey } from "../../../utils/redis";
 
 export class RequestGoogleAuthorizationService {
-  async execute(callbackUri?: string): Promise<{ state: string; authorizationUrl: string }> {
+  async execute(
+    callbackUri?: string,
+  ): Promise<{ state: string; authorizationUrl: string }> {
     const { generateCodeVerifier, generateState } = await import("arctic");
-    const redirectUri = callbackUri?.trim() || process.env.GOOGLE_REDIRECT_URL?.trim();
+    const redirectUri =
+      callbackUri?.trim() || process.env.GOOGLE_REDIRECT_URL?.trim();
     if (!redirectUri) throw new Error("GOOGLE_REDIRECT_URL is not configured");
 
     const google = await getGoogleProvider(redirectUri);

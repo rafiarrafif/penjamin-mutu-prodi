@@ -14,11 +14,14 @@ export interface GoogleOAuthProvider {
   ): URL;
 }
 
-export async function getGoogleProvider(callbackUri?: string): Promise<GoogleOAuthProvider> {
+export async function getGoogleProvider(
+  callbackUri?: string,
+): Promise<GoogleOAuthProvider> {
   const { Google } = await import("arctic");
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const redirectUri = callbackUri?.trim() || process.env.GOOGLE_REDIRECT_URL?.trim();
+  const redirectUri =
+    callbackUri?.trim() || process.env.GOOGLE_REDIRECT_URL?.trim();
 
   if (!clientId || !clientSecret)
     throw new Error("Google OAuth credentials are not configured");

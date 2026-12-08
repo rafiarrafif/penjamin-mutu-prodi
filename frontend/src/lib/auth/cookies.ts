@@ -6,11 +6,32 @@ export function getBackendEndpoint(): string {
   ).replace(/\/+$/, '')
 }
 
-export function getSessionCookieOptions() {
+export type CookieSameSite = 'lax' | 'strict' | 'none'
+
+function parseSameSite(raw: string | undefined): CookieSameSite {
+  const normalized = raw?.trim().toLowerCase()
+  if (normalized === 'strict' || normalized === 'none' || normalized === 'lax') {
+    return normalized
+  }
+  return 'lax'
+}
+
+export function getSessionCookieOptions(isHttps?: boolean) {
+  const sameSite = parseSameSite(process.env.COOKIE_SAME_SITE)
+
+  const secure =
+    sameSite === 'none'
+      ? true
+      : process.env.COOKIE_SECURE !== undefined
+        ? process.env.COOKIE_SECURE.trim().toLowerCase() === 'true'
+        : isHttps !== undefined
+          ? isHttps
+          : process.env.NODE_ENV === 'production'
+
   return {
     httpOnly: true,
-    sameSite: 'lax' as const,
-    secure: process.env.NODE_ENV === 'production',
+    sameSite,
+    secure,
     path: '/',
     maxAge: 60 * 60 * 24 * 7,
   }

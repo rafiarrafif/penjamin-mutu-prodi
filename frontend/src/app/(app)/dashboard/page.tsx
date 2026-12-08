@@ -2,7 +2,10 @@
 
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AdminRequestsPanel } from '@/components/accounts/AdminRequestsPanel'
+import { TasklistWidget } from '@/components/dashboard/TasklistWidget'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { RoleGate } from '@/components/shared/RoleGate'
 import { SegmentedTabs } from '@/components/shared/SegmentedTabs'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { StatusBadge } from '@/components/shared/StatusBadge'
@@ -279,6 +282,15 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="flex min-w-0 flex-col gap-5">
+          <RoleGate min="admin">
+            <AdminRequestsPanel compact />
+          </RoleGate>
+          <TasklistWidget
+            requirements={requirements}
+            activePeriods={activePeriods}
+            submissions={submissions}
+            isDataLoading={isLoading}
+          />
           {isLoading ? (
             <TableSkeleton rows={5} />
           ) : (

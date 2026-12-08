@@ -20,7 +20,7 @@ export const SexSchema = z.enum(['male', 'female'])
 export const AccountSchema = z
   .object({
     id: z.string(),
-    sub: z.string().optional(),
+    sub: z.string().nullable().optional(),
     fullname: z.string(),
     email: z.string(),
     profilePicture: z.string().nullable().optional(),

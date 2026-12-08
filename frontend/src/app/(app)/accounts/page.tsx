@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
+import { AdminRequestsPanel } from '@/components/accounts/AdminRequestsPanel'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -313,6 +314,8 @@ export default function AccountsPage() {
           />
         }
       />
+
+      <AdminRequestsPanel />
 
       <div className="rounded-[6px] border border-[#E2E9EE] bg-surface-readonly px-4 py-3 text-[11.5px] leading-[1.5] text-[#6E7E8A]">
         <strong className="mb-0.5 block text-[12px] font-bold text-ink-secondary">

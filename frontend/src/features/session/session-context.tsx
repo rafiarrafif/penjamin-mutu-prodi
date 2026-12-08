@@ -11,6 +11,7 @@ import {
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AUTH_UNAUTHORIZED_EVENT, call } from '@/lib/api/client'
+import { ApiError } from '@/lib/api/errors'
 import { clearCachedAccounts, upsertCachedAccount } from '@/features/accounts/account-cache'
 import { CurrentSessionDataSchema, type Account } from '@/lib/api/schemas/session'
 
@@ -20,6 +21,7 @@ export interface SessionContextValue {
   role: string | null
   isLoading: boolean
   isAuthenticated: boolean
+  sessionError?: ApiError | null
   refetchSession: () => Promise<unknown>
   logout: () => Promise<void>
   isLoggingOut: boolean
@@ -102,12 +104,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SessionContextValue>(() => {
     const data = sessionQuery.data
     const account = data?.account ?? null
+    const sessionError =
+      sessionQuery.error instanceof ApiError ? sessionQuery.error : null
     return {
       account,
       sessionId: data?.sessionId ?? null,
       role: account?.role ?? null,
       isLoading: sessionQuery.isLoading,
       isAuthenticated: Boolean(account),
+      sessionError,
       refetchSession: () => sessionQuery.refetch(),
       logout,
       isLoggingOut: logoutMutation.isPending,

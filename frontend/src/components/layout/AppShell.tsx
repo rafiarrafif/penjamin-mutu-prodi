@@ -60,6 +60,7 @@ export function AppShell({
         },
         { label: 'Periode Pelaporan', href: '/master/periods', visible: true },
         { label: 'Frekuensi', href: '/master/frequencies', visible: true },
+        { label: 'Scoring & Penilaian', href: '/scoring', visible: true },
       ],
     },
     {

@@ -12,6 +12,7 @@ import {
   useEditFrequencyMutation,
 } from '@/features/documents/use-documents'
 import { ApiError, mapFieldErrors } from '@/lib/api/errors'
+import { FREQUENCY_PRESETS } from '@/lib/documents/frequency-presets'
 import {
   CreateFrequencyFormSchema,
   EditFrequencyFormSchema,
@@ -110,6 +111,32 @@ export default function FrequencyFormModal({
         onSubmit={form.handleSubmit((v) => void onSubmit(v))}
         className="flex flex-col gap-3.5"
       >
+        {!editing && (
+          <div className="rounded-[8px] border border-[#DCE7EF] bg-surface-tinted p-2.5">
+            <div className="text-[10.5px] font-bold uppercase tracking-[0.03em] text-brand-teal">
+              Template Frekuensi Cepat
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {FREQUENCY_PRESETS.map((preset) => (
+                <button
+                  key={preset.code}
+                  type="button"
+                  title={preset.description}
+                  onClick={() => {
+                    form.setValue('code', preset.code, { shouldValidate: true })
+                    form.setValue('label', preset.label, {
+                      shouldValidate: true,
+                    })
+                  }}
+                  className="rounded-[5px] border border-[#C7E3F0] bg-surface px-2.5 py-1 text-[11px] font-semibold text-brand-deep hover:border-brand-teal hover:bg-[#E7F4FA] cursor-pointer"
+                >
+                  {preset.label} ({preset.code})
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <FormField
           label="Kode Frekuensi"
           required

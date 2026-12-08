@@ -6,6 +6,7 @@ import { Calendar, CheckCircle2, Circle, Trash2, UserCheck } from 'lucide-react'
 import { PageHeaderAction } from '@/components/shared/PageHeaderAction'
 import { SegmentedTabs } from '@/components/shared/SegmentedTabs'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
+import { useToast } from '@/components/ui/toast'
 import {
   deriveSystemTasks,
   useDeleteTaskMutation,
@@ -148,6 +149,7 @@ export function TasklistWidget({
 }: TasklistWidgetProps) {
   const [filter, setFilter] = useState<TaskFilter>('all')
   const [modalOpen, setModalOpen] = useState(false)
+  const { showToast } = useToast()
 
   const tasksQuery = useTasksQuery()
   const toggleMut = useToggleTaskMutation()
@@ -242,8 +244,32 @@ export function TasklistWidget({
                     ? accountNameMap.get(task.assigneeUuid) ?? task.assigneeUuid
                     : undefined
                 }
-                onToggle={(id) => toggleMut.mutate(id)}
-                onDelete={(id) => deleteMut.mutate(id)}
+                onToggle={(id) => {
+                  const target = allTasks.find((t) => t.id === id)
+                  toggleMut.mutate(id, {
+                    onSuccess: () => {
+                      showToast({
+                        variant: 'success',
+                        title: target?.completed
+                          ? 'Task dibuka kembali'
+                          : 'Task selesai',
+                        description: target?.title ?? 'Status task diperbarui.',
+                      })
+                    },
+                  })
+                }}
+                onDelete={(id) => {
+                  const target = allTasks.find((t) => t.id === id)
+                  deleteMut.mutate(id, {
+                    onSuccess: () => {
+                      showToast({
+                        variant: 'success',
+                        title: 'Task dihapus',
+                        description: target?.title ?? 'Task berhasil dihapus.',
+                      })
+                    },
+                  })
+                }}
               />
             ))}
           </div>

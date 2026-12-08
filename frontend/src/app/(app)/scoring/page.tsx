@@ -1,6 +1,7 @@
 'use client'
 
 import { Suspense, lazy, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -220,20 +221,18 @@ export default function ScoringPage() {
         title="Scoring & Penilaian Mutu"
         description="Kelola formula metode penilaian dan pantau hasil kalkulasi skor submission."
         actions={
-          tab === 'methods' && canManage ? (
-            <PageHeaderAction
-              label="Tambah Metode"
-              onClick={() => {
-                setEditingMethod(null)
-                setMethodModalOpen(true)
-              }}
-            />
-          ) : tab === 'results' ? (
+          tab === 'results' ? (
             <PageHeaderAction
               label="Hitung Skor"
               onClick={() => setCalcModalOpen(true)}
             />
-          ) : undefined
+          ) : (
+            <Link to="/master/requirements">
+              <Button variant="outline">
+                Tambah Metode via Kebutuhan Data &rarr;
+              </Button>
+            </Link>
+          )
         }
       />
 
@@ -292,7 +291,7 @@ export default function ScoringPage() {
             data={methodsQuery.data ?? []}
             getRowKey={(m) => m.id}
             emptyTitle="Belum ada metode scoring"
-            emptyDescription="Klik tombol + Tambah Metode di pojok kanan atas untuk membuat metode penilaian."
+            emptyDescription="Buka Detail Kebutuhan Data pada menu Master Kebutuhan Data untuk menambahkan metode scoring."
           />
         )
       ) : resultsQuery.isLoading ? (

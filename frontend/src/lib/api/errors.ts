@@ -1,6 +1,9 @@
 export interface ApiFieldError {
   field?: string
+  path?: string
+  property?: string
   message?: string
+  summary?: string
   code?: string
 }
 
@@ -30,13 +33,31 @@ export class ApiError extends Error {
   }
 }
 
+export function formatApiFieldErrors(errors: ApiFieldError[]): string {
+  return errors
+    .map((item) => {
+      const key = (item.field || item.path || item.property || '')
+        .replace(/^\//, '')
+        .trim()
+      const msg = (item.message || item.summary || '').trim()
+      if (key && msg) return `${key}: ${msg}`
+      return msg || key
+    })
+    .filter(Boolean)
+    .join(' | ')
+}
+
 export function mapFieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof ApiError)) return {}
   const map: Record<string, string> = {}
   for (const item of error.errors) {
-    if (typeof item.field === 'string' && item.field.trim() && item.message) {
-      if (!map[item.field]) {
-        map[item.field] = item.message
+    const rawKey = (item.field || item.path || item.property || '')
+      .replace(/^\//, '')
+      .trim()
+    const msg = item.message || item.summary
+    if (rawKey && msg) {
+      if (!map[rawKey]) {
+        map[rawKey] = msg
       }
     }
   }

@@ -7,6 +7,7 @@ export interface ActionModalProps {
   isOpen: boolean
   title: string
   description?: string
+  size?: 'md' | 'lg'
   isSubmitting?: boolean
   resetOnClose?: boolean
   onReset?: () => void
@@ -18,6 +19,7 @@ export function ActionModal({
   isOpen,
   title,
   description,
+  size = 'md',
   isSubmitting = false,
   resetOnClose = true,
   onReset,
@@ -40,6 +42,7 @@ export function ActionModal({
       open={isOpen}
       title={title}
       description={description}
+      size={size}
       onClose={handleSafeClose}
     >
       {children}

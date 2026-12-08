@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
@@ -23,10 +23,15 @@ import { formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
 import { useUploadSubmissionMutation } from '@/features/submissions/use-submissions'
 import { ApiError } from '@/lib/api/errors'
+import { isCsvFile } from '@/lib/csv/csv-parser'
 import {
   CreateSubmissionFormSchema,
   type CreateSubmissionFormValues,
 } from '@/lib/api/schemas/submission'
+
+const LazyCsvPreviewCard = lazy(
+  () => import('@/components/submissions/CsvPreviewCard'),
+)
 
 type CreateSubmissionFormInput = z.input<typeof CreateSubmissionFormSchema>
 
@@ -300,6 +305,15 @@ function UploadSubmissionForm() {
                   }}
                 />
               </div>
+
+              {selectedFile && isCsvFile(selectedFile) && (
+                <Suspense fallback={null}>
+                  <LazyCsvPreviewCard
+                    file={selectedFile}
+                    requirementId={watchedReqId}
+                  />
+                </Suspense>
+              )}
 
               <label className="flex items-start gap-2.5 rounded-[6px] border border-border-default bg-surface-readonly px-3.5 py-2.5 cursor-pointer">
                 <input

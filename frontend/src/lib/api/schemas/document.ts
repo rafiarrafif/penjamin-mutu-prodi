@@ -144,10 +144,69 @@ export const RequirementFormSchema = z.object({
     .max(500, 'Maksimal 500 karakter'),
 })
 
+export const ColumnDataTypeSchema = z.enum(['string', 'number', 'boolean'])
+export type ColumnDataType = z.infer<typeof ColumnDataTypeSchema>
+
+export const RequirementColumnSchema = z
+  .object({
+    id: z.string().optional(),
+    data_requirement_id: z.string().optional(),
+    dataRequirementId: z.string().optional(),
+    name: z.string().optional(),
+    column_name: z.string().optional(),
+    columnName: z.string().optional(),
+    column: z.string().optional(),
+    label: z.string().optional(),
+    order: z.number().optional(),
+    column_order: z.number().optional(),
+    position: z.number().optional(),
+    data_type: z.string().nullable().optional(),
+    dataType: z.string().nullable().optional(),
+    column_type: z.string().nullable().optional(),
+    columnType: z.string().nullable().optional(),
+    type: z.string().nullable().optional(),
+  })
+  .passthrough()
+
+export function getRequirementColumnName(
+  col: z.infer<typeof RequirementColumnSchema>,
+): string {
+  return (
+    col.name ||
+    col.column_name ||
+    col.columnName ||
+    col.column ||
+    col.label ||
+    col.id ||
+    'kolom'
+  )
+}
+
+export function getRequirementColumnType(
+  col: z.infer<typeof RequirementColumnSchema>,
+): ColumnDataType | null {
+  const raw = (
+    col.data_type ??
+    col.dataType ??
+    col.column_type ??
+    col.columnType ??
+    col.type ??
+    ''
+  )
+    .toString()
+    .trim()
+    .toLowerCase()
+  if (raw === 'string' || raw === 'number' || raw === 'boolean') {
+    return raw
+  }
+  return null
+}
+
 export type Category = z.infer<typeof CategorySchema>
 export type CategoryDetail = z.infer<typeof CategoryDetailSchema>
 export type Frequency = z.infer<typeof FrequencySchema>
 export type Period = z.infer<typeof PeriodSchema>
 export type DataRequirement = z.infer<typeof RequirementSchema>
+export type RequirementColumn = z.infer<typeof RequirementColumnSchema>
 export type PeriodFormValues = z.infer<typeof PeriodFormSchema>
 export type RequirementFormValues = z.infer<typeof RequirementFormSchema>

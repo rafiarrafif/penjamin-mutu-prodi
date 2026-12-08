@@ -1,13 +1,16 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { call } from '@/lib/api/client'
+import { call, callMultipart } from '@/lib/api/client'
+import { ApiError } from '@/lib/api/errors'
 import {
   CategoryDetailSchema,
   CategorySchema,
   FrequencySchema,
   PeriodSchema,
+  RequirementColumnSchema,
   RequirementSchema,
+  type RequirementColumn,
 } from '@/lib/api/schemas/document'
 
 export const CATEGORIES_KEY = ['categories'] as const
@@ -326,6 +329,165 @@ export function useDeleteRequirementMutation() {
         queryKey: ['requirement', requirementId],
       })
       void queryClient.invalidateQueries({ queryKey: ['categories'] })
+    },
+  })
+}
+
+export function requirementColumnsKey(requirementId: string) {
+  return ['requirement-columns', requirementId] as const
+}
+
+export function useRequirementColumnsQuery(requirementId: string) {
+  return useQuery({
+    queryKey: requirementColumnsKey(requirementId),
+    enabled: Boolean(requirementId),
+    staleTime: 60_000,
+    queryFn: async (): Promise<RequirementColumn[]> => {
+      try {
+        const res = await call<unknown>(
+          '/documents/requirements/columns/getlist',
+          'READ',
+          { data_requirement_id: requirementId },
+        )
+        const rawItems = res.data ?? []
+        const first = rawItems[0] as
+          | unknown[]
+          | { columns?: unknown[]; items?: unknown[] }
+          | undefined
+        const list =
+          rawItems.length === 1 && Array.isArray(first)
+            ? first
+            : rawItems.length === 1 &&
+                first &&
+                typeof first === 'object' &&
+                Array.isArray((first as { columns?: unknown[] }).columns)
+              ? (first as { columns: unknown[] }).columns
+              : rawItems.flatMap((item) =>
+                  Array.isArray(item) ? item : [item],
+                )
+        return list.map((item) => RequirementColumnSchema.parse(item))
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) {
+          return []
+        }
+        throw err
+      }
+    },
+  })
+}
+
+export interface ColumnTypeMapping {
+  name: string
+  data_type: 'string' | 'number' | 'boolean'
+}
+
+const COLUMN_TYPES_STORAGE_PREFIX = 'simutu:column-types:'
+
+export function readLocalColumnTypes(
+  requirementId: string,
+): Record<string, 'string' | 'number' | 'boolean'> {
+  if (typeof window === 'undefined' || !requirementId) return {}
+  try {
+    const raw = window.localStorage.getItem(
+      `${COLUMN_TYPES_STORAGE_PREFIX}${requirementId}`,
+    )
+    return raw ? (JSON.parse(raw) as Record<string, 'string' | 'number' | 'boolean'>) : {}
+  } catch {
+    return {}
+  }
+}
+
+export function saveLocalColumnTypes(
+  requirementId: string,
+  columns: ColumnTypeMapping[],
+): void {
+  if (typeof window === 'undefined' || !requirementId) return
+  try {
+    const map: Record<string, 'string' | 'number' | 'boolean'> = {}
+    for (const c of columns) {
+      map[c.name] = c.data_type
+    }
+    window.localStorage.setItem(
+      `${COLUMN_TYPES_STORAGE_PREFIX}${requirementId}`,
+      JSON.stringify(map),
+    )
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function useUploadRequirementColumnsMutation(requirementId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      file: File
+      mode: 'create' | 'edit'
+      columns?: ColumnTypeMapping[]
+    }) => {
+      const sendRequest = async (mode: 'create' | 'edit') => {
+        const formData = new FormData()
+        formData.append('operationType', mode === 'edit' ? 'UPDATE' : 'CREATE')
+        formData.append('data_requirement_id', requirementId)
+        formData.append('file', input.file)
+        const path =
+          mode === 'edit'
+            ? '/documents/requirements/columns/edit'
+            : '/documents/requirements/columns/'
+        return callMultipart(path, formData)
+      }
+
+      let res
+      try {
+        res = await sendRequest(input.mode)
+      } catch (err) {
+        if (input.mode === 'create' && err instanceof ApiError && err.status === 409) {
+          res = await sendRequest('edit')
+        } else {
+          throw err
+        }
+      }
+
+      if (input.columns && input.columns.length > 0) {
+        saveLocalColumnTypes(requirementId, input.columns)
+      }
+      return res
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: requirementColumnsKey(requirementId),
+      })
+    },
+  })
+}
+
+export function useDeleteRequirementColumnsMutation(requirementId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      call('/documents/requirements/columns/delete', 'DELETE', {
+        data_requirement_id: requirementId,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: requirementColumnsKey(requirementId),
+      })
+    },
+  })
+}
+
+export function useDownloadRequirementTemplateMutation() {
+  return useMutation({
+    mutationFn: async (requirementId: string) => {
+      const res = await call<{
+        file_name?: string
+        fileName?: string
+        file_data_base64?: string
+        csv_base64?: string
+        content?: string
+      }>('/documents/requirements/columns/download', 'READ', {
+        data_requirement_id: requirementId,
+      })
+      return res.data[0] ?? null
     },
   })
 }

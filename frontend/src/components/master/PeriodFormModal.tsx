@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import type { z } from 'zod'
@@ -14,6 +14,10 @@ import {
   useFrequenciesQuery,
 } from '@/features/documents/use-documents'
 import { ApiError, mapFieldErrors } from '@/lib/api/errors'
+import {
+  computePeriodEndDate,
+  inferFrequencyMonths,
+} from '@/lib/documents/frequency-presets'
 import {
   PeriodFormSchema,
   type Period,
@@ -45,6 +49,7 @@ export default function PeriodFormModal({
 
   const frequencies = freqQuery.data ?? []
   const isSubmitting = createMut.isPending || editMut.isPending
+  const [autoEndDate, setAutoEndDate] = useState(true)
 
   const form = useForm<PeriodFormInput, unknown, PeriodFormValues>({
     resolver: zodResolver(PeriodFormSchema),
@@ -58,6 +63,25 @@ export default function PeriodFormModal({
       end_date: '',
     },
   })
+
+  const watchedFreqCode = form.watch('frequency_code')
+  const watchedStartDate = form.watch('start_date')
+  const matchedFreq = frequencies.find((f) => f.code === watchedFreqCode)
+  const durationMonths = inferFrequencyMonths(
+    watchedFreqCode || '',
+    matchedFreq?.label,
+  )
+
+  useEffect(() => {
+    if (!isOpen || !autoEndDate || !watchedStartDate || !durationMonths) return
+    const computed = computePeriodEndDate(watchedStartDate, durationMonths)
+    if (computed) {
+      form.setValue('end_date', computed, {
+        shouldDirty: true,
+        shouldValidate: true,
+      })
+    }
+  }, [isOpen, autoEndDate, watchedStartDate, durationMonths, form])
 
   useEffect(() => {
     if (!isOpen) return
@@ -210,10 +234,32 @@ export default function PeriodFormModal({
             label="Tanggal Selesai"
             required
             type="date"
+            helperText={
+              durationMonths && autoEndDate
+                ? `Otomatis +${durationMonths} bulan dari tanggal mulai.`
+                : undefined
+            }
             error={form.formState.errors.end_date?.message}
-            {...form.register('end_date')}
+            {...form.register('end_date', {
+              onChange: () => setAutoEndDate(false),
+            })}
           />
         </div>
+
+        {durationMonths && (
+          <label className="flex items-center gap-2 text-[11.5px] text-ink-secondary cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoEndDate}
+              onChange={(e) => setAutoEndDate(e.target.checked)}
+              className="h-3.5 w-3.5 accent-brand-deep"
+            />
+            <span>
+              Hitung tanggal selesai otomatis ({durationMonths} bulan sesuai
+              template frekuensi)
+            </span>
+          </label>
+        )}
 
         <div className="mt-2 flex justify-end gap-2">
           <Button

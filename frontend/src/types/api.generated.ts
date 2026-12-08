@@ -1058,7 +1058,17 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uri
+                     * @description OAuth callback URI; defaults to GOOGLE_REDIRECT_URL and must be registered with Google.
+                     */
+                    callbackUri?: string;
+                };
+            };
+        };
         responses: {
             /** @description Authorization URL created. */
             200: {

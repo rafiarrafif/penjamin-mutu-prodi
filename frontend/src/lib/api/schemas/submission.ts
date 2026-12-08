@@ -28,7 +28,7 @@ export const SubmissionSchema = z
     id: z.string(),
     data_requirement_id: z.string(),
     period_id: z.string(),
-    account_id_submitter: z.string(),
+    account_id_submitter: z.string().nullable().optional(),
     account_id_reviewer: z.string().nullable().optional(),
     status: SubmissionStatusSchema,
     reviewer_message: z.string().nullable().optional(),

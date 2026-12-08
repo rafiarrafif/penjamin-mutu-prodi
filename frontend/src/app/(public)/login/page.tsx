@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { PublicFooter, PublicNavbar } from '@/components/layout/PublicShell'
 import { Button } from '@/components/ui/button'
 import { useSession } from '@/features/session/session-context'
-import { call } from '@/lib/api/client'
+import { apiPost } from '@/lib/api-client'
 import { ApiError } from '@/lib/api/errors'
 
 const AuthorizationUrlDataSchema = z.object({
@@ -69,13 +69,9 @@ export default function LoginPage() {
     setIsSubmitting(true)
     try {
       const callbackUrl = `${window.location.origin}/accounts/auth/callback/google`
-      const res = await call(
+      const res = await apiPost(
         '/accounts/auth/request/google',
-        undefined,
-        {
-          redirect_uri: callbackUrl,
-          redirectUri: callbackUrl,
-        },
+        { callbackUri: callbackUrl },
         {
           schema: AuthorizationUrlDataSchema,
           skipUnauthorizedEvent: true,

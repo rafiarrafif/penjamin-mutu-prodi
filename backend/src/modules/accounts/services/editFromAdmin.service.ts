@@ -4,6 +4,7 @@ interface EditFromAdminInput {
   account_id: string;
   email?: string;
   fullname?: string;
+  nip?: string | null;
   role?: string;
   sex?: string;
   phone_no?: string;
@@ -31,6 +32,7 @@ export class EditFromAdminService {
     return this.repository.update(input.account_id, {
       email: input.email,
       fullname: input.fullname,
+      nip: input.nip,
       role: input.role,
       sex: input.sex,
       phoneNo: input.phone_no,

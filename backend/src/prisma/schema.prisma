@@ -92,6 +92,7 @@ model Department {
 model Account {
   id                       String                @id @db.UniqueIdentifier
   sub                      String?               @db.VarChar(255)
+  nip                      String?               @unique @db.Char(18)
   fullname                 String                @db.VarChar(255)
   email                    String                @unique @db.VarChar(255)
   profilePicture           String?               @map("profile_picture") @db.VarChar(255)

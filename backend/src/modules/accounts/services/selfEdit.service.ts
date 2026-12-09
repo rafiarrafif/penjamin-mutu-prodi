@@ -3,6 +3,7 @@ import type { SelfEditRepositoryPort } from "../repositories/selfEdit.repository
 interface SelfEditInput {
   email?: string;
   fullname?: string;
+  nip?: string | null;
   role?: string;
   sex?: string;
   phone_no?: string;
@@ -26,6 +27,7 @@ export class SelfEditService {
     return this.repository.update(accountId, {
       email: input.email,
       fullname: input.fullname,
+      nip: input.nip,
       role: input.role,
       sex: input.sex,
       phoneNo: input.phone_no,

@@ -53,6 +53,7 @@ export const selfEditDocumentation: OpenAPIV3.OperationObject = {
             operationType: { type: "string", enum: ["UPDATE"] },
             email: { type: "string", format: "email", maxLength: 255 },
             fullname: { type: "string", maxLength: 255 },
+            nip: { type: "string", minLength: 18, maxLength: 18, nullable: true },
             role: {
               type: "string",
               enum: ["director", "admin", "verificator", "lecturer"],

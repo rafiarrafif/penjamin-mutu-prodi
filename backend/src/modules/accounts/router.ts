@@ -38,6 +38,8 @@ import { approvalProvisionDocumentation } from "./documentations/approvalProvisi
 import { editFromAdminDocumentation } from "./documentations/editFromAdmin.documentation";
 import { deleteFromAdminDocumentation } from "./documentations/deleteFromAdmin.documentation";
 import { selfEditDocumentation } from "./documentations/selfEdit.documentation";
+import { FindAccountsController } from "./controllers/findAccounts.controller";
+import { findAccountsDocumentation } from "./documentations/findAccounts.documentation";
 
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret) throw new Error("JWT_SECRET is not configured");
@@ -111,6 +113,9 @@ export const accountsRouter = new Elysia({ name: "accounts" })
     { detail: deleteFromAdminDocumentation },
   )
   .derive(requireRoleMiddleware("lecturer", activeSessionService))
+  .post("/accounts/find", (context) => FindAccountsController.handle(context), {
+    detail: findAccountsDocumentation,
+  })
   .post("/accounts/selfedit", (context) => selfEditController.handle(context), {
     detail: selfEditDocumentation,
   });

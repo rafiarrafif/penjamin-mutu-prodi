@@ -22,6 +22,7 @@ export const AccountSchema = z
     id: z.string(),
     sub: z.string().nullable().optional(),
     fullname: z.string(),
+    nip: z.string().nullable().optional(),
     email: z.string(),
     profilePicture: z.string().nullable().optional(),
     role: z.string(),

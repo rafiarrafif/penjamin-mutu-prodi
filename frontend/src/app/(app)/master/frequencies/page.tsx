@@ -71,6 +71,22 @@ export default function FrequenciesPage() {
 
   const canManage = canCrudMasterData(role)
 
+  if (!canManage) {
+    return (
+      <>
+        <PageHeader
+          eyebrow={formatRoleLabel(role).toUpperCase()}
+          title="Frekuensi pelaporan"
+          backHref="/dashboard"
+          backLabel="Kembali ke Dashboard"
+        />
+        <DangerBanner title="Akses terbatas">
+          Halaman konfigurasi Frekuensi hanya dapat diakses oleh Admin atau Direktur.
+        </DangerBanner>
+      </>
+    )
+  }
+
   const columns: DataTableColumn<Frequency>[] = [
     {
       key: 'code',

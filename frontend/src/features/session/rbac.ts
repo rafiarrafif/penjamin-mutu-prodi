@@ -24,6 +24,10 @@ export function canCrudMasterData(role?: string | null): boolean {
   return hasMinimumRole(role, 'admin')
 }
 
+export function canViewMasterMonitoring(role?: string | null): boolean {
+  return hasMinimumRole(role, 'verificator')
+}
+
 export function canCrudDepartments(role?: string | null): boolean {
   return hasMinimumRole(role, 'admin')
 }

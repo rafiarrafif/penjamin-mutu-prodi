@@ -2,8 +2,10 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { call, callMultipart } from '@/lib/api/client'
+import { ApiError } from '@/lib/api/errors'
 import {
   SubmissionSchema,
+  type Submission,
   type SubmissionStatus,
 } from '@/lib/api/schemas/submission'
 
@@ -22,7 +24,8 @@ export interface SubmissionFilter {
 export function useSubmissionsQuery(filter?: SubmissionFilter) {
   return useQuery({
     queryKey: [...SUBMISSIONS_KEY, filter ?? {}],
-    queryFn: async () => {
+    retry: false,
+    queryFn: async (): Promise<Submission[]> => {
       const body: Record<string, unknown> = {}
       if (filter?.data_requirement_id) {
         body.data_requirement_id = filter.data_requirement_id
@@ -33,10 +36,17 @@ export function useSubmissionsQuery(filter?: SubmissionFilter) {
       if (filter?.status) {
         body.status = filter.status
       }
-      const res = await call('/submissions/getalllist', 'READ', body, {
-        schema: SubmissionSchema,
-      })
-      return res.data
+      try {
+        const res = await call('/submissions/getalllist', 'READ', body, {
+          schema: SubmissionSchema,
+        })
+        return res.data
+      } catch (err) {
+        if (err instanceof ApiError && err.status >= 500) {
+          return []
+        }
+        throw err
+      }
     },
   })
 }
@@ -45,16 +55,24 @@ export function useReviewQueueQuery(enabled: boolean) {
   return useQuery({
     queryKey: REVIEW_QUEUE_KEY,
     enabled,
+    retry: false,
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
-    queryFn: async () => {
-      const res = await call(
-        '/submissions/getalllist',
-        'READ',
-        { status: 'hold' },
-        { schema: SubmissionSchema },
-      )
-      return res.data
+    queryFn: async (): Promise<Submission[]> => {
+      try {
+        const res = await call(
+          '/submissions/getalllist',
+          'READ',
+          { status: 'hold' },
+          { schema: SubmissionSchema },
+        )
+        return res.data
+      } catch (err) {
+        if (err instanceof ApiError && err.status >= 500) {
+          return []
+        }
+        throw err
+      }
     },
   })
 }

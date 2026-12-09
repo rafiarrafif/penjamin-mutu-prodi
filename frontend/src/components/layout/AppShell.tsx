@@ -5,6 +5,7 @@ import { Link, useLocation } from 'react-router-dom'
 import {
   canCrudMasterData,
   canManageAccounts,
+  canViewMasterMonitoring,
   canViewReviewQueue,
   formatRoleLabel,
 } from '@/features/session/rbac'
@@ -52,15 +53,31 @@ export function AppShell({
     {
       title: 'MASTER DOKUMEN',
       items: [
-        { label: 'Kategori Data', href: '/master/categories', visible: true },
+        {
+          label: 'Kategori Data',
+          href: '/master/categories',
+          visible: canCrudMasterData(role),
+        },
         {
           label: 'Kebutuhan Data',
           href: '/master/requirements',
-          visible: true,
+          visible: canViewMasterMonitoring(role),
         },
-        { label: 'Periode Pelaporan', href: '/master/periods', visible: true },
-        { label: 'Frekuensi', href: '/master/frequencies', visible: true },
-        { label: 'Scoring & Penilaian', href: '/scoring', visible: true },
+        {
+          label: 'Periode Pelaporan',
+          href: '/master/periods',
+          visible: canViewMasterMonitoring(role),
+        },
+        {
+          label: 'Frekuensi',
+          href: '/master/frequencies',
+          visible: canCrudMasterData(role),
+        },
+        {
+          label: 'Scoring & Penilaian',
+          href: '/scoring',
+          visible: canViewMasterMonitoring(role),
+        },
       ],
     },
     {

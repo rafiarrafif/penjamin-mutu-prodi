@@ -152,6 +152,8 @@ export const RequirementColumnSchema = z
     id: z.string().optional(),
     data_requirement_id: z.string().optional(),
     dataRequirementId: z.string().optional(),
+    column_no: z.coerce.number().optional(),
+    columnNo: z.coerce.number().optional(),
     name: z.string().optional(),
     column_name: z.string().optional(),
     columnName: z.string().optional(),
@@ -165,6 +167,7 @@ export const RequirementColumnSchema = z
     column_type: z.string().nullable().optional(),
     columnType: z.string().nullable().optional(),
     type: z.string().nullable().optional(),
+    description: z.string().nullable().optional(),
   })
   .passthrough()
 

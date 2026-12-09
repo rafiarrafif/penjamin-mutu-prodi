@@ -101,6 +101,16 @@ describe('mathjs Scoring Formula Engine', () => {
     ])
     expect(semiParsed.columnData.nilai_eap).toEqual([550])
 
+    const symbolValidation = validateCsvColumns(semiParsed.headers, [
+      'Program_studi_pemilik_data',
+      'NIM',
+      'Nilai_EAP',
+      'Bukti_hasil_tes_EAP',
+    ])
+    expect(symbolValidation.isValid).toBe(true)
+    expect(symbolValidation.missing).toEqual([])
+    expect(symbolValidation.extra).toEqual([])
+
     const tabCsv = 'Kolom A\tKolom B\tKolom C\n10\t20\t30'
     const tabParsed = parseCsvText(tabCsv)
     expect(tabParsed.delimiter).toBe('\t')

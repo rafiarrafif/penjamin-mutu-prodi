@@ -41,9 +41,15 @@ export default function AssignMemberModal({
   const [stagedList, setStagedList] = useState<StagedMember[]>([])
   const [defaultStartDate, setDefaultStartDate] = useState('')
   const [isApplying, setIsApplying] = useState(false)
+  const [resolvedRemoteUsers, setResolvedRemoteUsers] = useState<UserOption[]>(
+    [],
+  )
 
   const userLookup = useMemo(() => {
     const map = new Map<string, UserOption>()
+    for (const u of resolvedRemoteUsers) {
+      map.set(u.uuid, u)
+    }
     for (const acc of cachedAccounts) {
       map.set(acc.id, {
         uuid: acc.id,
@@ -65,12 +71,7 @@ export default function AssignMemberModal({
       }
     }
     return map
-  }, [cachedAccounts, directoryAccounts])
-
-  const availableOptions = useMemo(() => {
-    const existingSet = new Set(existingMemberIds)
-    return Array.from(userLookup.values()).filter((u) => !existingSet.has(u.uuid))
-  }, [userLookup, existingMemberIds])
+  }, [resolvedRemoteUsers, cachedAccounts, directoryAccounts])
 
   function handleSelectionChange(uuids: string[]) {
     setStagedList((prev) => {
@@ -170,7 +171,8 @@ export default function AssignMemberModal({
             label="Cari Dosen / Pegawai (Nama atau NIP)"
             placeholder="Ketik nama atau NIP untuk mencari..."
             helperText="Klik hasil pencarian untuk memasukkan ke daftar antrean di bawah."
-            options={availableOptions}
+            excludeUuids={existingMemberIds}
+            onResolvedUsers={setResolvedRemoteUsers}
             value={stagedList.map((s) => s.uuid)}
             onChange={handleSelectionChange}
             disabled={isApplying}

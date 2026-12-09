@@ -520,7 +520,29 @@ async function persistAdminRequest(entry: StoredAdminRequest): Promise<void> {
       existing = []
     }
 
-    const updated = [entry, ...existing].slice(0, 200)
+    const existingIdx = existing.findIndex(
+      (item) =>
+        (item.reviewStatus ?? 'pending') === 'pending' &&
+        item.senderEmail.trim().toLowerCase() ===
+          entry.senderEmail.trim().toLowerCase(),
+    )
+
+    let updated: StoredAdminRequest[]
+    if (existingIdx >= 0) {
+      const prev = existing[existingIdx]
+      const merged: StoredAdminRequest = {
+        ...prev,
+        ...entry,
+        ticketId: prev.ticketId,
+        reviewStatus: 'pending',
+      }
+      updated = [
+        merged,
+        ...existing.filter((_, idx) => idx !== existingIdx),
+      ].slice(0, 200)
+    } else {
+      updated = [entry, ...existing].slice(0, 200)
+    }
     await writeFile(filePath, JSON.stringify(updated, null, 2), 'utf-8')
   } catch {
     // Non-fatal fallback on read-only environments
@@ -622,7 +644,20 @@ async function readAdminRequestsFile(): Promise<StoredAdminRequest[]> {
     const filePath = path.join(process.cwd(), '.data', 'admin-requests.json')
     const raw = await readFile(filePath, 'utf-8')
     const parsed = JSON.parse(raw) as unknown
-    return Array.isArray(parsed) ? (parsed as StoredAdminRequest[]) : []
+    if (!Array.isArray(parsed)) return []
+
+    const seenPendingEmails = new Set<string>()
+    const deduped: StoredAdminRequest[] = []
+    for (const item of parsed as StoredAdminRequest[]) {
+      const status = item.reviewStatus ?? 'pending'
+      const emailKey = (item.senderEmail ?? '').trim().toLowerCase()
+      if (status === 'pending' && emailKey) {
+        if (seenPendingEmails.has(emailKey)) continue
+        seenPendingEmails.add(emailKey)
+      }
+      deduped.push(item)
+    }
+    return deduped
   } catch {
     return []
   }

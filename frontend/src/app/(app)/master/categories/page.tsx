@@ -68,6 +68,22 @@ export default function CategoriesPage() {
 
   const canManage = canCrudMasterData(role)
 
+  if (!canManage) {
+    return (
+      <>
+        <PageHeader
+          eyebrow={formatRoleLabel(role).toUpperCase()}
+          title="Kategori data"
+          backHref="/dashboard"
+          backLabel="Kembali ke Dashboard"
+        />
+        <DangerBanner title="Akses terbatas">
+          Halaman konfigurasi Kategori Data hanya dapat diakses oleh Admin atau Direktur.
+        </DangerBanner>
+      </>
+    )
+  }
+
   const columns: DataTableColumn<Category>[] = [
     {
       key: 'name',

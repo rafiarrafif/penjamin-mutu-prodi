@@ -1,9 +1,13 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { handleContactAdmin } from '@/server/bff'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+import ContactAdminPage from '@/app/(public)/contact-admin/page'
 import { Button } from '@/components/ui/button'
+import { ToastProvider } from '@/components/ui/toast'
+import * as sessionHook from '@/features/session/session-context'
 
-describe('Button & Contact Admin Request Flow', () => {
+describe('Button & Contact Admin Notice Page', () => {
   it('renders Google Button with inline flex wrapper and loading text', () => {
     const { rerender } = render(
       <Button variant="google" size="lg">
@@ -24,42 +28,46 @@ describe('Button & Contact Admin Request Flow', () => {
     expect(screen.getByRole('button', { name: /Mengarahkan.../i })).toBeDisabled()
   })
 
-  it('rejects invalid payload with 422 and accepts valid admin request with 201 ticketId', async () => {
-    const invalidReq = new Request('http://localhost:5173/api/contact-admin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        senderName: 'A',
-        senderEmail: 'bukan-email',
-        requestedRole: 'lecturer',
-      }),
+  it('renders unregistered account error notice and official Sains Data contact details', () => {
+    vi.spyOn(sessionHook, 'useSession').mockReturnValue({
+      account: null,
+      sessionId: null,
+      role: null,
+      isLoading: false,
+      isAuthenticated: false,
+      refetchSession: vi.fn(),
+      logout: vi.fn(),
+      isLoggingOut: false,
     })
 
-    const invalidRes = await handleContactAdmin(invalidReq)
-    expect(invalidRes.status).toBe(422)
-    const invalidJson = (await invalidRes.json()) as { success: boolean }
-    expect(invalidJson.success).toBe(false)
-
-    const validReq = new Request('http://localhost:5173/api/contact-admin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        senderName: 'Rina Wulandari',
-        senderEmail: 'rina@staff.uns.ac.id',
-        requestedRole: 'lecturer',
-        reason: 'unverified',
-        status: '403',
-        notes: 'Mohon persetujuan akun PIC Sains Data.',
-      }),
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
     })
 
-    const validRes = await handleContactAdmin(validReq)
-    expect(validRes.status).toBe(201)
-    const validJson = (await validRes.json()) as {
-      success: boolean
-      ticketId: string
-    }
-    expect(validJson.success).toBe(true)
-    expect(validJson.ticketId).toMatch(/^SPM-\d{8}-[A-Z0-9]{4}$/)
+    render(
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={['/contact-admin?status=401']}>
+            <ContactAdminPage />
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>,
+    )
+
+    expect(
+      screen.getByRole('heading', { name: /Maaf, akun Anda belum terdaftar/i }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getAllByText(/Program Studi Sains Data/i).length,
+    ).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText(/sd\.fatisda@unit\.uns\.ac\.id/i).length,
+    ).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText(/Gedung FMIPA B Lt 4/i).length,
+    ).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText(/Jl\. Ir\. Sutami 36A Surakarta, 57126/i).length,
+    ).toBeGreaterThan(0)
   })
 })

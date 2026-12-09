@@ -473,6 +473,9 @@ export default function DepartmentDetailPage() {
           <LazyAssignPicModal
             isOpen={picModalOpen}
             departmentId={departmentId}
+            existingRequirementIds={(dept?.assigned_data_requirements ?? []).map(
+              (r) => r.id,
+            )}
             onClose={() => setPicModalOpen(false)}
           />
         </Suspense>

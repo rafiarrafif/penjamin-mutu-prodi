@@ -118,6 +118,7 @@ export default function PeriodFormModal({
       const res = editing
         ? await editMut.mutateAsync({
             period_id: editing.id,
+            frequency_code: values.frequency_code,
             label: values.label,
             year: values.year,
             month: monthVal,
@@ -175,7 +176,6 @@ export default function PeriodFormModal({
         <SelectField
           label="Frekuensi"
           required
-          disabled={Boolean(editing)}
           placeholder="— Pilih frekuensi —"
           options={frequencies.map((f) => ({
             value: f.code,

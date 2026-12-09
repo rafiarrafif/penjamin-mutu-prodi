@@ -195,6 +195,7 @@ export function useEditPeriodMutation() {
   return useMutation({
     mutationFn: (input: {
       period_id: string
+      frequency_code?: string
       label?: string
       year?: number
       month?: number | null

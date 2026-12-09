@@ -17,13 +17,18 @@ import { useToast } from '@/components/ui/toast'
 import { filterPeriodsByFrequency } from '@/features/derived/use-derived'
 import {
   usePeriodsQuery,
+  useRequirementColumnsQuery,
   useRequirementsQuery,
 } from '@/features/documents/use-documents'
 import { formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
 import { useUploadSubmissionMutation } from '@/features/submissions/use-submissions'
 import { ApiError } from '@/lib/api/errors'
-import { isCsvFile } from '@/lib/csv/csv-parser'
+import { getRequirementColumnName } from '@/lib/api/schemas/document'
+import {
+  isCsvFile,
+  normalizeSubmissionCsvFile,
+} from '@/lib/csv/csv-parser'
 import {
   CreateSubmissionFormSchema,
   type CreateSubmissionFormValues,
@@ -90,6 +95,7 @@ function UploadSubmissionForm() {
 
   const watchedReqId = form.watch('data_requirement_id')
   const watchedPeriodId = form.watch('period_id')
+  const reqColumnsQuery = useRequirementColumnsQuery(watchedReqId)
 
   const selectedRequirement = useMemo(
     () => requirements.find((r) => r.id === watchedReqId) ?? null,
@@ -136,10 +142,17 @@ function UploadSubmissionForm() {
     setUploadPercent(0)
 
     try {
+      const expectedColumns = (reqColumnsQuery.data ?? []).map(
+        getRequirementColumnName,
+      )
+      const fileToUpload = isCsvFile(selectedFile)
+        ? await normalizeSubmissionCsvFile(selectedFile, expectedColumns)
+        : selectedFile
+
       const res = await uploadMut.mutateAsync({
         data_requirement_id: values.data_requirement_id,
         period_id: values.period_id,
-        file: selectedFile,
+        file: fileToUpload,
         is_secret: values.is_secret,
         onProgress: setUploadPercent,
         signal: controller.signal,

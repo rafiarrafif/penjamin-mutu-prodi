@@ -11,7 +11,10 @@ import { TableSkeleton } from '@/components/shared/Skeleton'
 import { DangerBanner } from '@/components/ui/alert-banner'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
-import { useRequirementsQuery } from '@/features/documents/use-documents'
+import {
+  usePeriodsQuery,
+  useRequirementsQuery,
+} from '@/features/documents/use-documents'
 import {
   useAbortScoringMutation,
   useDeleteScoringMethodMutation,
@@ -44,6 +47,7 @@ export default function ScoringPage() {
   const [calcModalOpen, setCalcModalOpen] = useState(false)
 
   const reqsQuery = useRequirementsQuery()
+  const periodsQuery = usePeriodsQuery()
   const methodsQuery = useScoringMethodsQuery(filterReqId || undefined)
   const resultsQuery = useScoringResultsQuery()
 
@@ -54,6 +58,13 @@ export default function ScoringPage() {
   const reqNameMap = useMemo(
     () => new Map(requirements.map((r) => [r.id, r.name])),
     [requirements],
+  )
+  const periodNameMap = useMemo(
+    () =>
+      new Map(
+        (periodsQuery.data ?? []).map((p) => [p.id, `${p.label} (${p.year})`]),
+      ),
+    [periodsQuery.data],
   )
   const methodNameMap = useMemo(
     () => new Map((methodsQuery.data ?? []).map((m) => [m.id, m.name])),
@@ -159,9 +170,25 @@ export default function ScoringPage() {
       header: 'Submission ID',
       render: (r) => (
         <span className="font-mono text-[11.5px] text-ink-muted">
-          {r.submission_id || r.submissionId || '—'}
+          {r.data_submission_id ||
+            r.dataSubmissionId ||
+            r.submission_id ||
+            r.submissionId ||
+            '—'}
         </span>
       ),
+    },
+    {
+      key: 'period',
+      header: 'Periode',
+      render: (r) => {
+        const pid = r.period_id || r.periodId || ''
+        return (
+          <span className="text-[12px] text-ink-secondary">
+            {pid ? periodNameMap.get(pid) ?? pid : '—'}
+          </span>
+        )
+      },
     },
     {
       key: 'status',
@@ -191,7 +218,12 @@ export default function ScoringPage() {
       align: 'right',
       render: (r) => {
         const methodId = r.scoring_method_id || r.scoringMethodId || ''
-        const subId = r.submission_id || r.submissionId || ''
+        const subId =
+          r.data_submission_id ||
+          r.dataSubmissionId ||
+          r.submission_id ||
+          r.submissionId ||
+          ''
         if (r.status !== 'loading' || !methodId || !subId) return null
         return (
           <Button
@@ -302,7 +334,7 @@ export default function ScoringPage() {
           data={resultsQuery.data ?? []}
           getRowKey={(r) =>
             r.id ||
-            `${r.scoring_method_id || r.scoringMethodId || 'm'}-${r.submission_id || r.submissionId || 's'}`
+            `${r.scoring_method_id || r.scoringMethodId || 'm'}-${r.data_submission_id || r.dataSubmissionId || r.submission_id || r.submissionId || 's'}-${r.period_id || r.periodId || 'p'}`
           }
           emptyTitle="Belum ada hasil kalkulasi"
           emptyDescription="Klik tombol + Hitung Skor di pojok kanan atas untuk memulai kalkulasi."

@@ -172,18 +172,24 @@ export function useUnassignMemberMutation(departmentId: string) {
 export function useAssignPicMutation(departmentId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (dataRequirementId: string) =>
-      call('/departments/pics/assign', 'CREATE', {
+    mutationFn: (
+      input: string | { data_requirement_id: string; start_date?: string },
+    ) => {
+      const payload =
+        typeof input === 'string' ? { data_requirement_id: input } : input
+      return call('/departments/pics/assign', 'CREATE', {
         department_id: departmentId,
-        data_requirement_id: dataRequirementId,
-      }),
-    onSuccess: (_res, dataRequirementId) => {
+        ...payload,
+      })
+    },
+    onSuccess: (_res, input) => {
+      const reqId = typeof input === 'string' ? input : input.data_requirement_id
       void queryClient.invalidateQueries({
         queryKey: departmentKey(departmentId),
       })
       void queryClient.invalidateQueries({ queryKey: DEPARTMENTS_KEY })
       void queryClient.invalidateQueries({
-        queryKey: ['requirement', dataRequirementId],
+        queryKey: ['requirement', reqId],
       })
     },
   })

@@ -1,15 +1,9 @@
 import { Buffer } from "node:buffer";
+import { canViewSecretEntry } from "../../../helper/canViewSecretEntry";
 import { readStoredFile } from "../../../helper/storage";
 import { GetAccountPicRequirementIdsService } from "../../departments/services/getAccountPicRequirementIds.service";
 import type { DownloadEntryInput } from "../schemas/downloadEntry.schema";
 import { DownloadEntryRepository } from "../repositories/downloadEntry.repository";
-
-const PRIVILEGED_SECRET_ROLES = new Set([
-  "admin",
-  "director",
-  "verifier",
-  "verificator",
-]);
 
 export abstract class DownloadEntryService {
   static async execute(
@@ -17,23 +11,36 @@ export abstract class DownloadEntryService {
     accountId: string,
     role: string,
   ) {
+    const normalizedRole = role.toLowerCase();
+    if (!["lecturer", "admin", "director"].includes(normalizedRole))
+      throw Object.assign(new Error("You cannot download entries."), {
+        statusCode: 403,
+      });
+
     const entry = await DownloadEntryRepository.findById(input.entry_id);
     if (!entry)
       throw Object.assign(new Error("Entry or its submission was not found."), {
         statusCode: 404,
       });
 
-    if (entry.isSecret && !PRIVILEGED_SECRET_ROLES.has(role.toLowerCase())) {
-      const picRequirementIds =
-        await GetAccountPicRequirementIdsService.execute({
-          account_id: accountId,
-        });
-      if (!picRequirementIds.includes(entry.submission.dataRequirementId))
+    if (entry.isSecret) {
+      const picRequirementIds = ["admin", "director"].includes(normalizedRole)
+        ? []
+        : await GetAccountPicRequirementIdsService.execute({
+            account_id: accountId,
+          });
+
+      if (
+        !canViewSecretEntry({
+          role: normalizedRole,
+          is_secret: true,
+          data_requirement_id: entry.submission.dataRequirementId,
+          pic_requirement_ids: picRequirementIds,
+        })
+      )
         throw Object.assign(
           new Error("You cannot download this secret entry."),
-          {
-            statusCode: 403,
-          },
+          { statusCode: 403 },
         );
     }
 

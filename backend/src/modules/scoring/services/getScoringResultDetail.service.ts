@@ -17,12 +17,7 @@ export abstract class GetScoringResultDetailService {
         statusCode: 404,
       });
     const isSecret = row.dataSubmission.dataEntry?.isSecret === true;
-    const privileged = [
-      "admin",
-      "director",
-      "verificator",
-      "verifier",
-    ].includes(role.toLowerCase());
+    const privileged = ["admin", "director"].includes(role.toLowerCase());
     const picIds = privileged
       ? []
       : await GetAccountPicRequirementIdsService.execute({

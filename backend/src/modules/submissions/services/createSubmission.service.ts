@@ -46,6 +46,7 @@ export abstract class CreateSubmissionService {
   static async execute(
     input: CreateSubmissionInput,
     accountId: string,
+    accountRole: string,
     sessionId: string,
   ) {
     if (input.file.size > 10 * 1024 * 1024)
@@ -61,14 +62,21 @@ export abstract class CreateSubmissionService {
       throw createError("The uploaded file extension is not allowed.", 400);
     }
 
-    const requirementIds = await GetAccountPicRequirementIdsService.execute({
-      account_id: accountId,
-    });
-    if (!requirementIds.includes(input.data_requirement_id))
-      throw createError(
-        "An active PIC department membership is required for this requirement.",
-        403,
-      );
+    const normalizedRole = accountRole.toLowerCase();
+    if (["admin", "director"].includes(normalizedRole)) {
+      // Administrators and directors may submit for any active requirement.
+    } else if (normalizedRole === "lecturer") {
+      const requirementIds = await GetAccountPicRequirementIdsService.execute({
+        account_id: accountId,
+      });
+      if (!requirementIds.includes(input.data_requirement_id))
+        throw createError(
+          "An active PIC department membership is required for this requirement.",
+          403,
+        );
+    } else {
+      throw createError("You cannot create submissions.", 403);
+    }
 
     const columns = await GetRequirementColumnsService.execute({
       data_requirement_id: input.data_requirement_id,

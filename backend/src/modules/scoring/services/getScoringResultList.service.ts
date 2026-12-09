@@ -9,12 +9,7 @@ export abstract class GetScoringResultListService {
     role: string,
   ) {
     const rows = await GetScoringResultListRepository.findAll(input);
-    const privileged = [
-      "admin",
-      "director",
-      "verificator",
-      "verifier",
-    ].includes(role.toLowerCase());
+    const privileged = ["admin", "director"].includes(role.toLowerCase());
     const picIds = privileged
       ? []
       : await GetAccountPicRequirementIdsService.execute({

@@ -1,13 +1,11 @@
+import { canViewSecretEntry } from "../../../helper/canViewSecretEntry";
 import { GetAccountPicRequirementIdsService } from "../../departments/services/getAccountPicRequirementIds.service";
 import type { GetAllSubmissionsInput } from "../schemas/getAllSubmissions.schema";
 import { GetAllSubmissionsRepository } from "../repositories/getAllSubmissions.repository";
 
-const PRIVILEGED_SECRET_ROLES = new Set([
-  "admin",
-  "director",
-  "verifier",
-  "verificator",
-]);
+function createError(message: string, statusCode: number): Error {
+  return Object.assign(new Error(message), { statusCode });
+}
 
 export abstract class GetAllSubmissionsService {
   static async execute(
@@ -15,6 +13,10 @@ export abstract class GetAllSubmissionsService {
     accountId: string,
     role: string,
   ) {
+    const normalizedRole = role.toLowerCase();
+    if (!["lecturer", "admin", "director"].includes(normalizedRole))
+      throw createError("You cannot access submissions.", 403);
+
     const submissions = await GetAllSubmissionsRepository.findAll(input);
     const latestByRequirementAndPeriod = new Map<
       string,
@@ -30,17 +32,20 @@ export abstract class GetAllSubmissionsService {
     const statusFiltered = input.status
       ? latest.filter((submission) => submission.status === input.status)
       : latest;
-    const picRequirementIds = PRIVILEGED_SECRET_ROLES.has(role.toLowerCase())
+
+    const picRequirementIds = ["admin", "director"].includes(normalizedRole)
       ? []
       : await GetAccountPicRequirementIdsService.execute({
           account_id: accountId,
         });
 
-    return statusFiltered.filter(
-      (submission) =>
-        submission.entry?.is_secret !== true ||
-        PRIVILEGED_SECRET_ROLES.has(role.toLowerCase()) ||
-        picRequirementIds.includes(submission.data_requirement_id),
+    return statusFiltered.filter((submission) =>
+      canViewSecretEntry({
+        role: normalizedRole,
+        is_secret: submission.entry?.is_secret === true,
+        data_requirement_id: submission.data_requirement_id,
+        pic_requirement_ids: picRequirementIds,
+      }),
     );
   }
 }

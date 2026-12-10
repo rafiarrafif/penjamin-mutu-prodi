@@ -28,7 +28,7 @@ export class UnassignDepartmentPicRepository implements UnassignDepartmentPicRep
   end(id: string, endDate: Date) {
     return this.db.departmentPic.update({
       where: { id },
-      data: { endDate, updatedAt: new Date() },
+      data: { endDate },
     });
   }
 }

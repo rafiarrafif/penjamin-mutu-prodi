@@ -47,7 +47,7 @@ export class DeleteDepartmentRepository implements DeleteDepartmentRepositoryPor
           startDate: { lte: today },
           OR: [{ endDate: null }, { endDate: { gte: today } }],
         },
-        data: { endDate: today, updatedAt: new Date() },
+        data: { endDate: today },
       });
 
       return tx.department.update({

@@ -33,11 +33,12 @@ const METHOD_COLOR: Record<string, string> = {
 export default function AuditPage() {
   const { role } = useSession()
   const [tab, setTab] = useState<TabId>('audit')
+  const isAllowed = canManageAccounts(role)
 
-  const auditQuery = useAuditLogsQuery()
-  const failedQuery = useFailedLoginLogsQuery()
+  const auditQuery = useAuditLogsQuery(isAllowed)
+  const failedQuery = useFailedLoginLogsQuery(isAllowed)
 
-  if (!canManageAccounts(role)) {
+  if (!isAllowed) {
     return (
       <>
         <PageHeader

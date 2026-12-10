@@ -10,6 +10,8 @@ import {
   handleUpdateAdminRequest,
   handleListNotifications,
   handleSendNotification,
+  handleUpdateNotification,
+  handleDeleteNotification,
   handleListAuditLogs,
   handleListFailedLoginLogs,
 } from './bff'
@@ -131,6 +133,18 @@ function createBffMiddleware(): Connect.NextHandleFunction {
 
       if (pathname === '/api/notifications' && req.method === 'POST') {
         const webRes = await handleSendNotification(toWebRequest(req))
+        await sendWebResponse(res, webRes)
+        return
+      }
+
+      if (pathname === '/api/notifications' && req.method === 'PATCH') {
+        const webRes = await handleUpdateNotification(toWebRequest(req))
+        await sendWebResponse(res, webRes)
+        return
+      }
+
+      if (pathname === '/api/notifications' && req.method === 'DELETE') {
+        const webRes = await handleDeleteNotification(toWebRequest(req))
         await sendWebResponse(res, webRes)
         return
       }

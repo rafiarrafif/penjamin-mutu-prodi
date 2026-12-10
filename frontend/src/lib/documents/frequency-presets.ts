@@ -59,3 +59,159 @@ export function computePeriodEndDate(
   if (Number.isNaN(endUtc.getTime())) return ''
   return endUtc.toISOString().slice(0, 10)
 }
+
+const MONTH_NAMES_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+]
+
+export interface GeneratedPeriodItem {
+  label: string
+  year: number
+  month: number | null
+  semester: 1 | 2 | null
+  start_date: string
+  end_date: string
+}
+
+function addMonthsIso(startDateIso: string, offsetMonths: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDateIso.trim())
+  if (!match) return ''
+  const year = Number(match[1])
+  const monthIdx = Number(match[2]) - 1
+  const day = Number(match[3])
+  const dt = new Date(Date.UTC(year, monthIdx + offsetMonths, day))
+  if (Number.isNaN(dt.getTime())) return ''
+  return dt.toISOString().slice(0, 10)
+}
+
+function buildPeriodLabel(
+  baseLabel: string,
+  durationMonths: number,
+  year: number,
+  monthNum: number,
+  semester: 1 | 2 | null,
+  startYear: number,
+  index: number,
+): string {
+  const trimmed = baseLabel.trim()
+  if (index === 0 && trimmed) {
+    return trimmed
+  }
+
+  if (trimmed) {
+    const yearRegex = new RegExp(`\\b${startYear}\\b`, 'g')
+    if (durationMonths === 12 && yearRegex.test(trimmed)) {
+      return trimmed.replace(yearRegex, String(year))
+    }
+    if (durationMonths === 6) {
+      const semLabel = semester === 1 ? 'Ganjil' : 'Genap'
+      if (yearRegex.test(trimmed)) {
+        return trimmed
+          .replace(yearRegex, String(year))
+          .replace(/\b(Ganjil|Genap|1|2)\b/i, semLabel)
+      }
+      return `${trimmed} ${semLabel} ${year}`
+    }
+    if (durationMonths === 3) {
+      const q = Math.ceil(monthNum / 3)
+      return `${trimmed.replace(yearRegex, '').trim()} Q${q} ${year}`.trim()
+    }
+    if (durationMonths === 1) {
+      const mName = MONTH_NAMES_ID[monthNum - 1] ?? String(monthNum)
+      return `${trimmed.replace(yearRegex, '').trim()} ${mName} ${year}`.trim()
+    }
+    return `${trimmed} (${year})`
+  }
+
+  if (durationMonths === 12) return `Tahun ${year}`
+  if (durationMonths === 6) {
+    return `Semester ${semester === 1 ? 'Ganjil' : 'Genap'} ${year}`
+  }
+  if (durationMonths === 3) {
+    return `Kuartal ${Math.ceil(monthNum / 3)} ${year}`
+  }
+  return `${MONTH_NAMES_ID[monthNum - 1] ?? monthNum} ${year}`
+}
+
+export function generatePeriodSeries(opts: {
+  startDateIso: string
+  durationMonths: number
+  untilYear: number
+  baseLabel: string
+  initialMonth?: number | null
+  initialSemester?: 1 | 2 | null
+  maxCount?: number
+}): GeneratedPeriodItem[] {
+  const {
+    startDateIso,
+    durationMonths,
+    untilYear,
+    baseLabel,
+    initialMonth = null,
+    initialSemester = null,
+    maxCount = 60,
+  } = opts
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDateIso.trim())
+  if (!match || !Number.isFinite(durationMonths) || durationMonths <= 0) {
+    return []
+  }
+
+  const startYear = Number(match[1])
+  if (untilYear < startYear) return []
+
+  const results: GeneratedPeriodItem[] = []
+
+  for (let i = 0; i < maxCount; i += 1) {
+    const pStart = addMonthsIso(startDateIso, i * durationMonths)
+    if (!pStart) break
+    const y = Number(pStart.slice(0, 4))
+    if (y > untilYear) break
+
+    const m = Number(pStart.slice(5, 7))
+    const pEnd = computePeriodEndDate(pStart, durationMonths)
+    if (!pEnd) break
+
+    const semester: 1 | 2 | null =
+      durationMonths === 6
+        ? m <= 6
+          ? 1
+          : 2
+        : i === 0
+          ? initialSemester
+          : null
+
+    const month: number | null =
+      durationMonths === 1 ? m : i === 0 ? initialMonth : null
+
+    results.push({
+      label: buildPeriodLabel(
+        baseLabel,
+        durationMonths,
+        y,
+        m,
+        semester,
+        startYear,
+        i,
+      ),
+      year: y,
+      month,
+      semester,
+      start_date: pStart,
+      end_date: pEnd,
+    })
+  }
+
+  return results
+}

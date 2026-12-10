@@ -46,5 +46,17 @@ export default defineConfig(({ mode }) => {
       port: appPort,
       ...(allowedHosts.length > 0 ? { allowedHosts } : {}),
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            mathjs: ['mathjs'],
+            zod: ['zod'],
+            tanstack: ['@tanstack/react-query'],
+            icons: ['lucide-react'],
+          },
+        },
+      },
+    },
   }
 })

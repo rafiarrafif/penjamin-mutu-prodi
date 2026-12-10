@@ -2,6 +2,11 @@
 
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { Bell } from 'lucide-react'
+import {
+  useNotificationReadState,
+  useNotificationsQuery,
+} from '@/features/notifications/use-notifications'
 import {
   canCrudMasterData,
   canManageAccounts,
@@ -35,7 +40,12 @@ export function AppShell({
   const canReview = canReviewSubmissions(role)
   const canUpload = canUploadSubmissions(role)
   const reviewQueueQuery = useReviewQueueQuery(canReview)
+  const notificationsQuery = useNotificationsQuery()
+  const { readSet } = useNotificationReadState(account?.id)
   const holdCount = reviewQueueQuery.data?.length ?? 0
+  const unreadCount = (notificationsQuery.data ?? []).filter(
+    (n) => !readSet.has(n.id),
+  ).length
   const isKnown = isKnownRole(role)
 
   const groups: { title: string; items: NavItem[] }[] = [
@@ -56,7 +66,6 @@ export function AppShell({
           badgeCount: holdCount > 0 ? holdCount : undefined,
         },
         { label: 'Departemen', href: '/departments', visible: isKnown },
-        { label: 'Notifikasi', href: '/notifications', visible: true },
       ],
     },
     {
@@ -302,9 +311,24 @@ export function AppShell({
             )}
 
             {account && (
-              <span className="max-w-[240px] truncate">
-                {account.fullname} &middot; {formatRoleLabel(role)}
-              </span>
+              <div className="flex items-center gap-3">
+                <Link
+                  to="/notifications"
+                  aria-label="Notifikasi"
+                  title="Notifikasi"
+                  className="relative inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-white/20 bg-white/10 px-2.5 text-[11.5px] font-semibold text-white no-underline transition-colors hover:bg-white/20"
+                >
+                  <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+                  {unreadCount > 0 && (
+                    <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-white px-1 py-0.2 text-[10px] font-bold text-brand-deep tabular-nums">
+                      {unreadCount}
+                    </span>
+                  )}
+                </Link>
+                <span className="max-w-[240px] truncate">
+                  {account.fullname} &middot; {formatRoleLabel(role)}
+                </span>
+              </div>
             )}
           </div>
         </header>

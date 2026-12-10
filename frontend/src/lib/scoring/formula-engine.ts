@@ -1,5 +1,6 @@
 import { all, create, type MathNode } from 'mathjs'
 
+const standardMath = create(all)
 const math = create(all)
 
 function toArray(input: unknown): unknown[] {
@@ -96,12 +97,24 @@ const BLOCKED_IDENTIFIERS = new Set([
 
 const BUILTIN_CONSTANTS = new Set(['pi', 'e', 'tau', 'phi', 'true', 'false', 'i'])
 
+const UNSUPPORTED_CUSTOM_FUNCTION_HINTS: Record<string, string> = {
+  avg: 'Gunakan fungsi standar mathjs "mean(...)" sebagai pengganti "avg(...)".',
+  average: 'Gunakan fungsi standar mathjs "mean(...)" sebagai pengganti "average(...)".',
+  countd: 'Fungsi "countd" tidak didukung server; gunakan fungsi standar mathjs seperti "count(...)" atau "size(...)".',
+  distinct: 'Fungsi "distinct" tidak didukung server; gunakan fungsi standar mathjs seperti "count(...)" atau "size(...)".',
+  countDistinct: 'Fungsi "countDistinct" tidak didukung server; gunakan fungsi standar mathjs.',
+  countIf: 'Fungsi "countIf" tidak didukung server; gunakan ekspresi standar mathjs.',
+  percentage: 'Fungsi "percentage" tidak didukung server; gunakan ekspresi "(bagian / total) * 100".',
+  iif: 'Fungsi "iif" tidak didukung server; gunakan operator ternary "kondisi ? ya : tidak".',
+  zn: 'Fungsi "zn" tidak didukung server.',
+}
+
 export const FORMULA_HELPERS = [
   {
-    label: 'AVG(kolom)',
-    snippet: 'avg()',
-    syntax: 'avg(kolom)',
-    description: 'Menghitung rata-rata nilai numerik pada kolom.',
+    label: 'MEAN(kolom)',
+    snippet: 'mean()',
+    syntax: 'mean(kolom)',
+    description: 'Menghitung rata-rata nilai numerik pada kolom (standar mathjs).',
   },
   {
     label: 'SUM(kolom)',
@@ -113,19 +126,7 @@ export const FORMULA_HELPERS = [
     label: 'COUNT(kolom)',
     snippet: 'count()',
     syntax: 'count(kolom)',
-    description: 'Menghitung jumlah baris yang tidak kosong pada kolom.',
-  },
-  {
-    label: 'COUNTD(kolom)',
-    snippet: 'countd()',
-    syntax: 'countd(kolom) / distinct(kolom)',
-    description: 'Menghitung jumlah nilai unik (distinct) pada kolom.',
-  },
-  {
-    label: 'COUNTIF(kolom, nilai)',
-    snippet: 'countIf(, )',
-    syntax: 'countIf(kolom, "nilai")',
-    description: 'Menghitung jumlah baris yang cocok dengan nilai tertentu.',
+    description: 'Menghitung jumlah elemen/baris pada kolom.',
   },
   {
     label: 'MIN(kolom)',
@@ -146,28 +147,28 @@ export const FORMULA_HELPERS = [
     description: 'Menghitung nilai tengah (median) pada kolom.',
   },
   {
-    label: 'PERCENTAGE(a, b)',
-    snippet: 'percentage(, )',
-    syntax: 'percentage(bagian, total)',
-    description: 'Menghitung persentase (bagian / total) * 100 dengan aman.',
+    label: 'MODE(kolom)',
+    snippet: 'mode()',
+    syntax: 'mode(kolom)',
+    description: 'Mengambil nilai yang paling sering muncul pada kolom.',
   },
   {
-    label: 'IIF(kondisi, ya, tidak)',
-    snippet: 'iif(, , )',
-    syntax: 'iif(avg(nilai) >= 80, 100, 50)',
-    description: 'Percabangan kondisi seperti Calculated Field Tableau.',
-  },
-  {
-    label: 'ZN(nilai)',
-    snippet: 'zn()',
-    syntax: 'zn(nilai)',
-    description: 'Mengubah nilai kosong/null menjadi 0.',
+    label: 'STD(kolom)',
+    snippet: 'std()',
+    syntax: 'std(kolom)',
+    description: 'Menghitung standar deviasi pada kolom.',
   },
   {
     label: 'ROUND(x, 2)',
     snippet: 'round(, 2)',
     syntax: 'round(ekspresi, desimal)',
     description: 'Membulatkan hasil ke jumlah desimal tertentu.',
+  },
+  {
+    label: 'PERSEN (a / b * 100)',
+    snippet: '( / ) * 100',
+    syntax: '(bagian / total) * 100',
+    description: 'Menghitung persentase menggunakan operator aritmatika standar.',
   },
 ] as const
 
@@ -220,17 +221,25 @@ export function validateScoringFormula(
   const fnNodes = new Set<MathNode>()
   const referenced = new Set<string>()
   let blockedFound: string | null = null
+  let unknownFnError: string | null = null
 
   ast.traverse((node, _path, parent) => {
     if (node.type === 'FunctionNode') {
       const fnNode = node as MathNode & { fn?: MathNode }
       if (fnNode.fn) {
         fnNodes.add(fnNode.fn)
-        if (
-          fnNode.fn.type === 'SymbolNode' &&
-          BLOCKED_IDENTIFIERS.has((fnNode.fn as MathNode & { name: string }).name)
-        ) {
-          blockedFound = (fnNode.fn as MathNode & { name: string }).name
+        if (fnNode.fn.type === 'SymbolNode') {
+          const fnName = (fnNode.fn as MathNode & { name: string }).name
+          if (BLOCKED_IDENTIFIERS.has(fnName)) {
+            blockedFound = fnName
+          } else if (
+            typeof (standardMath as unknown as Record<string, unknown>)[fnName] !==
+            'function'
+          ) {
+            unknownFnError =
+              UNSUPPORTED_CUSTOM_FUNCTION_HINTS[fnName] ??
+              `Fungsi "${fnName}" tidak dikenal pada mathjs standar.`
+          }
         }
       }
     }
@@ -255,6 +264,15 @@ export function validateScoringFormula(
     return {
       valid: false,
       error: `Fungsi/simbol "${blockedFound}" tidak diizinkan dalam formula.`,
+      referencedVariables: Array.from(referenced),
+      unknownVariables: [],
+    }
+  }
+
+  if (unknownFnError) {
+    return {
+      valid: false,
+      error: unknownFnError,
       referencedVariables: Array.from(referenced),
       unknownVariables: [],
     }

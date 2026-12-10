@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Download } from 'lucide-react'
 import { TasklistWidget } from '@/components/dashboard/TasklistWidget'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { SegmentedTabs } from '@/components/shared/SegmentedTabs'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { StatusBadge } from '@/components/shared/StatusBadge'
-import { DangerBanner } from '@/components/ui/alert-banner'
+import { DangerBanner, InfoBanner } from '@/components/ui/alert-banner'
+import { exportCsvRows } from '@/lib/api/download'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import {
@@ -102,10 +104,22 @@ export default function DashboardPage() {
     return all.filter((r) => connectedIds.has(r.id))
   }, [reqsQuery.data, isLecturer, connectedIds])
   const periods = useMemo(() => periodsQuery.data ?? [], [periodsQuery.data])
-  const submissions = useMemo(
-    () => submissionsQuery.data ?? [],
-    [submissionsQuery.data],
-  )
+  const submissions = useMemo(() => {
+    const all = submissionsQuery.data ?? []
+    if (!isLecturer || scopeQuery.isLoading || scopeQuery.data?.scopeBlocked) {
+      return all
+    }
+    const allowed = new Set(scopeQuery.data?.connectedRequirementIds ?? [])
+    return all.filter((s) => allowed.has(s.data_requirement_id))
+  }, [submissionsQuery.data, isLecturer, scopeQuery.isLoading, scopeQuery.data])
+
+  const taskRequirements = useMemo(() => {
+    if (!isLecturer || scopeQuery.isLoading || scopeQuery.data?.scopeBlocked) {
+      return requirements
+    }
+    const allowed = new Set(scopeQuery.data?.connectedRequirementIds ?? [])
+    return requirements.filter((r) => allowed.has(r.id))
+  }, [requirements, isLecturer, scopeQuery.isLoading, scopeQuery.data])
 
   const statusCounts = useMemo(
     () => countSubmissionsByStatus(submissions),
@@ -216,14 +230,16 @@ export default function DashboardPage() {
             >
               Segarkan Data
             </Button>
-            <Link to="/submissions/new">
-              <Button variant="deep">+ Unggah Dokumen</Button>
-            </Link>
+            {canUploadSubmissions(role) && (
+              <Link to="/submissions/new">
+                <Button variant="deep">+ Unggah Dokumen</Button>
+              </Link>
+            )}
           </>
         }
       />
 
-      {firstError && (
+      {firstError && !isForbiddenError(firstError) && (
         <DangerBanner
           title={
             firstError instanceof ApiError
@@ -236,6 +252,27 @@ export default function DashboardPage() {
             : 'Tidak dapat memuat sebagian data dari server.'}
         </DangerBanner>
       )}
+
+      {(() => {
+        const todayMs = Date.parse(new Date().toISOString().slice(0, 10))
+        const soonPeriods = activePeriods.filter((p) => {
+          const endMs = Date.parse(p.endDate.slice(0, 10))
+          const diffDays = Math.ceil((endMs - todayMs) / 86_400_000)
+          return Number.isFinite(diffDays) && diffDays >= 0 && diffDays <= 7
+        })
+        if (soonPeriods.length === 0) return null
+        return (
+          <InfoBanner title="Pengingat Tenggat Periode Aktif (H-7)">
+            Periode berikut akan berakhir dalam 7 hari ke depan:{' '}
+            <strong>
+              {soonPeriods
+                .map((p) => `${p.label} (${p.endDate.slice(0, 10)})`)
+                .join(', ')}
+            </strong>
+            . Pastikan dokumen bukti yang diperlukan sudah diunggah.
+          </InfoBanner>
+        )
+      })()}
 
       {matrixAvailable && (
       <div className="rounded-[8px] border border-border-default bg-surface px-6 py-5">
@@ -317,11 +354,96 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="flex min-w-0 flex-col gap-5">
+          {isLecturer && (
+            <Card padding="lg">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <CardTitle>Departemen &amp; Tugas PIC Saya</CardTitle>
+                  <CardDescription className="mt-0.5">
+                    Unit departemen tempat Anda terdaftar aktif beserta
+                    kebutuhan data yang menjadi tanggung jawab Anda.
+                  </CardDescription>
+                </div>
+                <Link to="/departments">
+                  <Button variant="outline" size="sm">
+                    Lihat Departemen
+                  </Button>
+                </Link>
+              </div>
+
+              {scopeQuery.isLoading ? (
+                <div className="mt-3 text-[12.5px] text-ink-muted">
+                  Memuat data departemen dan penugasan PIC...
+                </div>
+              ) : (scopeQuery.data?.activeDepartments.length ?? 0) === 0 ? (
+                <div className="mt-3 rounded-[6px] border border-border-default bg-surface-subtle px-3.5 py-2.5 text-[12.5px] text-ink-secondary">
+                  Anda belum terhubung sebagai anggota aktif departemen mana
+                  pun.
+                </div>
+              ) : (
+                <div className="mt-4 flex flex-col gap-3">
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-[0.04em] text-ink-subtle">
+                      Departemen Aktif ({scopeQuery.data?.activeDepartments.length})
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-2">
+                      {scopeQuery.data?.activeDepartments.map((d) => (
+                        <Link
+                          key={d.id}
+                          to={`/departments/${d.id}`}
+                          className="inline-flex items-center rounded-[6px] border border-[#DCE7EF] bg-surface-tinted px-3 py-1.5 text-[12.5px] font-bold text-brand-deep no-underline hover:border-brand-teal"
+                        >
+                          {d.name}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-[0.04em] text-ink-subtle">
+                      Tugas Kebutuhan Data PIC (
+                      {scopeQuery.data?.connectedRequirements.length ?? 0})
+                    </div>
+                    {(scopeQuery.data?.connectedRequirements.length ?? 0) ===
+                    0 ? (
+                      <div className="mt-1.5 text-[12.5px] text-ink-muted">
+                        Belum ada kebutuhan data PIC yang ditetapkan untuk
+                        departemen Anda.
+                      </div>
+                    ) : (
+                      <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+                        {scopeQuery.data?.connectedRequirements.map((req) => (
+                          <div
+                            key={req.id}
+                            className="flex items-center justify-between gap-2 rounded-[6px] border border-border-default bg-surface-subtle px-3 py-2"
+                          >
+                            <Link
+                              to={`/master/requirements/${req.id}`}
+                              className="truncate text-[12.5px] font-semibold text-ink-primary no-underline hover:text-brand-deep hover:underline"
+                            >
+                              {req.name}
+                            </Link>
+                            <Link
+                              to={`/submissions/new?requirement_id=${encodeURIComponent(req.id)}`}
+                            >
+                              <Button variant="outline" size="sm">
+                                Unggah
+                              </Button>
+                            </Link>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </Card>
+          )}
           <TasklistWidget
-            requirements={requirements}
+            requirements={taskRequirements}
             activePeriods={activePeriods}
             submissions={submissions}
-            isDataLoading={isLoading}
+            isDataLoading={isLoading || (isLecturer && scopeQuery.isLoading)}
           />
           {isLoading ? (
             <TableSkeleton rows={5} />
@@ -334,7 +456,37 @@ export default function DashboardPage() {
                     Status submission terbaru per kebutuhan data dan periode.
                   </CardDescription>
                 </div>
-                <SegmentedTabs
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeTab === 'matrix' &&
+                    matrixRequirements.length > 0 &&
+                    matrixPeriods.length > 0 && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          exportCsvRows(
+                            `matriks-kepatuhan-${effectiveFreq || 'semua'}-${new Date().toISOString().slice(0, 10)}.csv`,
+                            [
+                              'Kebutuhan Data',
+                              ...matrixPeriods.map((p) => `${p.label} (${p.year})`),
+                            ],
+                            matrixRequirements.map((req) => [
+                              req.name,
+                              ...matrixPeriods.map((period) => {
+                                const sub = submissionLookup.get(
+                                  `${req.id}:${period.id}`,
+                                )
+                                return sub ? sub.status : 'belum_ada'
+                              }),
+                            ]),
+                          )
+                        }}
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Ekspor CSV</span>
+                      </Button>
+                    )}
+                  <SegmentedTabs
                   value={activeTab}
                   onChange={setActiveTab}
                   items={[
@@ -359,6 +511,7 @@ export default function DashboardPage() {
                       : []),
                   ]}
                 />
+                </div>
               </div>
 
               {activeTab === 'matrix' ? (
@@ -441,7 +594,7 @@ export default function DashboardPage() {
                                           compact
                                         />
                                       </Link>
-                                    ) : (
+                                    ) : canUploadSubmissions(role) ? (
                                       <Link
                                         to={`/submissions/new?requirement_id=${encodeURIComponent(
                                           req.id,
@@ -452,6 +605,10 @@ export default function DashboardPage() {
                                       >
                                         Belum ada / rahasia
                                       </Link>
+                                    ) : (
+                                      <span className="inline-flex items-center rounded-[4px] border border-border-default bg-surface-subtle px-2 py-0.5 text-[10.5px] font-semibold text-ink-muted">
+                                        Belum ada / rahasia
+                                      </span>
                                     )}
                                   </td>
                                 )

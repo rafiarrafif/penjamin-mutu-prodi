@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import type { z } from 'zod'
@@ -16,6 +16,7 @@ import {
 import { ApiError, mapFieldErrors } from '@/lib/api/errors'
 import {
   computePeriodEndDate,
+  generatePeriodSeries,
   inferFrequencyMonths,
 } from '@/lib/documents/frequency-presets'
 import {
@@ -48,8 +49,13 @@ export default function PeriodFormModal({
   const editMut = useEditPeriodMutation()
 
   const frequencies = freqQuery.data ?? []
-  const isSubmitting = createMut.isPending || editMut.isPending
+  const currentYear = new Date().getFullYear()
   const [autoEndDate, setAutoEndDate] = useState(true)
+  const [autoGenerateSeries, setAutoGenerateSeries] = useState(true)
+  const [untilYear, setUntilYear] = useState(currentYear)
+  const [isBatchCreating, setIsBatchCreating] = useState(false)
+  const isSubmitting =
+    createMut.isPending || editMut.isPending || isBatchCreating
 
   const form = useForm<PeriodFormInput, unknown, PeriodFormValues>({
     resolver: zodResolver(PeriodFormSchema),
@@ -66,11 +72,38 @@ export default function PeriodFormModal({
 
   const watchedFreqCode = form.watch('frequency_code')
   const watchedStartDate = form.watch('start_date')
+  const watchedLabel = form.watch('label')
+  const watchedMonth = form.watch('month')
+  const watchedSemester = form.watch('semester')
   const matchedFreq = frequencies.find((f) => f.code === watchedFreqCode)
   const durationMonths = inferFrequencyMonths(
     watchedFreqCode || '',
     matchedFreq?.label,
   )
+
+  const generatedSeries = useMemo(() => {
+    if (editing || !autoGenerateSeries || !durationMonths || !watchedStartDate) {
+      return []
+    }
+    return generatePeriodSeries({
+      startDateIso: watchedStartDate,
+      durationMonths,
+      untilYear,
+      baseLabel: watchedLabel,
+      initialMonth: typeof watchedMonth === 'number' ? watchedMonth : null,
+      initialSemester:
+        watchedSemester === '1' ? 1 : watchedSemester === '2' ? 2 : null,
+    })
+  }, [
+    editing,
+    autoGenerateSeries,
+    durationMonths,
+    watchedStartDate,
+    untilYear,
+    watchedLabel,
+    watchedMonth,
+    watchedSemester,
+  ])
 
   useEffect(() => {
     if (!isOpen || !autoEndDate || !watchedStartDate || !durationMonths) return
@@ -115,26 +148,68 @@ export default function PeriodFormModal({
       values.semester === '1' ? 1 : values.semester === '2' ? 2 : null
 
     try {
-      const res = editing
-        ? await editMut.mutateAsync({
-            period_id: editing.id,
-            frequency_code: values.frequency_code,
-            label: values.label,
-            year: values.year,
-            month: monthVal,
-            semester: semesterVal,
-            start_date: values.start_date,
-            end_date: values.end_date,
-          })
-        : await createMut.mutateAsync({
-            frequency_code: values.frequency_code,
-            label: values.label,
-            year: values.year,
-            ...(monthVal !== null ? { month: monthVal } : {}),
-            ...(semesterVal !== null ? { semester: semesterVal } : {}),
-            start_date: values.start_date,
-            end_date: values.end_date,
-          })
+      if (editing) {
+        const res = await editMut.mutateAsync({
+          period_id: editing.id,
+          frequency_code: values.frequency_code,
+          label: values.label,
+          year: values.year,
+          month: monthVal,
+          semester: semesterVal,
+          start_date: values.start_date,
+          end_date: values.end_date,
+        })
+        showToast({
+          variant: 'success',
+          title: res.message.title,
+          description: res.message.description,
+        })
+        onClose()
+        return
+      }
+
+      if (autoGenerateSeries && generatedSeries.length > 1) {
+        setIsBatchCreating(true)
+        let ok = 0
+        let fail = 0
+        for (const item of generatedSeries) {
+          try {
+            await createMut.mutateAsync({
+              frequency_code: values.frequency_code,
+              label: item.label,
+              year: item.year,
+              ...(item.month !== null ? { month: item.month } : {}),
+              ...(item.semester !== null ? { semester: item.semester } : {}),
+              start_date: item.start_date,
+              end_date: item.end_date,
+            })
+            ok += 1
+          } catch {
+            fail += 1
+          }
+        }
+        setIsBatchCreating(false)
+        showToast({
+          variant: fail > 0 && ok === 0 ? 'error' : 'success',
+          title: `${ok} periode pelaporan berhasil dibuat`,
+          description:
+            fail > 0
+              ? `${fail} periode dilewati (kemungkinan sudah terdaftar).`
+              : `Periode otomatis dibuat hingga tahun ${untilYear}.`,
+        })
+        if (ok > 0) onClose()
+        return
+      }
+
+      const res = await createMut.mutateAsync({
+        frequency_code: values.frequency_code,
+        label: values.label,
+        year: values.year,
+        ...(monthVal !== null ? { month: monthVal } : {}),
+        ...(semesterVal !== null ? { semester: semesterVal } : {}),
+        start_date: values.start_date,
+        end_date: values.end_date,
+      })
 
       showToast({
         variant: 'success',
@@ -143,6 +218,7 @@ export default function PeriodFormModal({
       })
       onClose()
     } catch (err) {
+      setIsBatchCreating(false)
       if (err instanceof ApiError) {
         for (const [k, msg] of Object.entries(mapFieldErrors(err))) {
           form.setError(k as keyof PeriodFormInput, { message: msg })
@@ -245,6 +321,65 @@ export default function PeriodFormModal({
             })}
           />
         </div>
+
+        {!editing && durationMonths && (
+          <div className="rounded-[8px] border border-[#DCE7EF] bg-surface-tinted px-3.5 py-3 text-[12px]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-ink-primary">
+                <input
+                  type="checkbox"
+                  checked={autoGenerateSeries}
+                  onChange={(e) => setAutoGenerateSeries(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-brand-deep"
+                />
+                <span>
+                  Buat otomatis periode berikutnya ({matchedFreq?.label ?? watchedFreqCode})
+                </span>
+              </label>
+
+              {autoGenerateSeries && (
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11.5px] text-ink-secondary">
+                    Sampai tahun:
+                  </span>
+                  <input
+                    type="number"
+                    min={2000}
+                    max={2100}
+                    value={untilYear}
+                    onChange={(e) =>
+                      setUntilYear(Number(e.target.value) || currentYear)
+                    }
+                    className="h-[30px] w-[82px] rounded-[5px] border border-border-default bg-surface px-2 text-[12px] font-semibold text-ink-primary tabular-nums outline-none focus:border-brand-teal"
+                  />
+                </div>
+              )}
+            </div>
+
+            {autoGenerateSeries && generatedSeries.length > 0 && (
+              <div className="mt-2 border-t border-[#DCE7EF] pt-2 text-[11px] text-ink-secondary">
+                <div className="font-semibold text-brand-deep">
+                  {generatedSeries.length} periode akan dibuat:
+                </div>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {generatedSeries.slice(0, 8).map((item, idx) => (
+                    <span
+                      key={`${item.start_date}-${idx}`}
+                      className="rounded-[4px] border border-border-default bg-surface px-2 py-0.5 text-[10.5px]"
+                    >
+                      {item.label} ({item.start_date} s.d. {item.end_date})
+                    </span>
+                  ))}
+                  {generatedSeries.length > 8 && (
+                    <span className="px-1 py-0.5 text-[10.5px] text-ink-muted">
+                      +{generatedSeries.length - 8} periode lainnya
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {durationMonths && (
           <label className="flex items-center gap-2 text-[11.5px] text-ink-secondary cursor-pointer">

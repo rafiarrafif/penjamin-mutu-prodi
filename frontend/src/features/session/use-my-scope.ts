@@ -15,6 +15,7 @@ export interface MyDepartmentScope {
   activeDepartments: { id: string; name: string }[]
   connectedRequirementIds: string[]
   connectedRequirements: { id: string; name: string }[]
+  scopeBlocked?: boolean
 }
 
 export const MY_SCOPE_KEY = ['my-department-scope'] as const
@@ -44,6 +45,7 @@ async function fetchMyScope(
   }
 
   // 2. Untuk setiap departemen, ambil member list DAN detail secara paralel
+  let anyBlocked = false
   const perDept = await Promise.all(
     departments.map(async (dept) => {
       let isMember = false
@@ -64,6 +66,7 @@ async function fetchMyScope(
             (accountEmail && m.email.toLowerCase() === accountEmail.toLowerCase()),
         )
       } catch {
+        anyBlocked = true
         // kalau getlist gagal (403/500), fallback ke active_members di detail
       }
 
@@ -83,6 +86,7 @@ async function fetchMyScope(
             )
           }
         } catch {
+          anyBlocked = true
           // skip
         }
       } else {
@@ -123,17 +127,19 @@ async function fetchMyScope(
     activeDepartments: mine.map((d) => ({ id: d.id, name: d.name })),
     connectedRequirementIds: uniqueRequirements.map((r) => r.id),
     connectedRequirements: uniqueRequirements,
+    scopeBlocked: anyBlocked && mine.length === 0,
   }
 }
 
 export function useMyDepartmentScopeQuery() {
-  const { account } = useSession()
+  const { account, role } = useSession()
   const accountId = account?.id ?? ''
   const accountEmail = account?.email ?? ''
+  const isLecturer = (role ?? '').toLowerCase() === 'lecturer'
   return useQuery({
     queryKey: myScopeKey(accountId || 'anon'),
-    enabled: Boolean(accountId),
-    staleTime: 0,       // selalu refetch setelah assign member
+    enabled: Boolean(accountId) && isLecturer,
+    staleTime: 2 * 60_000,
     gcTime: 5 * 60_000,
     queryFn: () => fetchMyScope(accountId, accountEmail),
   })

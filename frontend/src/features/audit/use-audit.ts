@@ -58,18 +58,20 @@ async function fetchJson<T>(
   return (json.data ?? []).map((item) => schema.parse(item))
 }
 
-export function useAuditLogsQuery() {
+export function useAuditLogsQuery(enabled = true) {
   return useQuery({
     queryKey: AUDIT_KEY,
+    enabled,
     queryFn: () => fetchJson('/api/audit-logs', AuditLogSchema),
     staleTime: 30_000,
     retry: false,
   })
 }
 
-export function useFailedLoginLogsQuery() {
+export function useFailedLoginLogsQuery(enabled = true) {
   return useQuery({
     queryKey: FAILED_LOGIN_KEY,
+    enabled,
     queryFn: () => fetchJson('/api/failed-login-logs', FailedLoginSchema),
     staleTime: 30_000,
     retry: false,

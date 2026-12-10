@@ -169,9 +169,10 @@ export default function AssignMemberModal({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
           <UserSearchSelect
             multiple
-            label="Cari Dosen / Pegawai (Nama atau NIP)"
-            placeholder="Ketik nama atau NIP untuk mencari..."
-            helperText="Klik hasil pencarian untuk memasukkan ke daftar antrean di bawah."
+            label="Cari Dosen (Nama, NIP, atau Email)"
+            placeholder="Ketik nama atau NIP dosen yang belum terdaftar..."
+            helperText="Hanya menampilkan akun Dosen (lecturer) yang belum terdaftar di departemen ini."
+            allowedRoles={['lecturer']}
             excludeUuids={existingMemberIds}
             onResolvedUsers={setResolvedRemoteUsers}
             value={stagedList.map((s) => s.uuid)}

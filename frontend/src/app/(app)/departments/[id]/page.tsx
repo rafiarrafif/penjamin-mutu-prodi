@@ -30,10 +30,14 @@ import { ApiError } from '@/lib/api/errors'
 import {
   CreateDepartmentFormSchema,
   type CreateDepartmentFormValues,
+  type DepartmentMember,
 } from '@/lib/api/schemas/department'
 
 const LazyAssignMemberModal = lazy(
   () => import('@/components/departments/AssignMemberModal'),
+)
+const LazyEditMemberModal = lazy(
+  () => import('@/components/departments/EditMemberModal'),
 )
 const LazyAssignPicModal = lazy(
   () => import('@/components/departments/AssignPicModal'),
@@ -53,6 +57,9 @@ export default function DepartmentDetailPage() {
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [memberModalOpen, setMemberModalOpen] = useState(false)
+  const [editingMember, setEditingMember] = useState<DepartmentMember | null>(
+    null,
+  )
   const [picModalOpen, setPicModalOpen] = useState(false)
 
   const detailQuery = useDepartmentDetailQuery(departmentId)
@@ -279,18 +286,27 @@ export default function DepartmentDetailPage() {
                         </td>
                         {canManage && (
                           <td className="px-4 py-3 text-right">
-                            {!m.end_date && (
+                            <div className="inline-flex items-center gap-1.5">
                               <Button
                                 size="sm"
-                                variant="danger-outline"
-                                isLoading={unassignMemberMut.isPending}
-                                onClick={() => {
-                                  void handleUnassignMember(m.account_id)
-                                }}
+                                variant="outline"
+                                onClick={() => setEditingMember(m)}
                               >
-                                Akhiri
+                                Edit
                               </Button>
-                            )}
+                              {!m.end_date && (
+                                <Button
+                                  size="sm"
+                                  variant="danger-outline"
+                                  isLoading={unassignMemberMut.isPending}
+                                  onClick={() => {
+                                    void handleUnassignMember(m.account_id)
+                                  }}
+                                >
+                                  Akhiri
+                                </Button>
+                              )}
+                            </div>
                           </td>
                         )}
                       </tr>
@@ -433,7 +449,21 @@ export default function DepartmentDetailPage() {
           <LazyAssignMemberModal
             isOpen={memberModalOpen}
             departmentId={departmentId}
+            existingMemberIds={(membersQuery.data ?? [])
+              .filter((m) => !m.end_date)
+              .map((m) => m.account_id)}
             onClose={() => setMemberModalOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {editingMember && (
+        <Suspense fallback={null}>
+          <LazyEditMemberModal
+            isOpen={Boolean(editingMember)}
+            departmentId={departmentId}
+            member={editingMember}
+            onClose={() => setEditingMember(null)}
           />
         </Suspense>
       )}
@@ -443,6 +473,9 @@ export default function DepartmentDetailPage() {
           <LazyAssignPicModal
             isOpen={picModalOpen}
             departmentId={departmentId}
+            existingRequirementIds={(dept?.assigned_data_requirements ?? []).map(
+              (r) => r.id,
+            )}
             onClose={() => setPicModalOpen(false)}
           />
         </Suspense>

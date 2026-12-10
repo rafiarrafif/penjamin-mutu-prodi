@@ -1,7 +1,46 @@
 export interface ApiFieldError {
   field?: string
+  path?: string
+  property?: string
   message?: string
+  summary?: string
   code?: string
+}
+
+const TECHNICAL_ERROR_PATTERN =
+  /invalid\s+`?prisma\.|invocation:|unknown\s+field|unknown\s+argument|does not exist in the current database|available options are marked|\/var\/www\/|econnrefused|etimedout|enotfound|internal server error|syntaxerror|typeerror/i
+
+const UNREGISTERED_ACCOUNT_PATTERN =
+  /invalid account|does not have a recognized role|recognized account role/i
+
+export function sanitizeUserErrorMessage(
+  status: number,
+  rawTitle: string,
+  rawDescription: string,
+): { title: string; description: string } {
+  const combined = `${rawTitle} ${rawDescription}`.trim()
+
+  if (UNREGISTERED_ACCOUNT_PATTERN.test(combined)) {
+    return {
+      title: 'Akun belum terdaftar',
+      description:
+        'Maaf, akun Anda belum terdaftar atau belum memiliki akses.',
+    }
+  }
+
+  if (status >= 500 || TECHNICAL_ERROR_PATTERN.test(combined)) {
+    return {
+      title: 'Terjadi gangguan pada server',
+      description:
+        'Mohon maaf, permintaan belum dapat diproses saat ini. Silakan coba beberapa saat lagi.',
+    }
+  }
+
+  return {
+    title: rawTitle || 'Terjadi kesalahan',
+    description:
+      rawDescription || 'Permintaan tidak dapat diproses saat ini.',
+  }
 }
 
 export class ApiError extends Error {
@@ -16,11 +55,16 @@ export class ApiError extends Error {
     description: string
     errors?: unknown[]
   }) {
-    super(options.description || options.title)
+    const clean = sanitizeUserErrorMessage(
+      options.status,
+      options.title,
+      options.description,
+    )
+    super(clean.description || clean.title)
     this.name = 'ApiError'
     this.status = options.status
-    this.title = options.title
-    this.description = options.description
+    this.title = clean.title
+    this.description = clean.description
     this.errors = Array.isArray(options.errors)
       ? options.errors.filter(
           (item): item is ApiFieldError =>
@@ -30,13 +74,31 @@ export class ApiError extends Error {
   }
 }
 
+export function formatApiFieldErrors(errors: ApiFieldError[]): string {
+  return errors
+    .map((item) => {
+      const key = (item.field || item.path || item.property || '')
+        .replace(/^\//, '')
+        .trim()
+      const msg = (item.message || item.summary || '').trim()
+      if (key && msg) return `${key}: ${msg}`
+      return msg || key
+    })
+    .filter(Boolean)
+    .join(' | ')
+}
+
 export function mapFieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof ApiError)) return {}
   const map: Record<string, string> = {}
   for (const item of error.errors) {
-    if (typeof item.field === 'string' && item.field.trim() && item.message) {
-      if (!map[item.field]) {
-        map[item.field] = item.message
+    const rawKey = (item.field || item.path || item.property || '')
+      .replace(/^\//, '')
+      .trim()
+    const msg = item.message || item.summary
+    if (rawKey && msg) {
+      if (!map[rawKey]) {
+        map[rawKey] = msg
       }
     }
   }

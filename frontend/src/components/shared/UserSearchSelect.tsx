@@ -1,8 +1,14 @@
 'use client'
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Check, Search, X } from 'lucide-react'
-import { useSessionAccountCache } from '@/features/accounts/account-cache'
+import {
+  upsertCachedAccount,
+  useSessionAccountCache,
+} from '@/features/accounts/account-cache'
+import { call } from '@/lib/api/client'
+import { AccountSchema } from '@/lib/api/schemas/session'
 import { useDerivedAccountDirectory } from '@/lib/directory/account-directory'
 import { cn } from '@/lib/utils'
 
@@ -22,6 +28,8 @@ interface UserSearchSelectBaseProps {
   required?: boolean
   disabled?: boolean
   options?: UserOption[]
+  excludeUuids?: string[]
+  onResolvedUsers?: (users: UserOption[]) => void
   id?: string
 }
 
@@ -60,6 +68,8 @@ export function UserSearchSelect(props: UserSearchSelectProps) {
     required,
     disabled = false,
     options: externalOptions,
+    excludeUuids = [],
+    onResolvedUsers,
     id: providedId,
     multiple,
   } = props
@@ -95,10 +105,91 @@ export function UserSearchSelect(props: UserSearchSelectProps) {
     return () => document.removeEventListener('mousedown', handleOutsideClick)
   }, [])
 
+  const findAccountsQuery = useQuery({
+    queryKey: ['accounts', 'find', debouncedQuery] as const,
+    enabled: !externalOptions && !disabled,
+    staleTime: 30_000,
+    retry: false,
+    queryFn: async (): Promise<UserOption[]> => {
+      const PAGE_LIMIT = 50
+      const MAX_PAGES = 10
+      const seen = new Set<string>()
+      const options: UserOption[] = []
+
+      try {
+        for (let page = 1; page <= MAX_PAGES; page += 1) {
+          const res = await call<unknown>('/accounts/find', 'READ', {
+            search: debouncedQuery,
+            page: String(page),
+            limit: PAGE_LIMIT,
+          })
+          const rawItems = res.data ?? []
+          const first = rawItems[0] as
+            | { items?: unknown[]; accounts?: unknown[]; users?: unknown[] }
+            | unknown[]
+            | undefined
+          const list =
+            rawItems.length === 1 && Array.isArray(first)
+              ? first
+              : rawItems.length === 1 &&
+                  first &&
+                  typeof first === 'object' &&
+                  Array.isArray(
+                    (first as { items?: unknown[] }).items ??
+                      (first as { accounts?: unknown[] }).accounts ??
+                      (first as { users?: unknown[] }).users,
+                  )
+                ? ((first as { items?: unknown[] }).items ??
+                    (first as { accounts?: unknown[] }).accounts ??
+                    (first as { users?: unknown[] }).users ??
+                    [])
+                : rawItems
+
+          for (const item of list) {
+            const rawObj =
+              item && typeof item === 'object'
+                ? (item as Record<string, unknown>)
+                : null
+            const normalized = rawObj
+              ? {
+                  ...rawObj,
+                  id:
+                    (typeof rawObj.id === 'string' && rawObj.id) ||
+                    (typeof rawObj.uuid === 'string' && rawObj.uuid) ||
+                    '',
+                }
+              : item
+            const parsed = AccountSchema.safeParse(normalized)
+            if (parsed.success) {
+              upsertCachedAccount(parsed.data)
+              const extra = parsed.data as { nip?: string | null; uuid?: string }
+              const uuid = extra.uuid || parsed.data.id
+              if (!uuid || seen.has(uuid)) continue
+              seen.add(uuid)
+              options.push({
+                uuid,
+                fullname: parsed.data.fullname,
+                nip: extra.nip ?? null,
+                email: parsed.data.email,
+                role: parsed.data.role,
+              })
+            }
+          }
+
+          if (list.length < PAGE_LIMIT) break
+        }
+        return options
+      } catch {
+        return options
+      }
+    },
+  })
+
   const mergedUsers = useMemo<UserOption[]>(() => {
+    const excludeSet = new Set(excludeUuids)
     const map = new Map<string, UserOption>()
     const addEntry = (entry: UserOption) => {
-      if (!entry.uuid) return
+      if (!entry.uuid || excludeSet.has(entry.uuid)) return
       const prev = map.get(entry.uuid)
       map.set(entry.uuid, {
         uuid: entry.uuid,
@@ -112,6 +203,9 @@ export function UserSearchSelect(props: UserSearchSelectProps) {
     if (externalOptions) {
       for (const opt of externalOptions) addEntry(opt)
     } else {
+      for (const remote of findAccountsQuery.data ?? []) {
+        addEntry(remote)
+      }
       for (const acc of cachedAccounts) {
         addEntry({
           uuid: acc.id,
@@ -135,7 +229,19 @@ export function UserSearchSelect(props: UserSearchSelectProps) {
     return Array.from(map.values()).sort((a, b) =>
       a.fullname.localeCompare(b.fullname, 'id'),
     )
-  }, [externalOptions, cachedAccounts, directoryAccounts])
+  }, [
+    externalOptions,
+    excludeUuids,
+    findAccountsQuery.data,
+    cachedAccounts,
+    directoryAccounts,
+  ])
+
+  useEffect(() => {
+    if (onResolvedUsers && mergedUsers.length > 0) {
+      onResolvedUsers(mergedUsers)
+    }
+  }, [mergedUsers, onResolvedUsers])
 
   const filteredUsers = useMemo(() => {
     if (!debouncedQuery) return mergedUsers
@@ -253,9 +359,13 @@ export function UserSearchSelect(props: UserSearchSelectProps) {
           aria-multiselectable={multiple ? 'true' : 'false'}
           className="absolute left-0 right-0 top-full z-40 mt-1 max-h-56 overflow-auto rounded-[8px] border border-border-default bg-surface p-1 shadow-[0_10px_28px_-6px_rgba(15,23,42,0.16)]"
         >
-          {filteredUsers.length === 0 ? (
+          {findAccountsQuery.isFetching && filteredUsers.length === 0 ? (
             <li className="px-3 py-2 text-[12px] text-ink-muted">
-              Tidak ada pegawai yang cocok dengan pencarian.
+              Mencari pegawai...
+            </li>
+          ) : filteredUsers.length === 0 ? (
+            <li className="px-3 py-2 text-[12px] text-ink-muted">
+              Tidak ada pegawai yang cocok (pencarian berdasarkan Nama &amp; NIP).
             </li>
           ) : (
             filteredUsers.map((user) => {

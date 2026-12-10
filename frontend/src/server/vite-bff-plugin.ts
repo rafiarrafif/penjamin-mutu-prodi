@@ -8,6 +8,10 @@ import {
   handleListAdminRequests,
   handleProxy,
   handleUpdateAdminRequest,
+  handleListNotifications,
+  handleSendNotification,
+  handleListAuditLogs,
+  handleListFailedLoginLogs,
 } from './bff'
 
 function firstHeaderValue(header: string | string[] | undefined): string | undefined {
@@ -15,12 +19,18 @@ function firstHeaderValue(header: string | string[] | undefined): string | undef
   return raw?.split(',')[0]?.trim() || undefined
 }
 
+function defaultAppAuthority(): string {
+  const host = process.env.APP_HOST?.trim() || 'localhost'
+  const port = process.env.APP_PORT?.trim() || '5173'
+  return `${host}:${port}`
+}
+
 function toWebRequest(req: IncomingMessage): Request {
   const proto = firstHeaderValue(req.headers['x-forwarded-proto']) || 'http'
   const host =
     firstHeaderValue(req.headers['x-forwarded-host']) ||
     firstHeaderValue(req.headers.host) ||
-    'localhost:5173'
+    defaultAppAuthority()
   const url = `${proto}://${host}${req.url || '/'}`
 
   const headers = new Headers()
@@ -109,6 +119,30 @@ function createBffMiddleware(): Connect.NextHandleFunction {
 
       if (pathname === '/api/admin-requests' && req.method === 'PATCH') {
         const webRes = await handleUpdateAdminRequest(toWebRequest(req))
+        await sendWebResponse(res, webRes)
+        return
+      }
+
+      if (pathname === '/api/notifications' && req.method === 'GET') {
+        const webRes = await handleListNotifications(toWebRequest(req))
+        await sendWebResponse(res, webRes)
+        return
+      }
+
+      if (pathname === '/api/notifications' && req.method === 'POST') {
+        const webRes = await handleSendNotification(toWebRequest(req))
+        await sendWebResponse(res, webRes)
+        return
+      }
+
+      if (pathname === '/api/audit-logs' && req.method === 'GET') {
+        const webRes = await handleListAuditLogs(toWebRequest(req))
+        await sendWebResponse(res, webRes)
+        return
+      }
+
+      if (pathname === '/api/failed-login-logs' && req.method === 'GET') {
+        const webRes = await handleListFailedLoginLogs(toWebRequest(req))
         await sendWebResponse(res, webRes)
         return
       }

@@ -17,6 +17,8 @@ import {
 } from '@/features/departments/use-departments'
 import { canCrudDepartments, formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
+import { isForbiddenError } from '@/features/session/use-capabilities'
+import { FeatureUnavailable } from '@/components/shared/FeatureUnavailable'
 import { ApiError } from '@/lib/api/errors'
 import type { Department } from '@/lib/api/schemas/department'
 
@@ -68,6 +70,23 @@ export default function DepartmentsPage() {
   }
 
   const canManage = canCrudDepartments(role)
+
+  if (isForbiddenError(query.error)) {
+    return (
+      <div className="flex flex-col gap-5">
+        <PageHeader
+          eyebrow={formatRoleLabel(role).toUpperCase()}
+          title="Departemen"
+          backHref="/dashboard"
+          backLabel="Kembali ke Dashboard"
+        />
+        <FeatureUnavailable
+          title="Departemen tidak tersedia"
+          description="Daftar departemen tidak dapat diakses dengan kewenangan peran Anda saat ini."
+        />
+      </div>
+    )
+  }
 
   const columns: DataTableColumn<Department>[] = [
     {

@@ -1,4 +1,9 @@
-import { ApiError, getStatusLabel, mapFieldErrors } from '@/lib/api/errors'
+import {
+  ApiError,
+  formatApiFieldErrors,
+  getStatusLabel,
+  mapFieldErrors,
+} from '@/lib/api/errors'
 
 export interface NormalizedApiError {
   status: number
@@ -10,10 +15,13 @@ export interface NormalizedApiError {
 export function normalizeApiError(error: unknown): NormalizedApiError {
   if (error instanceof ApiError) {
     const label = getStatusLabel(error)
+    const detail = formatApiFieldErrors(error.errors)
     return {
       status: error.status,
       title: label.title,
-      description: label.description,
+      description: detail
+        ? `${label.description} (${detail})`
+        : label.description,
       fieldErrors: mapFieldErrors(error),
     }
   }

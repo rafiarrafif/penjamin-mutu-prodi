@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { TasklistWidget } from '@/components/dashboard/TasklistWidget'
 import { UserSearchSelect } from '@/components/shared/UserSearchSelect'
+import { ToastProvider } from '@/components/ui/toast'
 import {
   emptyStringToNull,
   omitEmptyStrings,
@@ -17,7 +18,9 @@ function renderWithProviders(ui: React.ReactElement) {
   })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>{ui}</MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter>{ui}</MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   )
 }
@@ -44,7 +47,7 @@ describe('Payload Adapters & Shared Architecture', () => {
 
   it('UserSearchSelect displays Nama and NIP but emits uuid', async () => {
     const onChange = vi.fn()
-    render(
+    renderWithProviders(
       <UserSearchSelect
         label="Pegawai"
         value=""

@@ -15,6 +15,8 @@ import {
 } from '@/features/documents/use-documents'
 import { canCrudMasterData, formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
+import { isForbiddenError } from '@/features/session/use-capabilities'
+import { FeatureUnavailable } from '@/components/shared/FeatureUnavailable'
 import { ApiError } from '@/lib/api/errors'
 import type { Frequency } from '@/lib/api/schemas/document'
 
@@ -70,6 +72,23 @@ export default function FrequenciesPage() {
   }
 
   const canManage = canCrudMasterData(role)
+
+  if (isForbiddenError(query.error)) {
+    return (
+      <div className="flex flex-col gap-5">
+        <PageHeader
+          eyebrow={formatRoleLabel(role).toUpperCase()}
+          title="Frekuensi pelaporan"
+          backHref="/dashboard"
+          backLabel="Kembali ke Dashboard"
+        />
+        <FeatureUnavailable
+          title="Frekuensi tidak tersedia"
+          description="Daftar frekuensi pelaporan tidak dapat diakses dengan kewenangan peran Anda saat ini."
+        />
+      </div>
+    )
+  }
 
   const columns: DataTableColumn<Frequency>[] = [
     {

@@ -57,7 +57,7 @@ export default function LoginPage() {
         email: account.email,
         title: 'Akun Belum Disetujui Admin / Direktur',
         description:
-          'Akun Anda sudah terdaftar namun belum berstatus terverifikasi. Kirim permohonan persetujuan akun ke Admin di bawah ini.',
+          'Akun Anda sudah terdaftar namun belum berstatus terverifikasi. Silakan hubungi Program Studi Sains Data untuk konfirmasi atau persetujuan akun.',
       })
       navigate(`/contact-admin?${params.toString()}`, { replace: true })
       return

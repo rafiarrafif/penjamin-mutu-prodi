@@ -253,13 +253,20 @@ export default function ReviewQueuePage() {
         <TableSkeleton rows={5} />
       ) : queueQuery.isError ? (
         <DangerBanner title="Gagal memuat antrian review">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => queueQuery.refetch()}
-          >
-            Coba Lagi
-          </Button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="m-0">
+              {queueQuery.error instanceof Error
+                ? queueQuery.error.message
+                : 'Terjadi kesalahan saat mengambil antrian review.'}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => queueQuery.refetch()}
+            >
+              Coba Lagi
+            </Button>
+          </div>
         </DangerBanner>
       ) : (
         <DataTable

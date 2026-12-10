@@ -1,6 +1,7 @@
 'use client'
 
 import { Suspense, lazy, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -10,15 +11,23 @@ import { TableSkeleton } from '@/components/shared/Skeleton'
 import { DangerBanner } from '@/components/ui/alert-banner'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
-import { useRequirementsQuery } from '@/features/documents/use-documents'
+import {
+  usePeriodsQuery,
+  useRequirementsQuery,
+} from '@/features/documents/use-documents'
 import {
   useAbortScoringMutation,
   useDeleteScoringMethodMutation,
   useScoringMethodsQuery,
   useScoringResultsQuery,
 } from '@/features/scoring/use-scoring'
-import { canCrudMasterData, formatRoleLabel } from '@/features/session/rbac'
+import {
+  canManageScoringMethods,
+  canTriggerScoring,
+  formatRoleLabel,
+} from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
+import { useMyDepartmentScopeQuery } from '@/features/session/use-my-scope'
 import { ApiError } from '@/lib/api/errors'
 import type { ScoringMethod, ScoringResult } from '@/lib/api/schemas/scoring'
 
@@ -33,7 +42,10 @@ type ScoringTab = 'methods' | 'results'
 
 export default function ScoringPage() {
   const { role } = useSession()
-  const canManage = canCrudMasterData(role)
+  const canManage = canManageScoringMethods(role)
+  const canTrigger = canTriggerScoring(role)
+  const isLecturer = (role ?? '').toLowerCase() === 'lecturer'
+  const scopeQuery = useMyDepartmentScopeQuery()
 
   const [tab, setTab] = useState<ScoringTab>('methods')
   const [filterReqId, setFilterReqId] = useState('')
@@ -43,6 +55,7 @@ export default function ScoringPage() {
   const [calcModalOpen, setCalcModalOpen] = useState(false)
 
   const reqsQuery = useRequirementsQuery()
+  const periodsQuery = usePeriodsQuery()
   const methodsQuery = useScoringMethodsQuery(filterReqId || undefined)
   const resultsQuery = useScoringResultsQuery()
 
@@ -53,6 +66,13 @@ export default function ScoringPage() {
   const reqNameMap = useMemo(
     () => new Map(requirements.map((r) => [r.id, r.name])),
     [requirements],
+  )
+  const periodNameMap = useMemo(
+    () =>
+      new Map(
+        (periodsQuery.data ?? []).map((p) => [p.id, `${p.label} (${p.year})`]),
+      ),
+    [periodsQuery.data],
   )
   const methodNameMap = useMemo(
     () => new Map((methodsQuery.data ?? []).map((m) => [m.id, m.name])),
@@ -158,9 +178,25 @@ export default function ScoringPage() {
       header: 'Submission ID',
       render: (r) => (
         <span className="font-mono text-[11.5px] text-ink-muted">
-          {r.submission_id || r.submissionId || '—'}
+          {r.data_submission_id ||
+            r.dataSubmissionId ||
+            r.submission_id ||
+            r.submissionId ||
+            '—'}
         </span>
       ),
+    },
+    {
+      key: 'period',
+      header: 'Periode',
+      render: (r) => {
+        const pid = r.period_id || r.periodId || ''
+        return (
+          <span className="text-[12px] text-ink-secondary">
+            {pid ? periodNameMap.get(pid) ?? pid : '—'}
+          </span>
+        )
+      },
     },
     {
       key: 'status',
@@ -190,8 +226,25 @@ export default function ScoringPage() {
       align: 'right',
       render: (r) => {
         const methodId = r.scoring_method_id || r.scoringMethodId || ''
-        const subId = r.submission_id || r.submissionId || ''
-        if (r.status !== 'loading' || !methodId || !subId) return null
+        const subId =
+          r.data_submission_id ||
+          r.dataSubmissionId ||
+          r.submission_id ||
+          r.submissionId ||
+          ''
+        const reqId = r.data_requirement_id || ''
+        const lecturerConnected =
+          !isLecturer ||
+          (scopeQuery.data?.connectedRequirementIds ?? []).includes(reqId)
+        if (
+          !canTrigger ||
+          !lecturerConnected ||
+          r.status !== 'loading' ||
+          !methodId ||
+          !subId
+        ) {
+          return null
+        }
         return (
           <Button
             size="sm"
@@ -220,19 +273,19 @@ export default function ScoringPage() {
         title="Scoring & Penilaian Mutu"
         description="Kelola formula metode penilaian dan pantau hasil kalkulasi skor submission."
         actions={
-          tab === 'methods' && canManage ? (
-            <PageHeaderAction
-              label="Tambah Metode"
-              onClick={() => {
-                setEditingMethod(null)
-                setMethodModalOpen(true)
-              }}
-            />
-          ) : tab === 'results' ? (
-            <PageHeaderAction
-              label="Hitung Skor"
-              onClick={() => setCalcModalOpen(true)}
-            />
+          tab === 'results' ? (
+            canTrigger ? (
+              <PageHeaderAction
+                label="Hitung Skor"
+                onClick={() => setCalcModalOpen(true)}
+              />
+            ) : undefined
+          ) : canManage ? (
+            <Link to="/master/requirements">
+              <Button variant="outline">
+                Tambah Metode via Kebutuhan Data &rarr;
+              </Button>
+            </Link>
           ) : undefined
         }
       />
@@ -292,7 +345,7 @@ export default function ScoringPage() {
             data={methodsQuery.data ?? []}
             getRowKey={(m) => m.id}
             emptyTitle="Belum ada metode scoring"
-            emptyDescription="Klik tombol + Tambah Metode di pojok kanan atas untuk membuat metode penilaian."
+            emptyDescription="Buka Detail Kebutuhan Data pada menu Master Kebutuhan Data untuk menambahkan metode scoring."
           />
         )
       ) : resultsQuery.isLoading ? (
@@ -303,7 +356,7 @@ export default function ScoringPage() {
           data={resultsQuery.data ?? []}
           getRowKey={(r) =>
             r.id ||
-            `${r.scoring_method_id || r.scoringMethodId || 'm'}-${r.submission_id || r.submissionId || 's'}`
+            `${r.scoring_method_id || r.scoringMethodId || 'm'}-${r.data_submission_id || r.dataSubmissionId || r.submission_id || r.submissionId || 's'}-${r.period_id || r.periodId || 'p'}`
           }
           emptyTitle="Belum ada hasil kalkulasi"
           emptyDescription="Klik tombol + Hitung Skor di pojok kanan atas untuk memulai kalkulasi."

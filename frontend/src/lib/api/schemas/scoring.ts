@@ -7,8 +7,8 @@ export const ScoringMethodSchema = z
     dataRequirementsObjective: z.string().optional(),
     name: z.string(),
     formula: z.string(),
-    success_rate: z.number().nullable().optional(),
-    successRate: z.number().nullable().optional(),
+    success_rate: z.coerce.number().nullable().optional(),
+    successRate: z.coerce.number().nullable().optional(),
     description: z.string().nullable().optional(),
     created_at: z.string().optional(),
     updated_at: z.string().optional(),
@@ -19,21 +19,28 @@ export type ScoringMethod = z.infer<typeof ScoringMethodSchema>
 
 export const ScoringResultStatusSchema = z.enum([
   'loading',
+  'finish',
   'finished',
+  'error',
   'failed',
+  'aborted',
 ])
 
 export const ScoringResultSchema = z
   .object({
     id: z.string().optional(),
+    data_submission_id: z.string().optional(),
+    dataSubmissionId: z.string().optional(),
     submission_id: z.string().optional(),
     submissionId: z.string().optional(),
     scoring_method_id: z.string().optional(),
     scoringMethodId: z.string().optional(),
+    period_id: z.string().optional(),
+    periodId: z.string().optional(),
     data_requirement_id: z.string().optional(),
     status: ScoringResultStatusSchema.or(z.string()),
-    score: z.number().nullable().optional(),
-    result: z.unknown().optional(),
+    score: z.coerce.number().nullable().optional(),
+    result: z.union([z.string(), z.number()]).nullable().optional(),
     error_message: z.string().nullable().optional(),
     created_at: z.string().optional(),
     updated_at: z.string().optional(),

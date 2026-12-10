@@ -1,11 +1,9 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AdminRequestsPanel } from '@/components/accounts/AdminRequestsPanel'
 import { TasklistWidget } from '@/components/dashboard/TasklistWidget'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { RoleGate } from '@/components/shared/RoleGate'
 import { SegmentedTabs } from '@/components/shared/SegmentedTabs'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { StatusBadge } from '@/components/shared/StatusBadge'
@@ -27,10 +25,13 @@ import {
 import {
   canCrudMasterData,
   canManageAccounts,
+  canUploadSubmissions,
   canViewReviewQueue,
   formatRoleLabel,
 } from '@/features/session/rbac'
+import { isForbiddenError } from '@/features/session/use-capabilities'
 import { useSession } from '@/features/session/session-context'
+import { useMyDepartmentScopeQuery } from '@/features/session/use-my-scope'
 import { useSubmissionsQuery } from '@/features/submissions/use-submissions'
 import { ApiError } from '@/lib/api/errors'
 import type { Submission } from '@/lib/api/schemas/submission'
@@ -49,27 +50,57 @@ export default function DashboardPage() {
   const periodsQuery = usePeriodsQuery()
   const submissionsQuery = useSubmissionsQuery()
 
-  const isLoading =
-    deptsQuery.isLoading ||
-    catsQuery.isLoading ||
-    reqsQuery.isLoading ||
-    periodsQuery.isLoading ||
-    submissionsQuery.isLoading
+  const isLecturer = (role ?? '').toLowerCase() === 'lecturer'
+  const scopeQuery = useMyDepartmentScopeQuery()
+  const connectedIds = useMemo(
+    () => new Set(scopeQuery.data?.connectedRequirementIds ?? []),
+    [scopeQuery.data],
+  )
 
-  const firstError =
-    deptsQuery.error ||
-    catsQuery.error ||
-    reqsQuery.error ||
-    periodsQuery.error ||
-    submissionsQuery.error
+  const queriesOk = (q: {
+    error: unknown
+    isLoading: boolean
+  }): boolean => !isForbiddenError(q.error)
+
+  const deptsAvailable = queriesOk(deptsQuery)
+  const catsAvailable = queriesOk(catsQuery)
+  const reqsAvailable = queriesOk(reqsQuery)
+  const periodsAvailable = queriesOk(periodsQuery)
+  const submissionsAvailable = queriesOk(submissionsQuery)
+  const matrixAvailable =
+    reqsAvailable && periodsAvailable && submissionsAvailable
+  const matrixCardAvailable =
+    matrixAvailable || deptsAvailable || catsAvailable
+
+  useEffect(() => {
+    if (activeTab === 'matrix' && !matrixAvailable) {
+      setActiveTab(deptsAvailable ? 'departments' : 'categories')
+    }
+  }, [activeTab, matrixAvailable, deptsAvailable])
+
+  const isLoading =
+    (deptsAvailable && deptsQuery.isLoading) ||
+    (catsAvailable && catsQuery.isLoading) ||
+    (reqsAvailable && reqsQuery.isLoading) ||
+    (periodsAvailable && periodsQuery.isLoading) ||
+    (submissionsAvailable && submissionsQuery.isLoading)
+
+  const firstError = [
+    deptsAvailable ? deptsQuery.error : null,
+    catsAvailable ? catsQuery.error : null,
+    reqsAvailable ? reqsQuery.error : null,
+    periodsAvailable ? periodsQuery.error : null,
+    submissionsAvailable ? submissionsQuery.error : null,
+  ].find((err): err is NonNullable<typeof err> => Boolean(err)) ?? null
 
   const departments = deptsQuery.data ?? []
   const categories = catsQuery.data ?? []
   const frequencies = useMemo(() => freqsQuery.data ?? [], [freqsQuery.data])
-  const requirements = useMemo(
-    () => reqsQuery.data ?? [],
-    [reqsQuery.data],
-  )
+  const requirements = useMemo(() => {
+    const all = reqsQuery.data ?? []
+    if (!isLecturer) return all
+    return all.filter((r) => connectedIds.has(r.id))
+  }, [reqsQuery.data, isLecturer, connectedIds])
   const periods = useMemo(() => periodsQuery.data ?? [], [periodsQuery.data])
   const submissions = useMemo(
     () => submissionsQuery.data ?? [],
@@ -126,7 +157,7 @@ export default function DashboardPage() {
       title: 'Unggah Dokumen',
       description: 'Kirim berkas bukti pemenuhan kebutuhan dokumen.',
       href: '/submissions/new',
-      visible: true,
+      visible: canUploadSubmissions(role),
     },
     {
       title: 'Daftar Submissions',
@@ -206,6 +237,7 @@ export default function DashboardPage() {
         </DangerBanner>
       )}
 
+      {matrixAvailable && (
       <div className="rounded-[8px] border border-border-default bg-surface px-6 py-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -232,7 +264,9 @@ export default function DashboardPage() {
           bukti terbaru berstatus Diterima.
         </div>
       </div>
+      )}
 
+      {submissionsAvailable && (
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
         <div className="rounded-[8px] border border-border-default bg-surface px-5 py-4">
           <div className="text-[11px] font-semibold text-ink-subtle">
@@ -279,12 +313,10 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+      )}
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="flex min-w-0 flex-col gap-5">
-          <RoleGate min="admin">
-            <AdminRequestsPanel compact />
-          </RoleGate>
           <TasklistWidget
             requirements={requirements}
             activePeriods={activePeriods}
@@ -293,7 +325,7 @@ export default function DashboardPage() {
           />
           {isLoading ? (
             <TableSkeleton rows={5} />
-          ) : (
+          ) : matrixCardAvailable ? (
             <Card padding="none" className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-default px-6 py-4">
                 <div>
@@ -306,15 +338,25 @@ export default function DashboardPage() {
                   value={activeTab}
                   onChange={setActiveTab}
                   items={[
-                    { id: 'matrix', label: 'Matriks Kepatuhan' },
-                    {
-                      id: 'departments',
-                      label: `Departemen (${departments.length})`,
-                    },
-                    {
-                      id: 'categories',
-                      label: `Kategori (${categories.length})`,
-                    },
+                    ...(matrixAvailable
+                      ? [{ id: 'matrix' as const, label: 'Matriks Kepatuhan' }]
+                      : []),
+                    ...(deptsAvailable
+                      ? [
+                          {
+                            id: 'departments' as const,
+                            label: `Departemen (${departments.length})`,
+                          },
+                        ]
+                      : []),
+                    ...(catsAvailable
+                      ? [
+                          {
+                            id: 'categories' as const,
+                            label: `Kategori (${categories.length})`,
+                          },
+                        ]
+                      : []),
                   ]}
                 />
               </div>
@@ -507,7 +549,7 @@ export default function DashboardPage() {
                 </div>
               )}
             </Card>
-          )}
+          ) : null}
         </div>
 
         <aside className="flex flex-col gap-5">

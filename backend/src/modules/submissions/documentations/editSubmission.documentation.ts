@@ -70,6 +70,13 @@ export const editSubmissionDocumentation: OpenAPIV3.OperationObject = {
               description:
                 "Optional public visibility flag for the submission details.",
             },
+            proof_link: {
+              type: "string",
+              maxLength: 255,
+              nullable: true,
+              description:
+                "Optional URL or reference link to submission proof.",
+            },
           },
         },
       },

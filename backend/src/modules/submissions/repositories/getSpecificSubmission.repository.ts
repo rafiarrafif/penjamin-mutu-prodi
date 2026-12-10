@@ -17,6 +17,7 @@ export abstract class GetSpecificSubmissionRepository {
         createdAt: true,
         updatedAt: true,
         isPublic: true,
+        proofLink: true,
         dataEntry: {
           select: {
             id: true,
@@ -40,6 +41,7 @@ export abstract class GetSpecificSubmissionRepository {
       created_at: submission.createdAt,
       updated_at: submission.updatedAt,
       is_public: submission.isPublic,
+      proof_link: submission.proofLink,
       entry: submission.dataEntry
         ? {
             id: submission.dataEntry.id,

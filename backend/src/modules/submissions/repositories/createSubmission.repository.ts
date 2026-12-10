@@ -40,6 +40,7 @@ export abstract class CreateSubmissionRepository {
           periodId: period.id,
           status: "hold",
           isPublic: input.is_public,
+          proofLink: input.proof_link ?? null,
           createdAt: now,
           updatedAt: now,
         },
@@ -99,6 +100,7 @@ export abstract class CreateSubmissionRepository {
         created_at: now,
         updated_at: now,
         is_public: input.is_public,
+        proof_link: input.proof_link ?? null,
         entry: {
           id: entry.id,
           file_name: entry.fileName,

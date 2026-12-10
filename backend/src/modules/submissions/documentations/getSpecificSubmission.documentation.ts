@@ -54,6 +54,7 @@ export const getSpecificSubmissionDocumentation: OpenAPIV3.OperationObject = {
                     "created_at",
                     "updated_at",
                     "is_public",
+                    "proof_link",
                     "entry",
                   ],
                   properties: {
@@ -99,6 +100,11 @@ export const getSpecificSubmissionDocumentation: OpenAPIV3.OperationObject = {
                         file_size_bytes: { type: "integer", minimum: 0 },
                         is_secret: { type: "boolean" },
                       },
+                    },
+                    proof_link: {
+                      type: "string",
+                      maxLength: 255,
+                      nullable: true,
                     },
                   },
                 },

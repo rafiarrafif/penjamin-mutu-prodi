@@ -21,6 +21,7 @@ export abstract class GetAllSubmissionsRepository {
         reviewedAt: true,
         createdAt: true,
         updatedAt: true,
+        proofLink: true,
         dataEntry: {
           select: {
             id: true,
@@ -42,6 +43,7 @@ export abstract class GetAllSubmissionsRepository {
       reviewed_at: submission.reviewedAt,
       created_at: submission.createdAt,
       updated_at: submission.updatedAt,
+      proof_link: submission.proofLink,
       entry: submission.dataEntry
         ? {
             id: submission.dataEntry.id,

@@ -130,6 +130,7 @@ export abstract class EditSubmissionService {
         {
           isSecret: input.is_secret,
           isPublic: input.is_public,
+          proofLink: input.proof_link,
           ...(storedFilename && input.file
             ? {
                 fileName: input.file.name,

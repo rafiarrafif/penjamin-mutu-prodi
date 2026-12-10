@@ -58,6 +58,7 @@ export abstract class ReviewSubmissionRepository {
           reviewedAt: true,
           createdAt: true,
           updatedAt: true,
+          proofLink: true,
           dataEntry: {
             select: {
               id: true,
@@ -92,6 +93,7 @@ export abstract class ReviewSubmissionRepository {
         reviewed_at: updated.reviewedAt,
         created_at: updated.createdAt,
         updated_at: updated.updatedAt,
+        proof_link: updated.proofLink,
         entry: updated.dataEntry
           ? {
               id: updated.dataEntry.id,

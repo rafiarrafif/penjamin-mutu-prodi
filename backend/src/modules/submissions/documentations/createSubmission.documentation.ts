@@ -89,6 +89,11 @@ export const createSubmissionDocumentation: OpenAPIV3.OperationObject = {
                     },
                     created_at: { type: "string", format: "date-time" },
                     updated_at: { type: "string", format: "date-time" },
+                    proof_link: {
+                      type: "string",
+                      maxLength: 255,
+                      nullable: true,
+                    },
                     is_public: {
                       type: "boolean",
                       nullable: true,

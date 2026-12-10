@@ -33,6 +33,7 @@ export abstract class EditSubmissionRepository {
       fileType?: string;
       fileSizeBytes?: number;
       storagePath?: string;
+      proofLink?: string | null;
     },
   ) {
     return prisma.$transaction(async (tx) => {
@@ -44,6 +45,10 @@ export abstract class EditSubmissionRepository {
           reviewerMessage: null,
           reviewedAt: null,
           updatedAt: now,
+          ...(input.isPublic !== undefined ? { isPublic: input.isPublic } : {}),
+          ...(input.proofLink !== undefined
+            ? { proofLink: input.proofLink }
+            : {}),
         },
         select: {
           id: true,
@@ -55,6 +60,7 @@ export abstract class EditSubmissionRepository {
           createdAt: true,
           updatedAt: true,
           isPublic: true,
+          proofLink: true,
         },
       });
 
@@ -62,7 +68,6 @@ export abstract class EditSubmissionRepository {
         where: { submissionId },
         data: {
           ...(input.isSecret !== undefined ? { isSecret: input.isSecret } : {}),
-          ...(input.isPublic !== undefined ? { isPublic: input.isPublic } : {}),
           ...(input.fileName !== undefined ? { fileName: input.fileName } : {}),
           ...(input.fileType !== undefined ? { fileType: input.fileType } : {}),
           ...(input.fileSizeBytes !== undefined
@@ -104,6 +109,7 @@ export abstract class EditSubmissionRepository {
         created_at: submission.createdAt,
         updated_at: submission.updatedAt,
         is_public: submission.isPublic,
+        proof_link: submission.proofLink,
         entry: {
           id: entry.id,
           file_name: entry.fileName,

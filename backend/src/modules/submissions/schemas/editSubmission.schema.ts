@@ -20,6 +20,14 @@ export const editSubmissionSchema = z.object({
       return value;
     }, z.boolean())
     .optional(),
+  proof_link: z
+    .string()
+    .trim()
+    .max(255)
+    .or(z.literal(""))
+    .transform((value) => (value === "" ? null : value))
+    .nullable()
+    .optional(),
 });
 
 export type EditSubmissionInput = z.infer<typeof editSubmissionSchema>;

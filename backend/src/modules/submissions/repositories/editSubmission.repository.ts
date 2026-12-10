@@ -28,6 +28,7 @@ export abstract class EditSubmissionRepository {
     sessionId: string,
     input: {
       isSecret?: boolean;
+      isPublic?: boolean;
       fileName?: string;
       fileType?: string;
       fileSizeBytes?: number;
@@ -53,6 +54,7 @@ export abstract class EditSubmissionRepository {
           reviewedAt: true,
           createdAt: true,
           updatedAt: true,
+          isPublic: true,
         },
       });
 
@@ -60,6 +62,7 @@ export abstract class EditSubmissionRepository {
         where: { submissionId },
         data: {
           ...(input.isSecret !== undefined ? { isSecret: input.isSecret } : {}),
+          ...(input.isPublic !== undefined ? { isPublic: input.isPublic } : {}),
           ...(input.fileName !== undefined ? { fileName: input.fileName } : {}),
           ...(input.fileType !== undefined ? { fileType: input.fileType } : {}),
           ...(input.fileSizeBytes !== undefined
@@ -100,6 +103,7 @@ export abstract class EditSubmissionRepository {
         reviewed_at: submission.reviewedAt,
         created_at: submission.createdAt,
         updated_at: submission.updatedAt,
+        is_public: submission.isPublic,
         entry: {
           id: entry.id,
           file_name: entry.fileName,

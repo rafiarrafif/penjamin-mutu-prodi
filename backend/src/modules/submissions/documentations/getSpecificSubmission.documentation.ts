@@ -3,7 +3,7 @@ import type { OpenAPIV3 } from "openapi-types";
 export const getSpecificSubmissionDocumentation: OpenAPIV3.OperationObject = {
   summary: "Get submission details",
   tags: ["Submissions"],
-  security: [{ bearerAuth: [] }],
+  security: [{ bearerAuth: [] }, {}],
   requestBody: {
     required: true,
     content: {
@@ -53,6 +53,7 @@ export const getSpecificSubmissionDocumentation: OpenAPIV3.OperationObject = {
                     "reviewed_at",
                     "created_at",
                     "updated_at",
+                    "is_public",
                     "entry",
                   ],
                   properties: {
@@ -75,6 +76,12 @@ export const getSpecificSubmissionDocumentation: OpenAPIV3.OperationObject = {
                     },
                     created_at: { type: "string", format: "date-time" },
                     updated_at: { type: "string", format: "date-time" },
+                    is_public: {
+                      type: "boolean",
+                      nullable: true,
+                      description:
+                        "True makes this submission accessible without authentication.",
+                    },
                     entry: {
                       type: "object",
                       nullable: true,

@@ -7,7 +7,20 @@ function createError(message: string, statusCode: number): Error {
 }
 
 export abstract class GetSpecificSubmissionService {
-  static async execute(submissionId: string, accountId: string, role: string) {
+  static async execute(
+    submissionId: string,
+    accountId: string | null,
+    role: string | null,
+  ) {
+    const submission =
+      await GetSpecificSubmissionRepository.findById(submissionId);
+    if (!submission) throw createError("Submission not found.", 404);
+
+    if (submission.is_public === true) return submission;
+
+    if (!accountId || !role)
+      throw createError("Authentication is required.", 401);
+
     const normalizedRole = role.toLowerCase();
     if (
       !["lecturer", "verifier", "verificator", "admin", "director"].includes(
@@ -15,10 +28,6 @@ export abstract class GetSpecificSubmissionService {
       )
     )
       throw createError("You cannot access submissions.", 403);
-
-    const submission =
-      await GetSpecificSubmissionRepository.findById(submissionId);
-    if (!submission) throw createError("Submission not found.", 404);
 
     if (submission.entry?.is_secret) {
       const picRequirementIds = [

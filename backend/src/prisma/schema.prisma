@@ -182,6 +182,7 @@ model DataSubmission {
   createdAt         DateTime        @map("created_at") @db.DateTime2
   updatedAt         DateTime        @map("updated_at") @db.DateTime2
   deletedAt         DateTime?       @map("deleted_at") @db.DateTime2
+  isPublic          Boolean?        @map("is_public") @db.Bit
   requirement       DataRequirement @relation(fields: [dataRequirementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   period            Period          @relation(fields: [periodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   dataEntry         DataEntry?

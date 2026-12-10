@@ -18,6 +18,7 @@ import { getSubmissionHistoryDocumentation } from "./documentations/getSubmissio
 import { reviewSubmissionDocumentation } from "./documentations/reviewSubmission.documentation";
 import { editSubmissionDocumentation } from "./documentations/editSubmission.documentation";
 import { deleteSubmissionDocumentation } from "./documentations/deleteSubmission.documentation";
+import { optionalSubmissionIdentity } from "./middlewares/optionalSubmissionIdentity.middleware";
 
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret) throw new Error("JWT_SECRET is not configured");
@@ -40,14 +41,20 @@ const submissionsReadRouter = new Elysia({ name: "submissions.read" })
     { detail: getAllSubmissionsDocumentation },
   )
   .post(
-    "/submissions/getspecific",
-    (context) => GetSpecificSubmissionController.handle(context),
-    { detail: getSpecificSubmissionDocumentation },
-  )
-  .post(
     "/submissions/history",
     (context) => GetSubmissionHistoryController.handle(context),
     { detail: getSubmissionHistoryDocumentation },
+  );
+
+const submissionSpecificReadRouter = new Elysia({
+  name: "submissions.specific.read",
+})
+  .use(jwt({ name: "jwt", secret: jwtSecret }))
+  .derive(optionalSubmissionIdentity(activeSessionService))
+  .post(
+    "/submissions/getspecific",
+    (context) => GetSpecificSubmissionController.handle(context),
+    { detail: getSpecificSubmissionDocumentation },
   );
 
 const submissionsWriteRouter = new Elysia({ name: "submissions.write" })
@@ -80,5 +87,6 @@ const submissionsReviewRouter = new Elysia({ name: "submissions.review" })
 
 export const submissionsRouter = new Elysia({ name: "submissions" })
   .use(submissionsReadRouter)
+  .use(submissionSpecificReadRouter)
   .use(submissionsWriteRouter)
   .use(submissionsReviewRouter);

@@ -12,8 +12,8 @@ export abstract class GetSpecificSubmissionController {
   }: {
     body: unknown;
     set: { status?: number | string };
-    accountId: string;
-    accountRole: string;
+    accountId: string | null;
+    accountRole: string | null;
   }) {
     try {
       const input = getSpecificSubmissionSchema.parse(body);

@@ -129,6 +129,7 @@ export abstract class EditSubmissionService {
         sessionId,
         {
           isSecret: input.is_secret,
+          isPublic: input.is_public,
           ...(storedFilename && input.file
             ? {
                 fileName: input.file.name,

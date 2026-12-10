@@ -39,6 +39,7 @@ export abstract class CreateSubmissionRepository {
           dataRequirementId: requirement.id,
           periodId: period.id,
           status: "hold",
+          isPublic: input.is_public,
           createdAt: now,
           updatedAt: now,
         },
@@ -97,6 +98,7 @@ export abstract class CreateSubmissionRepository {
         reviewed_at: null,
         created_at: now,
         updated_at: now,
+        is_public: input.is_public,
         entry: {
           id: entry.id,
           file_name: entry.fileName,

@@ -65,6 +65,11 @@ export const editSubmissionDocumentation: OpenAPIV3.OperationObject = {
               type: "boolean",
               description: "Optional entry secret flag.",
             },
+            is_public: {
+              type: "boolean",
+              description:
+                "Optional public visibility flag for the submission details.",
+            },
           },
         },
       },

@@ -13,6 +13,13 @@ export const editSubmissionSchema = z.object({
       return value;
     }, z.boolean())
     .optional(),
+  is_public: z
+    .preprocess((value) => {
+      if (value === "true") return true;
+      if (value === "false") return false;
+      return value;
+    }, z.boolean())
+    .optional(),
 });
 
 export type EditSubmissionInput = z.infer<typeof editSubmissionSchema>;

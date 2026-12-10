@@ -22,6 +22,12 @@ export const createSubmissionDocumentation: OpenAPIV3.OperationObject = {
             period_id: { type: "string", format: "uuid" },
             file: { type: "string", format: "binary", maxLength: 10485760 },
             is_secret: { type: "boolean", default: false },
+            is_public: {
+              type: "boolean",
+              default: false,
+              description:
+                "When true, the submission details are accessible without authentication.",
+            },
           },
         },
       },
@@ -83,6 +89,12 @@ export const createSubmissionDocumentation: OpenAPIV3.OperationObject = {
                     },
                     created_at: { type: "string", format: "date-time" },
                     updated_at: { type: "string", format: "date-time" },
+                    is_public: {
+                      type: "boolean",
+                      nullable: true,
+                      description:
+                        "True allows unauthenticated access to submission details.",
+                    },
                     entry: {
                       type: "object",
                       required: [

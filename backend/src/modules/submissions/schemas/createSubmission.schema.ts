@@ -14,6 +14,14 @@ export const createSubmissionSchema = z.object({
       return value;
     }, z.boolean())
     .default(false),
+  is_public: z
+    .preprocess((value) => {
+      if (value === "true") return true;
+      if (value === "false") return false;
+      return value;
+    }, z.boolean())
+    .optional()
+    .default(false),
 });
 
 export type CreateSubmissionInput = z.infer<typeof createSubmissionSchema>;

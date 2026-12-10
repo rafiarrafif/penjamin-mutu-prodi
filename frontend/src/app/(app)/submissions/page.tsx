@@ -14,8 +14,11 @@ import {
   usePeriodsQuery,
   useRequirementsQuery,
 } from '@/features/documents/use-documents'
-import { formatRoleLabel } from '@/features/session/rbac'
+import { canUploadSubmissions, formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
+import { isForbiddenError } from '@/features/session/use-capabilities'
+import { useMyDepartmentScopeQuery } from '@/features/session/use-my-scope'
+import { FeatureUnavailable } from '@/components/shared/FeatureUnavailable'
 import { useSubmissionsQuery } from '@/features/submissions/use-submissions'
 import { formatFileSize } from '@/lib/api/download'
 import type {
@@ -30,6 +33,8 @@ function formatTimestamp(iso?: string | null): string {
 
 export default function SubmissionsPage() {
   const { role } = useSession()
+  const isLecturer = (role ?? '').toLowerCase() === 'lecturer'
+  const scopeQuery = useMyDepartmentScopeQuery()
   const [filterReqId, setFilterReqId] = useState('')
   const [filterPeriodId, setFilterPeriodId] = useState('')
   const [filterStatus, setFilterStatus] = useState<SubmissionStatus | ''>('')
@@ -147,11 +152,21 @@ export default function SubmissionsPage() {
       <PageHeader
         eyebrow={formatRoleLabel(role).toUpperCase()}
         title="Daftar submissions"
-        description="Versi terbaru pengumpulan bukti mutu sesuai penugasan dan hak akses Anda."
+        description={
+          isLecturer
+            ? `Submission Anda beserta PIC departemen aktif${
+                scopeQuery.data?.activeDepartments.length
+                  ? ` (${scopeQuery.data.activeDepartments.map((d) => d.name).join(', ')})`
+                  : ''
+              }.`
+            : 'Versi terbaru pengumpulan bukti mutu sesuai penugasan dan hak akses Anda.'
+        }
         actions={
-          <Link to="/submissions/new">
-            <Button variant="deep">+ Unggah Dokumen</Button>
-          </Link>
+          canUploadSubmissions(role) ? (
+            <Link to="/submissions/new">
+              <Button variant="deep">+ Unggah Dokumen</Button>
+            </Link>
+          ) : undefined
         }
       />
 
@@ -207,6 +222,11 @@ export default function SubmissionsPage() {
 
       {submissionsQuery.isLoading ? (
         <TableSkeleton rows={6} />
+      ) : isForbiddenError(submissionsQuery.error) ? (
+        <FeatureUnavailable
+          title="Daftar submission tidak tersedia"
+          description="Daftar submission tidak dapat diakses dengan kewenangan peran Anda saat ini."
+        />
       ) : submissionsQuery.isError ? (
         <DangerBanner title="Gagal memuat daftar submission">
           <div className="flex flex-wrap items-center justify-between gap-3">

@@ -138,13 +138,17 @@ export function useAssignMemberMutation(departmentId: string) {
         ...input,
       }),
     onSuccess: () => {
+      // invalidate semua varian key members (includeEnded true/false)
       void queryClient.invalidateQueries({
         queryKey: ['department', departmentId, 'members'],
+        exact: false,
       })
       void queryClient.invalidateQueries({
         queryKey: departmentKey(departmentId),
       })
       void queryClient.invalidateQueries({ queryKey: DEPARTMENTS_KEY })
+      // invalidate scope dosen (MY_SCOPE_KEY) agar sidebar/submission diperbarui
+      void queryClient.invalidateQueries({ queryKey: ['my-department-scope'], exact: false })
     },
   })
 }
@@ -160,11 +164,13 @@ export function useUnassignMemberMutation(departmentId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ['department', departmentId, 'members'],
+        exact: false,
       })
       void queryClient.invalidateQueries({
         queryKey: departmentKey(departmentId),
       })
       void queryClient.invalidateQueries({ queryKey: DEPARTMENTS_KEY })
+      void queryClient.invalidateQueries({ queryKey: ['my-department-scope'], exact: false })
     },
   })
 }

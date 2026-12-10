@@ -21,8 +21,13 @@ import {
   useScoringMethodsQuery,
   useScoringResultsQuery,
 } from '@/features/scoring/use-scoring'
-import { canCrudMasterData, formatRoleLabel } from '@/features/session/rbac'
+import {
+  canManageScoringMethods,
+  canTriggerScoring,
+  formatRoleLabel,
+} from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
+import { useMyDepartmentScopeQuery } from '@/features/session/use-my-scope'
 import { ApiError } from '@/lib/api/errors'
 import type { ScoringMethod, ScoringResult } from '@/lib/api/schemas/scoring'
 
@@ -37,7 +42,10 @@ type ScoringTab = 'methods' | 'results'
 
 export default function ScoringPage() {
   const { role } = useSession()
-  const canManage = canCrudMasterData(role)
+  const canManage = canManageScoringMethods(role)
+  const canTrigger = canTriggerScoring(role)
+  const isLecturer = (role ?? '').toLowerCase() === 'lecturer'
+  const scopeQuery = useMyDepartmentScopeQuery()
 
   const [tab, setTab] = useState<ScoringTab>('methods')
   const [filterReqId, setFilterReqId] = useState('')
@@ -224,7 +232,19 @@ export default function ScoringPage() {
           r.submission_id ||
           r.submissionId ||
           ''
-        if (r.status !== 'loading' || !methodId || !subId) return null
+        const reqId = r.data_requirement_id || ''
+        const lecturerConnected =
+          !isLecturer ||
+          (scopeQuery.data?.connectedRequirementIds ?? []).includes(reqId)
+        if (
+          !canTrigger ||
+          !lecturerConnected ||
+          r.status !== 'loading' ||
+          !methodId ||
+          !subId
+        ) {
+          return null
+        }
         return (
           <Button
             size="sm"
@@ -254,17 +274,19 @@ export default function ScoringPage() {
         description="Kelola formula metode penilaian dan pantau hasil kalkulasi skor submission."
         actions={
           tab === 'results' ? (
-            <PageHeaderAction
-              label="Hitung Skor"
-              onClick={() => setCalcModalOpen(true)}
-            />
-          ) : (
+            canTrigger ? (
+              <PageHeaderAction
+                label="Hitung Skor"
+                onClick={() => setCalcModalOpen(true)}
+              />
+            ) : undefined
+          ) : canManage ? (
             <Link to="/master/requirements">
               <Button variant="outline">
                 Tambah Metode via Kebutuhan Data &rarr;
               </Button>
             </Link>
-          )
+          ) : undefined
         }
       />
 

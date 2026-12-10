@@ -1,5 +1,6 @@
 'use client'
 
+import { useMemo } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { ActionModal } from '@/components/shared/ActionModal'
@@ -10,6 +11,8 @@ import {
   useScoringMethodsQuery,
 } from '@/features/scoring/use-scoring'
 import { useSubmissionsQuery } from '@/features/submissions/use-submissions'
+import { useSession } from '@/features/session/session-context'
+import { useMyDepartmentScopeQuery } from '@/features/session/use-my-scope'
 import { ApiError, mapFieldErrors } from '@/lib/api/errors'
 import {
   CalculateScoringFormSchema,
@@ -28,9 +31,27 @@ export default function CalculateScoringModal({
   const methodsQuery = useScoringMethodsQuery()
   const submissionsQuery = useSubmissionsQuery()
   const calculateMut = useCalculateScoringMutation()
+  const { role } = useSession()
+  const isLecturer = (role ?? '').toLowerCase() === 'lecturer'
+  const scopeQuery = useMyDepartmentScopeQuery()
 
-  const methods = methodsQuery.data ?? []
-  const submissions = submissionsQuery.data ?? []
+  const methods = useMemo(() => {
+    const all = methodsQuery.data ?? []
+    if (!isLecturer) return all
+    const allowed = new Set(scopeQuery.data?.connectedRequirementIds ?? [])
+    return all.filter(
+      (m) =>
+        (m.data_requirements_objective ?? m.dataRequirementsObjective ?? '') !==
+          '' && allowed.has(m.data_requirements_objective ?? m.dataRequirementsObjective ?? ''),
+    )
+  }, [methodsQuery.data, isLecturer, scopeQuery.data])
+
+  const submissions = useMemo(() => {
+    const all = submissionsQuery.data ?? []
+    if (!isLecturer) return all
+    const allowed = new Set(scopeQuery.data?.connectedRequirementIds ?? [])
+    return all.filter((s) => allowed.has(s.data_requirement_id))
+  }, [submissionsQuery.data, isLecturer, scopeQuery.data])
 
   const form = useForm<CalculateScoringFormValues>({
     resolver: zodResolver(CalculateScoringFormSchema),

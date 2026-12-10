@@ -20,8 +20,12 @@ import {
   useRequirementColumnsQuery,
   useRequirementsQuery,
 } from '@/features/documents/use-documents'
-import { formatRoleLabel } from '@/features/session/rbac'
+import { canUploadSubmissions, formatRoleLabel } from '@/features/session/rbac'
+import { isForbiddenError } from '@/features/session/use-capabilities'
 import { useSession } from '@/features/session/session-context'
+import {
+  useMyDepartmentScopeQuery,
+} from '@/features/session/use-my-scope'
 import { useUploadSubmissionMutation } from '@/features/submissions/use-submissions'
 import { ApiError } from '@/lib/api/errors'
 import { getRequirementColumnName } from '@/lib/api/schemas/document'
@@ -43,8 +47,17 @@ type CreateSubmissionFormInput = z.input<typeof CreateSubmissionFormSchema>
 function UploadSubmissionForm() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { account, role } = useSession()
+  const { account, role, isLoading: sessionLoading } = useSession()
   const { showToast } = useToast()
+  const isLecturer = (role ?? '').toLowerCase() === 'lecturer'
+  const scopeQuery = useMyDepartmentScopeQuery()
+
+  // Guard: redirect hanya setelah session selesai loading, dan hanya jika role tidak boleh upload
+  useEffect(() => {
+    if (sessionLoading) return
+    if (role && canUploadSubmissions(role)) return
+    navigate('/submissions', { replace: true })
+  }, [role, sessionLoading, navigate])
 
   const prefillReqId = searchParams.get('requirement_id') ?? ''
   const prefillPeriodId = searchParams.get('period_id') ?? ''
@@ -84,10 +97,25 @@ function UploadSubmissionForm() {
     }
   }, [prefillReqId, prefillPeriodId, form])
 
-  const requirements = useMemo(
-    () => requirementsQuery.data ?? [],
-    [requirementsQuery.data],
-  )
+  const requirementsBlocked = isForbiddenError(requirementsQuery.error)
+  const periodsBlocked = isForbiddenError(periodsQuery.error)
+  const requirements = useMemo(() => {
+    const all = requirementsQuery.data ?? []
+    if (!isLecturer) return all
+    const allowed = new Set(scopeQuery.data?.connectedRequirementIds ?? [])
+    const filtered = all.filter((r) => allowed.has(r.id))
+    if (filtered.length > 0 || !requirementsBlocked) return filtered
+    // Fallback: endpoint master kebutuhan data ditolak untuk role ini —
+    // gunakan ringkasan penugasan PIC dari departemen aktif.
+    return (scopeQuery.data?.connectedRequirements ?? []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      frequencyCode: '',
+      dataCategoryId: '',
+    }))
+  }, [requirementsQuery.data, isLecturer, scopeQuery.data, requirementsBlocked])
+
+  const scopeLoading = isLecturer && scopeQuery.isLoading
   const allPeriods = useMemo(
     () => periodsQuery.data ?? [],
     [periodsQuery.data],
@@ -214,6 +242,25 @@ function UploadSubmissionForm() {
         </DangerBanner>
       )}
 
+      {periodsBlocked && (
+        <DangerBanner title="Daftar periode tidak tersedia">
+          Kewenangan peran Anda saat ini tidak dapat membaca daftar periode
+          pelaporan sehingga unggah dokumen belum dapat dilanjutkan. Hubungi
+          Admin untuk informasi periode aktif.
+        </DangerBanner>
+      )}
+
+      {isLecturer &&
+        !scopeLoading &&
+        !scopeQuery.isLoading &&
+        (scopeQuery.data?.connectedRequirementIds.length ?? 0) === 0 && (
+          <DangerBanner title="Belum ada penugasan PIC">
+            Anda belum terhubung sebagai anggota aktif departemen mana pun, atau
+            departemen Anda belum menjadi PIC kebutuhan data apa pun. Silakan
+            hubungi Admin untuk penetapan penugasan.
+          </DangerBanner>
+        )}
+
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="flex min-w-0 flex-col gap-5">
           <Card padding="lg">
@@ -265,11 +312,26 @@ function UploadSubmissionForm() {
               <SelectField
                 label="Kebutuhan Data"
                 required
-                disabled={uploadMut.isPending || requirementsQuery.isLoading}
-                placeholder="Pilih kebutuhan data..."
+                disabled={
+                  uploadMut.isPending ||
+                  requirementsQuery.isLoading ||
+                  scopeLoading
+                }
+                placeholder={
+                  scopeLoading
+                    ? 'Memuat penugasan PIC departemen...'
+                    : 'Pilih kebutuhan data...'
+                }
+                helperText={
+                  isLecturer
+                    ? 'Hanya menampilkan kebutuhan data yang menjadi PIC departemen aktif Anda.'
+                    : undefined
+                }
                 options={requirements.map((r) => ({
                   value: r.id,
-                  label: `${r.name} (${r.frequencyCode})`,
+                  label: r.frequencyCode
+                    ? `${r.name} (${r.frequencyCode})`
+                    : r.name,
                 }))}
                 error={form.formState.errors.data_requirement_id?.message}
                 {...form.register('data_requirement_id')}
@@ -356,8 +418,16 @@ function UploadSubmissionForm() {
                 <Button
                   type="submit"
                   variant="action"
-                  disabled={uploadMut.isPending || Boolean(fileError)}
-                  isLoading={uploadMut.isPending}
+                  disabled={
+                    uploadMut.isPending ||
+                    Boolean(fileError) ||
+                    scopeLoading ||
+                    periodsBlocked ||
+                    (isLecturer &&
+                      (scopeQuery.data?.connectedRequirementIds.length ?? 0) ===
+                        0)
+                  }
+                  isLoading={uploadMut.isPending || scopeLoading}
                   loadingText="Mengunggah..."
                 >
                   Unggah Dokumen

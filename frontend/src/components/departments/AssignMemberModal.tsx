@@ -37,9 +37,10 @@ export default function AssignMemberModal({
   const assignMemberMut = useAssignMemberMutation(departmentId)
   const cachedAccounts = useSessionAccountCache()
   const directoryAccounts = useDerivedAccountDirectory()
+  const todayIso = new Date().toISOString().slice(0, 10)
 
   const [stagedList, setStagedList] = useState<StagedMember[]>([])
-  const [defaultStartDate, setDefaultStartDate] = useState('')
+  const [defaultStartDate, setDefaultStartDate] = useState(todayIso)
   const [isApplying, setIsApplying] = useState(false)
   const [resolvedRemoteUsers, setResolvedRemoteUsers] = useState<UserOption[]>(
     [],
@@ -85,7 +86,7 @@ export default function AssignMemberModal({
           fullname: user?.fullname ?? uuid,
           nip: user?.nip ?? null,
           email: user?.email ?? null,
-          start_date: defaultStartDate,
+          start_date: defaultStartDate || todayIso,
         }
       })
     })

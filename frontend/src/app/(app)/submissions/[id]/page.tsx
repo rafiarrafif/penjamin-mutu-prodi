@@ -17,7 +17,7 @@ import {
   usePeriodsQuery,
   useRequirementsQuery,
 } from '@/features/documents/use-documents'
-import { canReviewSubmissions, formatRoleLabel } from '@/features/session/rbac'
+import { canReviewSubmissions, canUploadSubmissions, formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
 import {
   useReviewSubmissionMutation,
@@ -145,7 +145,8 @@ export default function SubmissionDetailPage() {
   const canReviewThis =
     canReviewSubmissions(role) && activeSub.status === 'hold' && isLatestVersion
   const canUploadRevision =
-    activeSub.status === 'revision' || activeSub.status === 'reject'
+    canUploadSubmissions(role) &&
+    (activeSub.status === 'revision' || activeSub.status === 'reject')
 
   async function onReviewSubmit(values: ReviewSubmissionFormValues) {
     try {

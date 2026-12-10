@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import {
   getBackendEndpoint,
@@ -196,6 +197,33 @@ export async function handleProxy(
     )
   }
 
+  // Audit trail: operasi tulis via proxy dicatat (best-effort).
+  if (
+    request.method !== 'GET' &&
+    request.method !== 'HEAD' &&
+    !isAuthEndpoint &&
+    typeof body === 'string'
+  ) {
+    const operationMatch = body.match(
+      /"operationType"\s*:\s*"(CREATE|UPDATE|DELETE)"/,
+    )
+    if (operationMatch) {
+      const actor = await resolveSessionActor(request)
+      void appendAuditLog({
+        actorId: actor?.accountId ?? 'anon',
+        actorEmail: actor?.email,
+        role: actor?.role ?? 'anon',
+        action: operationMatch[1],
+        endpoint: `/${joinedPath}`,
+        method: request.method,
+        status: upstreamResponse.status,
+        ok: upstreamResponse.ok,
+        ip: getClientIp(request),
+        userAgent: request.headers.get('user-agent') ?? undefined,
+      }).catch(() => undefined)
+    }
+  }
+
   return jsonResponse(parsedBody, upstreamResponse.status, resHeaders)
 }
 
@@ -256,6 +284,12 @@ export async function handleApiAuthCallback(request: Request): Promise<Response>
 
     const token = payload.data?.[0]?.token
     if (!upstream.ok || !payload.success || !token) {
+      void appendFailedLogin({
+        ip: getClientIp(request),
+        userAgent: request.headers.get('user-agent') ?? undefined,
+        status: payload.status ?? upstream.status,
+        reason: payload.message?.title || 'Auth failed',
+      }).catch(() => undefined)
       return jsonResponse(
         {
           success: false,
@@ -343,11 +377,16 @@ function decodeJwtAccountHint(token: string): {
     const claims = JSON.parse(json) as {
       account?: {
         isVerified?: boolean
+        is_verified?: boolean
         email?: string
         fullname?: string
       }
     }
-    return claims.account ?? null
+    if (!claims.account) return null
+    return {
+      ...claims.account,
+      isVerified: claims.account.isVerified ?? claims.account.is_verified,
+    }
   } catch {
     return null
   }
@@ -411,6 +450,12 @@ export async function handleGoogleCallbackRedirect(request: Request): Promise<Re
 
     const token = payload.data?.[0]?.token
     if (!upstream.ok || !payload.success || !token) {
+      void appendFailedLogin({
+        ip: getClientIp(request),
+        userAgent: request.headers.get('user-agent') ?? undefined,
+        status: payload.status ?? upstream.status,
+        reason: payload.message?.title || 'Auth failed (redirect)',
+      }).catch(() => undefined)
       return redirectResponse(
         buildContactAdminUrl(origin, {
           reason: 'auth_failed',
@@ -454,6 +499,412 @@ export async function handleGoogleCallbackRedirect(request: Request): Promise<Re
       }),
     )
   }
+}
+
+/* ---------------------------------------------------------------------------
+ * Utilitas sesi, penyimpanan lokal (BFF), notifikasi, audit & login log.
+ * Seluruh fitur ini berjalan di BFF tanpa menyentuh backend.
+ * ------------------------------------------------------------------------ */
+
+export interface SessionActor {
+  accountId: string
+  role: string
+  email?: string
+  fullname?: string
+}
+
+const actorCache = new Map<string, { actor: SessionActor; expiresAt: number }>()
+const ACTOR_CACHE_TTL_MS = 60_000
+
+export async function resolveSessionActor(
+  request: Request,
+): Promise<SessionActor | null> {
+  const cookies = parseCookieHeader(request.headers.get('cookie'))
+  const token = cookies[SESSION_COOKIE_NAME]
+  if (!token) return null
+
+  const cached = actorCache.get(token)
+  if (cached && cached.expiresAt > Date.now()) return cached.actor
+
+  try {
+    const res = await fetch(`${getBackendEndpoint()}/session/current`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ operationType: 'READ' }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (!res.ok) return null
+    const payload = (await res.json()) as {
+      data?: Array<{
+        account?: {
+          id?: string
+          role?: string
+          email?: string
+          fullname?: string
+        }
+      }>
+    }
+    const acc = payload.data?.[0]?.account
+    if (!acc?.id || !acc?.role) return null
+    const actor: SessionActor = {
+      accountId: acc.id,
+      role: String(acc.role).toLowerCase(),
+      email: acc.email,
+      fullname: acc.fullname,
+    }
+    actorCache.set(token, {
+      actor,
+      expiresAt: Date.now() + ACTOR_CACHE_TTL_MS,
+    })
+    return actor
+  } catch {
+    return null
+  }
+}
+
+function getClientIp(request: Request): string {
+  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+  return forwarded || 'unknown'
+}
+
+async function readJsonStore<T>(file: string, fallback: T): Promise<T> {
+  try {
+    const raw = await readFile(path.join(process.cwd(), '.data', file), 'utf-8')
+    return JSON.parse(raw) as T
+  } catch {
+    return fallback
+  }
+}
+
+async function writeJsonStore(file: string, value: unknown): Promise<void> {
+  try {
+    const dataDir = path.join(process.cwd(), '.data')
+    await mkdir(dataDir, { recursive: true })
+    await writeFile(
+      path.join(dataDir, file),
+      JSON.stringify(value, null, 2),
+      'utf-8',
+    )
+  } catch {
+    // lingkungan read-only: penyimpanan lokal bersifat best-effort
+  }
+}
+
+export interface StoredNotification {
+  id: string
+  title: string
+  body: string
+  audience: 'all' | 'lecturer' | 'verificator' | 'admin' | 'director'
+  sentBy: { accountId: string; fullname?: string }
+  sentAt: string
+}
+
+const SendNotificationSchema = z.object({
+  title: z.string().trim().min(3, 'Judul minimal 3 karakter.').max(160),
+  body: z.string().trim().min(3, 'Isi minimal 3 karakter.').max(1000),
+  audience: z
+    .enum(['all', 'lecturer', 'verificator', 'admin', 'director'])
+    .default('all'),
+})
+
+function audienceMatches(
+  notification: StoredNotification,
+  role: string,
+): boolean {
+  if (notification.audience === 'all') return true
+  const normalized = role.toLowerCase()
+  if (notification.audience === 'verificator' && normalized === 'verifier') {
+    return true
+  }
+  return notification.audience === normalized
+}
+
+export async function handleListNotifications(
+  request: Request,
+): Promise<Response> {
+  const actor = await resolveSessionActor(request)
+  if (!actor) {
+    return jsonResponse(
+      {
+        success: false,
+        status: 401,
+        message: {
+          title: 'Tidak terautentikasi',
+          description: 'Sesi aktif diperlukan untuk membaca notifikasi.',
+        },
+        errors: [],
+      },
+      401,
+    )
+  }
+
+  const all = await readJsonStore<StoredNotification[]>(
+    'notifications.json',
+    [],
+  )
+  const visible = all.filter((n) => audienceMatches(n, actor.role))
+  return jsonResponse(
+    {
+      success: true,
+      status: 200,
+      message: {
+        title: 'Daftar notifikasi',
+        description: `${visible.length} notifikasi dimuat.`,
+      },
+      data: visible.slice(0, 100),
+    },
+    200,
+  )
+}
+
+export async function handleSendNotification(
+  request: Request,
+): Promise<Response> {
+  const actor = await resolveSessionActor(request)
+  if (!actor) {
+    return jsonResponse(
+      {
+        success: false,
+        status: 401,
+        message: {
+          title: 'Tidak terautentikasi',
+          description: 'Sesi aktif diperlukan untuk mengirim notifikasi.',
+        },
+        errors: [],
+      },
+      401,
+    )
+  }
+  if (actor.role !== 'admin' && actor.role !== 'director') {
+    return jsonResponse(
+      {
+        success: false,
+        status: 403,
+        message: {
+          title: 'Akses ditolak',
+          description: 'Hanya Admin atau Direktur dapat mengirim notifikasi.',
+        },
+        errors: [],
+      },
+      403,
+    )
+  }
+
+  let rawBody: unknown
+  try {
+    rawBody = await request.json()
+  } catch {
+    return jsonResponse(
+      {
+        success: false,
+        status: 400,
+        message: { title: 'Body tidak valid', description: 'Harus JSON.' },
+        errors: [],
+      },
+      400,
+    )
+  }
+
+  const parsed = SendNotificationSchema.safeParse(rawBody)
+  if (!parsed.success) {
+    return jsonResponse(
+      {
+        success: false,
+        status: 422,
+        message: {
+          title: 'Validasi gagal',
+          description:
+            parsed.error.issues[0]?.message || 'Periksa kembali isian.',
+        },
+        errors: parsed.error.issues.map((issue) => ({
+          field: String(issue.path[0] ?? 'form'),
+          message: issue.message,
+        })),
+      },
+      422,
+    )
+  }
+
+  const notification: StoredNotification = {
+    id: randomUUID(),
+    title: parsed.data.title,
+    body: parsed.data.body,
+    audience: parsed.data.audience,
+    sentBy: { accountId: actor.accountId, fullname: actor.fullname },
+    sentAt: new Date().toISOString(),
+  }
+
+  const existing = await readJsonStore<StoredNotification[]>(
+    'notifications.json',
+    [],
+  )
+  await writeJsonStore(
+    'notifications.json',
+    [notification, ...existing].slice(0, 200),
+  )
+
+  return jsonResponse(
+    {
+      success: true,
+      status: 201,
+      message: {
+        title: 'Notifikasi terkirim',
+        description: 'Notifikasi tersimpan dan akan tampil bagi penerima.',
+      },
+      data: [notification],
+    },
+    201,
+  )
+}
+
+/* ------------------------------ Audit log ------------------------------- */
+
+export interface AuditLogEntry {
+  id: string
+  ts: string
+  actorId: string
+  actorEmail?: string
+  role: string
+  action: string
+  endpoint: string
+  method: string
+  status: number
+  ok: boolean
+  ip: string
+  userAgent?: string
+}
+
+export async function appendAuditLog(
+  entry: Omit<AuditLogEntry, 'id' | 'ts'>,
+): Promise<void> {
+  const full: AuditLogEntry = {
+    ...entry,
+    id: randomUUID(),
+    ts: new Date().toISOString(),
+  }
+  const existing = await readJsonStore<AuditLogEntry[]>('audit-logs.json', [])
+  await writeJsonStore('audit-logs.json', [full, ...existing].slice(0, 1000))
+}
+
+async function requireAdminActor(
+  request: Request,
+): Promise<{ actor: SessionActor } | { response: Response }> {
+  const actor = await resolveSessionActor(request)
+  if (!actor) {
+    return {
+      response: jsonResponse(
+        {
+          success: false,
+          status: 401,
+          message: {
+            title: 'Tidak terautentikasi',
+            description: 'Sesi aktif diperlukan.',
+          },
+          errors: [],
+        },
+        401,
+      ),
+    }
+  }
+  if (actor.role !== 'admin' && actor.role !== 'director') {
+    return {
+      response: jsonResponse(
+        {
+          success: false,
+          status: 403,
+          message: {
+            title: 'Akses ditolak',
+            description: 'Hanya Admin atau Direktur dapat membaca log.',
+          },
+          errors: [],
+        },
+        403,
+      ),
+    }
+  }
+  return { actor }
+}
+
+export async function handleListAuditLogs(
+  request: Request,
+): Promise<Response> {
+  const guard = await requireAdminActor(request)
+  if ('response' in guard) return guard.response
+
+  const logs = await readJsonStore<AuditLogEntry[]>('audit-logs.json', [])
+  return jsonResponse(
+    {
+      success: true,
+      status: 200,
+      message: {
+        title: 'Audit log',
+        description: `${logs.length} entri dimuat.`,
+      },
+      data: logs.slice(0, 200),
+    },
+    200,
+  )
+}
+
+/* --------------------------- Failed login log --------------------------- */
+
+export interface FailedLoginEntry {
+  id: string
+  ts: string
+  ip: string
+  userAgent?: string
+  status: number
+  reason: string
+}
+
+export async function appendFailedLogin(entry: {
+  ip: string
+  userAgent?: string
+  status: number
+  reason: string
+}): Promise<void> {
+  const full: FailedLoginEntry = {
+    ...entry,
+    id: randomUUID(),
+    ts: new Date().toISOString(),
+  }
+  const existing = await readJsonStore<FailedLoginEntry[]>(
+    'failed-login-logs.json',
+    [],
+  )
+  await writeJsonStore(
+    'failed-login-logs.json',
+    [full, ...existing].slice(0, 500),
+  )
+}
+
+export async function handleListFailedLoginLogs(
+  request: Request,
+): Promise<Response> {
+  const guard = await requireAdminActor(request)
+  if ('response' in guard) return guard.response
+
+  const logs = await readJsonStore<FailedLoginEntry[]>(
+    'failed-login-logs.json',
+    [],
+  )
+  return jsonResponse(
+    {
+      success: true,
+      status: 200,
+      message: {
+        title: 'Log login gagal',
+        description: `${logs.length} entri dimuat.`,
+      },
+      data: logs.slice(0, 200),
+    },
+    200,
+  )
 }
 
 const ContactAdminPayloadSchema = z.object({

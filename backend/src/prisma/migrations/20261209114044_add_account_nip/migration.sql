@@ -1,30 +1,29 @@
-/*
-  Warnings:
-
-  - A unique constraint covering the columns `[nip]` on the table `accounts` will be added. If there are existing duplicate values, this will fail.
-
-*/
 BEGIN TRY
+    BEGIN TRAN;
 
-BEGIN TRAN;
+    ALTER TABLE [dbo].[accounts] ADD [nip] CHAR(18) NULL;
 
--- AlterTable
-ALTER TABLE [dbo].[accounts] ADD [nip] CHAR(18) NULL;
-
--- SQL Server permits multiple NULL values only with a filtered unique index.
-CREATE UNIQUE INDEX [accounts_nip_key]
-ON [dbo].[accounts] ([nip])
-WHERE [nip] IS NOT NULL;
-
-COMMIT TRAN;
-
+    COMMIT TRAN;
 END TRY
 BEGIN CATCH
+    IF @@TRANCOUNT > 0
+        ROLLBACK TRAN;
+    THROW;
+END CATCH;
 
-IF @@TRANCOUNT > 0
-BEGIN
-    ROLLBACK TRAN;
-END;
-THROW
+GO
 
-END CATCH
+BEGIN TRY
+    BEGIN TRAN;
+
+    CREATE UNIQUE INDEX [accounts_nip_key]
+    ON [dbo].[accounts] ([nip])
+    WHERE [nip] IS NOT NULL;
+
+    COMMIT TRAN;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0
+        ROLLBACK TRAN;
+    THROW;
+END CATCH;

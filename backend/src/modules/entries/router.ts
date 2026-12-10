@@ -16,7 +16,7 @@ const activeSessionService = new FindActiveSessionService(
   new FindActiveSessionRepository(prisma),
 );
 
-export const entriesRouter = new Elysia({ name: "entries" })
+const entriesReadRouter = new Elysia({ name: "entries.read" })
   .use(jwt({ name: "jwt", secret: jwtSecret }))
   .derive(
     requireRoles(
@@ -28,10 +28,17 @@ export const entriesRouter = new Elysia({ name: "entries" })
     "/entries/download",
     (context) => DownloadEntryController.handle(context),
     { detail: downloadEntryDocumentation },
-  )
+  );
+
+const entriesWriteRouter = new Elysia({ name: "entries.write" })
+  .use(jwt({ name: "jwt", secret: jwtSecret }))
   .derive(requireRoles(["admin", "director"], activeSessionService))
   .post(
     "/entries/setsecret",
     (context) => SetEntrySecretController.handle(context),
     { detail: setEntrySecretDocumentation },
   );
+
+export const entriesRouter = new Elysia({ name: "entries" })
+  .use(entriesReadRouter)
+  .use(entriesWriteRouter);

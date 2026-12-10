@@ -24,6 +24,10 @@ export class SelfEditService {
       throw new Error("Only directors may change the role field.");
     }
 
+    if (input.email && userRole.toLowerCase() !== "admin") {
+      throw new Error("Only admins may change their own email address.");
+    }
+
     return this.repository.update(accountId, {
       email: input.email,
       fullname: input.fullname,

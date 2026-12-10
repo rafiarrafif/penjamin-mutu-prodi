@@ -9,13 +9,23 @@ export abstract class GetScoringResultListService {
     role: string,
   ) {
     const rows = await GetScoringResultListRepository.findAll(input);
-    const privileged = ["admin", "director"].includes(role.toLowerCase());
+    const privileged = [
+      "admin",
+      "director",
+      "verifier",
+      "verificator",
+    ].includes(role.toLowerCase());
     const picIds = privileged
       ? []
       : await GetAccountPicRequirementIdsService.execute({
           account_id: accountId,
         });
     return rows
+      .filter(
+        (row) =>
+          role.toLowerCase() !== "lecturer" ||
+          picIds.includes(row.dataSubmission.dataRequirementId),
+      )
       .filter((row) =>
         canViewSecretEntry({
           role,

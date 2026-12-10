@@ -1,0 +1,63 @@
+endpoint,description,auth_required,lecturer_access,verificator_access,admin_access,director_access
+POST /accounts/auth/request/google,Create a Google OAuth authorization URL and pending login state,0,0,0,0,0
+GET /accounts/auth/callback/google,Handle the Google OAuth callback and establish an authenticated session,0,0,0,0,0
+POST /accounts/,Create a new account,1,0,0,1,1
+POST /accounts/approvalprovision,Approve or provision an existing account,1,0,0,0,1
+POST /accounts/editfromadmin,Edit account data as an administrator,1,0,0,1,1
+POST /accounts/deletefromadmin,Soft-delete an account and revoke its active sessions,1,0,0,1,1
+POST /accounts/find,Search and list non-deleted accounts,1,1,1,1,1
+POST /accounts/selfedit,Edit the authenticated user's own account information,1,1,1,1,1
+POST /sessions/revokecurrent,Revoke the authenticated current session,1,1,1,1,1
+POST /session/current,Retrieve the authenticated current session and account context,1,1,1,1,1
+POST /departments/getalllist,List all non-deleted departments and active counts,1,1,1,1,1
+POST /departments/getspecific,"Retrieve department details, active members, and assigned requirements",1,1,1,1,1
+POST /departments/members/getlist,List active or complete department membership history,1,1,1,1,1
+POST /departments/,Create a department,1,0,0,1,1
+POST /departments/edit,Edit a department name or description,1,0,0,1,1
+POST /departments/delete,Soft-delete a department and end active memberships,1,0,0,1,1
+POST /departments/members/assign,Assign a lecturer to a department with a start date,1,0,0,1,1
+POST /departments/members/unassign,End an active department membership,1,0,0,1,1
+POST /departments/pics/assign,Assign a department to a data requirement as PIC,1,0,0,1,1
+POST /departments/pics/unassign,End an active department PIC assignment,1,0,0,1,1
+POST /documents/categories/getalllist,List non-deleted data categories,1,1,1,1,1
+POST /documents/categories/getspecific,Retrieve one non-deleted category and its requirements,1,1,1,1,1
+POST /documents/frequencies/getalllist,List non-deleted collection frequencies,1,1,1,1,1
+POST /documents/periods/getalllist,List collection periods with optional frequency and year filters,1,1,1,1,1
+POST /documents/requirements/getalllist,List non-deleted data requirements with category frequency and PIC metadata,1,1,1,1,1
+POST /documents/requirements/getspecific,Retrieve details for one non-deleted data requirement,1,1,1,1,1
+POST /documents/requirements/columns/getlist,Retrieve the template column list for a data requirement,1,1,1,1,1
+POST /documents/requirements/columns/download,Download a generated CSV template for a data requirement,1,1,1,1,1
+POST /documents/categories/,Create a data category,1,0,0,1,1
+POST /documents/categories/edit,Edit a data category,1,0,0,1,1
+POST /documents/categories/delete,Soft-delete a data category,1,0,0,1,1
+POST /documents/frequencies/,Create a collection frequency,1,0,0,1,1
+POST /documents/frequencies/edit,Edit a collection frequency,1,0,0,1,1
+POST /documents/frequencies/delete,Delete a collection frequency with reference checks,1,0,0,1,1
+POST /documents/periods/,Create a collection period,1,0,0,1,1
+POST /documents/periods/edit,Edit a collection period,1,0,0,1,1
+POST /documents/periods/delete,Delete a collection period with submission checks,1,0,0,1,1
+POST /documents/requirements/,Create a data requirement,1,0,0,1,1
+POST /documents/requirements/edit,Edit a data requirement,1,0,0,1,1
+POST /documents/requirements/delete,Soft-delete a data requirement and active PIC assignments,1,0,0,1,1
+POST /documents/requirements/columns/,Create template columns for a data requirement,1,0,0,1,1
+POST /documents/requirements/columns/edit,Replace template columns for a data requirement,1,0,0,1,1
+POST /documents/requirements/columns/delete,Delete template columns for a data requirement,1,0,0,1,1
+POST /submissions/,Create a submission and uploaded data entry for an active PIC requirement,1,1*,0,1,1
+POST /submissions/getalllist,List latest visible submissions for active PIC requirements,1,1*,1,1,1
+POST /submissions/getspecific,Retrieve one visible submission and entry metadata,1,1*,1,1,1
+POST /submissions/history,List visible submission history for a requirement and period,1,1*,1,1,1
+POST /submissions/review,Review the latest hold submission,1,0,0,1,1
+POST /submissions/edit,Edit a hold submission and optionally replace its entry file,1,1*,0,1,1
+POST /submissions/delete,Soft-delete a hold submission and remove its stored entry file,1,1*,0,1,1
+POST /entries/download,Download an entry file with secret-entry visibility checks,1,1*,1,1,1
+POST /entries/setsecret,Set or clear secret visibility for an entry,1,0,0,1,1
+POST /scoring/methods/getalllist,List scoring methods,1,1,1,1,1
+POST /scoring/methods/getspecific,Retrieve one scoring method and its template details,1,1,1,1,1
+POST /scoring/results/getalllist,List visible scoring results,1,1*,1,1,1
+POST /scoring/results/getspecific,Retrieve one visible scoring result,1,1*,1,1,1
+POST /scoring/methods/,Create a scoring method,1,1*,0,1,1
+POST /scoring/methods/edit,Edit a scoring method scoped to active PIC requirements for lecturers,1,1*,0,1,1
+POST /scoring/methods/delete,Delete a scoring method scoped to active PIC requirements for lecturers,1,1*,0,1,1
+POST /scoring/results/calculate,Start a scoring job for an accepted submission and matching method,1,1*,0,1,1
+POST /scoring/results/abort,Abort a loading scoring job for an active PIC-linked submission,1,1*,0,1,1
+GET /,Health and basic API welcome endpoint,0,0,0,0,0

@@ -78,7 +78,7 @@ const selfEditController = new SelfEditController(
   new SelfEditService(new SelfEditRepository(prisma)),
 );
 
-export const accountsRouter = new Elysia({ name: "accounts" })
+const accountsPublicRouter = new Elysia({ name: "accounts.public" })
   .use(jwt({ name: "jwt", secret: jwtSecret, exp: "7d" }))
   .onBeforeHandle(unauthenticatedOnlyMiddleware)
   .post(
@@ -90,18 +90,14 @@ export const accountsRouter = new Elysia({ name: "accounts" })
     "/accounts/auth/callback/google",
     (context) => googleCallbackController.handle(context),
     { detail: googleAuthorizationCallbackDocumentation },
-  )
+  );
+
+const accountsAdminRouter = new Elysia({ name: "accounts.admin" })
+  .use(jwt({ name: "jwt", secret: jwtSecret, exp: "7d" }))
   .derive(requireRoles(["admin", "director"], activeSessionService))
   .post("/accounts/", (context) => createController.handle(context), {
     detail: createAccountDocumentation,
   })
-  .derive(requireRoles(["admin", "director"], activeSessionService))
-  .post(
-    "/accounts/approvalprovision",
-    (context) => approvalController.handle(context),
-    { detail: approvalProvisionDocumentation },
-  )
-  .derive(requireRoles(["admin", "director"], activeSessionService))
   .post(
     "/accounts/editfromadmin",
     (context) => editController.handle(context),
@@ -111,7 +107,19 @@ export const accountsRouter = new Elysia({ name: "accounts" })
     "/accounts/deletefromadmin",
     (context) => deleteController.handle(context),
     { detail: deleteFromAdminDocumentation },
-  )
+  );
+
+const accountsDirectorRouter = new Elysia({ name: "accounts.director" })
+  .use(jwt({ name: "jwt", secret: jwtSecret, exp: "7d" }))
+  .derive(requireRoles(["director"], activeSessionService))
+  .post(
+    "/accounts/approvalprovision",
+    (context) => approvalController.handle(context),
+    { detail: approvalProvisionDocumentation },
+  );
+
+const accountsLecturerRouter = new Elysia({ name: "accounts.lecturer" })
+  .use(jwt({ name: "jwt", secret: jwtSecret, exp: "7d" }))
   .derive(requireRoleMiddleware("lecturer", activeSessionService))
   .post("/accounts/find", (context) => FindAccountsController.handle(context), {
     detail: findAccountsDocumentation,
@@ -119,3 +127,9 @@ export const accountsRouter = new Elysia({ name: "accounts" })
   .post("/accounts/selfedit", (context) => selfEditController.handle(context), {
     detail: selfEditDocumentation,
   });
+
+export const accountsRouter = new Elysia({ name: "accounts" })
+  .use(accountsPublicRouter)
+  .use(accountsAdminRouter)
+  .use(accountsDirectorRouter)
+  .use(accountsLecturerRouter);

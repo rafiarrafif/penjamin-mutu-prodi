@@ -17,7 +17,12 @@ export abstract class GetScoringResultDetailService {
         statusCode: 404,
       });
     const isSecret = row.dataSubmission.dataEntry?.isSecret === true;
-    const privileged = ["admin", "director"].includes(role.toLowerCase());
+    const privileged = [
+      "admin",
+      "director",
+      "verifier",
+      "verificator",
+    ].includes(role.toLowerCase());
     const picIds = privileged
       ? []
       : await GetAccountPicRequirementIdsService.execute({
@@ -35,6 +40,15 @@ export abstract class GetScoringResultDetailService {
         new Error("Forbidden to view secret submission scoring result."),
         { statusCode: 403 },
       );
+    if (role.toLowerCase() === "lecturer") {
+      if (!picIds.includes(row.dataSubmission.dataRequirementId))
+        throw Object.assign(
+          new Error(
+            "Lecturers may view scoring results only for requirements linked to their active department.",
+          ),
+          { statusCode: 403 },
+        );
+    }
     return {
       submission_id: row.dataSubmissionId,
       scoring_method_id: row.scoringMethodId,

@@ -12,7 +12,11 @@ export abstract class DownloadEntryService {
     role: string,
   ) {
     const normalizedRole = role.toLowerCase();
-    if (!["lecturer", "admin", "director"].includes(normalizedRole))
+    if (
+      !["lecturer", "verifier", "verificator", "admin", "director"].includes(
+        normalizedRole,
+      )
+    )
       throw Object.assign(new Error("You cannot download entries."), {
         statusCode: 403,
       });
@@ -24,7 +28,12 @@ export abstract class DownloadEntryService {
       });
 
     if (entry.isSecret) {
-      const picRequirementIds = ["admin", "director"].includes(normalizedRole)
+      const picRequirementIds = [
+        "admin",
+        "director",
+        "verifier",
+        "verificator",
+      ].includes(normalizedRole)
         ? []
         : await GetAccountPicRequirementIdsService.execute({
             account_id: accountId,

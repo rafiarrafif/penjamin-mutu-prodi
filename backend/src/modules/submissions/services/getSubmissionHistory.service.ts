@@ -14,17 +14,33 @@ export abstract class GetSubmissionHistoryService {
     role: string,
   ) {
     const normalizedRole = role.toLowerCase();
-    if (!["lecturer", "admin", "director"].includes(normalizedRole))
+    if (
+      !["lecturer", "verifier", "verificator", "admin", "director"].includes(
+        normalizedRole,
+      )
+    )
       throw createError("You cannot access submission history.", 403);
 
     const submissions = await GetSubmissionHistoryRepository.findAll(input);
-    const picRequirementIds = ["admin", "director"].includes(normalizedRole)
+    const picRequirementIds = [
+      "admin",
+      "director",
+      "verifier",
+      "verificator",
+    ].includes(normalizedRole)
       ? []
       : await GetAccountPicRequirementIdsService.execute({
           account_id: accountId,
         });
 
-    return submissions.filter((submission) =>
+    const scoped =
+      normalizedRole === "lecturer"
+        ? submissions.filter((submission) =>
+            picRequirementIds.includes(submission.data_requirement_id),
+          )
+        : submissions;
+
+    return scoped.filter((submission) =>
       canViewSecretEntry({
         role: normalizedRole,
         is_secret: submission.entry?.is_secret === true,

@@ -14,7 +14,11 @@ export abstract class GetAllSubmissionsService {
     role: string,
   ) {
     const normalizedRole = role.toLowerCase();
-    if (!["lecturer", "admin", "director"].includes(normalizedRole))
+    if (
+      !["lecturer", "verifier", "verificator", "admin", "director"].includes(
+        normalizedRole,
+      )
+    )
       throw createError("You cannot access submissions.", 403);
 
     const submissions = await GetAllSubmissionsRepository.findAll(input);
@@ -33,13 +37,25 @@ export abstract class GetAllSubmissionsService {
       ? latest.filter((submission) => submission.status === input.status)
       : latest;
 
-    const picRequirementIds = ["admin", "director"].includes(normalizedRole)
+    const picRequirementIds = [
+      "admin",
+      "director",
+      "verifier",
+      "verificator",
+    ].includes(normalizedRole)
       ? []
       : await GetAccountPicRequirementIdsService.execute({
           account_id: accountId,
         });
 
-    return statusFiltered.filter((submission) =>
+    const scoped =
+      normalizedRole === "lecturer"
+        ? statusFiltered.filter((submission) =>
+            picRequirementIds.includes(submission.data_requirement_id),
+          )
+        : statusFiltered;
+
+    return scoped.filter((submission) =>
       canViewSecretEntry({
         role: normalizedRole,
         is_secret: submission.entry?.is_secret === true,

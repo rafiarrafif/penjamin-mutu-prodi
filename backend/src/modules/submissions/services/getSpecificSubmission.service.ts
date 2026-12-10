@@ -9,7 +9,11 @@ function createError(message: string, statusCode: number): Error {
 export abstract class GetSpecificSubmissionService {
   static async execute(submissionId: string, accountId: string, role: string) {
     const normalizedRole = role.toLowerCase();
-    if (!["lecturer", "admin", "director"].includes(normalizedRole))
+    if (
+      !["lecturer", "verifier", "verificator", "admin", "director"].includes(
+        normalizedRole,
+      )
+    )
       throw createError("You cannot access submissions.", 403);
 
     const submission =
@@ -17,7 +21,12 @@ export abstract class GetSpecificSubmissionService {
     if (!submission) throw createError("Submission not found.", 404);
 
     if (submission.entry?.is_secret) {
-      const picRequirementIds = ["admin", "director"].includes(normalizedRole)
+      const picRequirementIds = [
+        "admin",
+        "director",
+        "verifier",
+        "verificator",
+      ].includes(normalizedRole)
         ? []
         : await GetAccountPicRequirementIdsService.execute({
             account_id: accountId,
@@ -32,6 +41,18 @@ export abstract class GetSpecificSubmissionService {
         })
       )
         throw createError("You cannot view this secret submission.", 403);
+    }
+
+    if (normalizedRole === "lecturer") {
+      const picRequirementIds =
+        await GetAccountPicRequirementIdsService.execute({
+          account_id: accountId,
+        });
+      if (!picRequirementIds.includes(submission.data_requirement_id))
+        throw createError(
+          "You can only access submissions for requirements linked to your active department.",
+          403,
+        );
     }
 
     return submission;

@@ -115,10 +115,6 @@ export const getSpecificDepartmentDocumentation: OpenAPIV3.OperationObject = {
       description: "The request body is invalid.",
       content: { "application/json": { schema: errorEnvelope } },
     },
-    403: {
-      description: "Lecturer is not an active member.",
-      content: { "application/json": { schema: errorEnvelope } },
-    },
     404: {
       description: "Department not found.",
       content: { "application/json": { schema: errorEnvelope } },

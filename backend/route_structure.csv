@@ -7,6 +7,7 @@ POST /accounts/editfromadmin,Edit account data as an administrator,1,0,0,1,1
 POST /accounts/deletefromadmin,Soft-delete an account and revoke its active sessions,1,0,0,1,1
 POST /accounts/find,Search and list non-deleted accounts,1,1,1,1,1
 POST /accounts/selfedit,Edit the authenticated user's own account information,1,1,1,1,1
+POST /logs/actions/getall,List action logs with optional table or account filters and pagination,1,1,1,1,1
 POST /sessions/revokecurrent,Revoke the authenticated current session,1,1,1,1,1
 POST /session/current,Retrieve the authenticated current session and account context,1,1,1,1,1
 POST /departments/getalllist,List all non-deleted departments and active counts,1,1,1,1,1
@@ -60,4 +61,5 @@ POST /scoring/methods/edit,Edit a scoring method scoped to active PIC requiremen
 POST /scoring/methods/delete,Delete a scoring method scoped to active PIC requirements for lecturers,1,1*,0,1,1
 POST /scoring/results/calculate,Start a scoring job for an accepted submission and matching method,1,1*,0,1,1
 POST /scoring/results/abort,Abort a loading scoring job for an active PIC-linked submission,1,1*,0,1,1
+POST /accounts/purgefromadmin,Permanently purge a soft-deleted account and its dependent personal records,1,0,0,1,1
 GET /,Health and basic API welcome endpoint,0,0,0,0,0

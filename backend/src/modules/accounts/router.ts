@@ -40,6 +40,10 @@ import { deleteFromAdminDocumentation } from "./documentations/deleteFromAdmin.d
 import { selfEditDocumentation } from "./documentations/selfEdit.documentation";
 import { FindAccountsController } from "./controllers/findAccounts.controller";
 import { findAccountsDocumentation } from "./documentations/findAccounts.documentation";
+import { PurgeFromAdminController } from "./controllers/purgeFromAdmin.controller";
+import { PurgeFromAdminService } from "./services/purgeFromAdmin.service";
+import { PurgeFromAdminRepository } from "./repositories/purgeFromAdmin.repository";
+import { purgeFromAdminDocumentation } from "./documentations/purgeFromAdmin.documentation";
 
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret) throw new Error("JWT_SECRET is not configured");
@@ -77,6 +81,9 @@ const deleteController = new DeleteFromAdminController(
 const selfEditController = new SelfEditController(
   new SelfEditService(new SelfEditRepository(prisma)),
 );
+const purgeController = new PurgeFromAdminController(
+  new PurgeFromAdminService(new PurgeFromAdminRepository(prisma)),
+);
 
 const accountsPublicRouter = new Elysia({ name: "accounts.public" })
   .use(jwt({ name: "jwt", secret: jwtSecret, exp: "7d" }))
@@ -107,6 +114,11 @@ const accountsAdminRouter = new Elysia({ name: "accounts.admin" })
     "/accounts/deletefromadmin",
     (context) => deleteController.handle(context),
     { detail: deleteFromAdminDocumentation },
+  )
+  .post(
+    "/accounts/purgefromadmin",
+    (context) => purgeController.handle(context),
+    { detail: purgeFromAdminDocumentation },
   );
 
 const accountsDirectorRouter = new Elysia({ name: "accounts.director" })

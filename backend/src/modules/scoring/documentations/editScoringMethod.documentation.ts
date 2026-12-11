@@ -1,4 +1,47 @@
 import type { OpenAPIV3 } from "openapi-types";
+
+const successEnvelope: OpenAPIV3.SchemaObject = {
+  type: "object",
+  required: ["success", "status", "message", "data"],
+  properties: {
+    success: { type: "boolean", enum: [true] },
+    status: { type: "integer" },
+    message: {
+      type: "object",
+      required: ["title", "description"],
+      properties: {
+        title: { type: "string" },
+        description: { type: "string" },
+      },
+    },
+    data: {
+      type: "array",
+      items: { type: "object", additionalProperties: true },
+    },
+  },
+};
+
+const errorEnvelope: OpenAPIV3.SchemaObject = {
+  type: "object",
+  required: ["success", "status", "message", "errors"],
+  properties: {
+    success: { type: "boolean", enum: [false] },
+    status: { type: "integer" },
+    message: {
+      type: "object",
+      required: ["title", "description"],
+      properties: {
+        title: { type: "string" },
+        description: { type: "string" },
+      },
+    },
+    errors: {
+      type: "array",
+      items: { type: "object", additionalProperties: true },
+    },
+  },
+};
+
 export const editScoringMethodDocumentation: OpenAPIV3.OperationObject = {
   summary: "Edit scoring method",
   tags: ["Scoring"],
@@ -23,10 +66,33 @@ export const editScoringMethodDocumentation: OpenAPIV3.OperationObject = {
     },
   },
   responses: {
-    200: { description: "Method updated." },
-    400: { description: "Formula or validation error." },
-    403: { description: "Forbidden lecturer." },
-    404: { description: "Method not found." },
-    409: { description: "Loading job or missing template." },
+    200: {
+      description: "Method updated.",
+      content: { "application/json": { schema: successEnvelope } },
+    },
+    400: {
+      description: "Formula or validation error.",
+      content: { "application/json": { schema: errorEnvelope } },
+    },
+    401: {
+      description: "A valid signed JWT and active session are required.",
+      content: { "application/json": { schema: errorEnvelope } },
+    },
+    403: {
+      description: "Forbidden lecturer.",
+      content: { "application/json": { schema: errorEnvelope } },
+    },
+    404: {
+      description: "Method not found.",
+      content: { "application/json": { schema: errorEnvelope } },
+    },
+    409: {
+      description: "Loading job or missing template.",
+      content: { "application/json": { schema: errorEnvelope } },
+    },
+    500: {
+      description: "An unexpected server error occurred.",
+      content: { "application/json": { schema: errorEnvelope } },
+    },
   },
 };

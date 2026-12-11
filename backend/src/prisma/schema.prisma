@@ -92,6 +92,7 @@ model Department {
 model Account {
   id                       String                @id @db.UniqueIdentifier
   sub                      String?               @db.VarChar(255)
+  nip                      String?               @unique @db.Char(18)
   fullname                 String                @db.VarChar(255)
   email                    String                @unique @db.VarChar(255)
   profilePicture           String?               @map("profile_picture") @db.VarChar(255)
@@ -181,6 +182,8 @@ model DataSubmission {
   createdAt         DateTime        @map("created_at") @db.DateTime2
   updatedAt         DateTime        @map("updated_at") @db.DateTime2
   deletedAt         DateTime?       @map("deleted_at") @db.DateTime2
+  isPublic          Boolean?        @map("is_public") @db.Bit
+  proofLink         String?         @map("proof_link") @db.VarChar(255)
   requirement       DataRequirement @relation(fields: [dataRequirementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   period            Period          @relation(fields: [periodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   dataEntry         DataEntry?

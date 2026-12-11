@@ -58,7 +58,6 @@ export class AssignDepartmentPicRepository implements AssignDepartmentPicReposit
         startDate,
         endDate: null,
         createdAt: now,
-        updatedAt: now,
       },
     });
   }

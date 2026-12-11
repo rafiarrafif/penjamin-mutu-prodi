@@ -87,5 +87,9 @@ export const createDataCategoryDocumentation: OpenAPIV3.OperationObject = {
       description: "The authenticated account is below admin role.",
       content: { "application/json": { schema: errorEnvelope } },
     },
+    500: {
+      description: "An unexpected server error occurred.",
+      content: { "application/json": { schema: errorEnvelope } },
+    },
   },
 };

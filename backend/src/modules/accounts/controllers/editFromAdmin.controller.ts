@@ -6,19 +6,25 @@ import type { EditFromAdminService } from "../services/editFromAdmin.service";
 interface EditFromAdminControllerContext {
   body: unknown;
   set: { status?: number | string };
+  accountId: string;
   accountRole: string;
 }
 
 export class EditFromAdminController {
   constructor(private readonly service: EditFromAdminService) {}
 
-  async handle({ body, set, accountRole }: EditFromAdminControllerContext) {
+  async handle({
+    body,
+    set,
+    accountId,
+    accountRole,
+  }: EditFromAdminControllerContext) {
     try {
       const parsedBody = editFromAdminSchema.safeParse(body);
       if (!parsedBody.success) return handleError(parsedBody.error, { set });
 
       const updatedAccount = await this.service.execute(
-        parsedBody.data,
+        { ...parsedBody.data, requesterAccountId: accountId },
         accountRole,
       );
 

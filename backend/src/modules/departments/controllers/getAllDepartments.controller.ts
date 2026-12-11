@@ -18,7 +18,7 @@ export class GetAllDepartmentsController {
     try {
       const parsed = getAllDepartmentsSchema.safeParse(body);
       if (!parsed.success) return handleError(parsed.error, { set });
-      const departments = await this.service.execute(accountId, accountRole);
+      const departments = await this.service.execute();
       return successResponse(
         { set },
         {

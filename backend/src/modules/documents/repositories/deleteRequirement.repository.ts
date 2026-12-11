@@ -25,7 +25,7 @@ export class DeleteRequirementRepository {
         const endDate = pic.startDate > today ? pic.startDate : today;
         await tx.departmentPic.update({
           where: { id: pic.id },
-          data: { endDate, updatedAt: now },
+          data: { endDate },
         });
       }
       const requirement = await tx.dataRequirement.update({

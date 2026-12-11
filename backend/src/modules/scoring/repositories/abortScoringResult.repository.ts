@@ -3,7 +3,15 @@ export abstract class AbortScoringResultRepository {
   static find(submissionId: string, methodId: string) {
     return prisma.scoringResult.findFirst({
       where: { dataSubmissionId: submissionId, scoringMethodId: methodId },
-      select: { status: true },
+      select: {
+        status: true,
+        dataSubmission: {
+          select: { dataRequirementId: true },
+        },
+        scoringMethod: {
+          select: { dataRequirementObjectiveId: true },
+        },
+      },
     });
   }
   static abort(

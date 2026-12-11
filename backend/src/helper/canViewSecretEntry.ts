@@ -10,11 +10,16 @@ export function canViewSecretEntry({
   pic_requirement_ids: readonly string[];
 }): boolean {
   if (!is_secret) return true;
+
   const normalized = role.toLowerCase();
-  if (["admin", "director", "verificator", "verifier"].includes(normalized))
+  if (
+    normalized === "admin" ||
+    normalized === "director" ||
+    normalized === "verifier" ||
+    normalized === "verificator"
+  )
     return true;
-  return (
-    normalized === "lecturer" &&
-    pic_requirement_ids.includes(data_requirement_id)
-  );
+  if (normalized !== "lecturer") return false;
+
+  return pic_requirement_ids.includes(data_requirement_id);
 }

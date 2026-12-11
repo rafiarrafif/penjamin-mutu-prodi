@@ -5,28 +5,60 @@ export abstract class GetAccountPicRequirementIdsRepository {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const assignments = await prisma.departmentPic.findMany({
+    const activeAccount = await prisma.account.findFirst({
+      where: { id: accountId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!activeAccount) return [];
+
+    const memberships = await prisma.departmentMember.findMany({
       where: {
+        accountId,
         startDate: { lte: today },
         OR: [{ endDate: null }, { endDate: { gte: today } }],
-        requirement: { deletedAt: null },
-        department: {
-          deletedAt: null,
-          histories: {
-            some: {
-              accountId,
-              startDate: { lte: today },
-              OR: [{ endDate: null }, { endDate: { gte: today } }],
-              account: { deletedAt: null },
-            },
-          },
-        },
+      },
+      select: { departmentId: true },
+      distinct: ["departmentId"],
+    });
+
+    const membershipDepartmentIds = [
+      ...new Set(memberships.map(({ departmentId }) => departmentId)),
+    ];
+    if (membershipDepartmentIds.length === 0) return [];
+
+    const activeDepartments = await prisma.department.findMany({
+      where: {
+        id: { in: membershipDepartmentIds },
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+
+    const activeDepartmentIds = activeDepartments.map(({ id }) => id);
+    if (activeDepartmentIds.length === 0) return [];
+
+    const assignments = await prisma.departmentPic.findMany({
+      where: {
+        departmentId: { in: activeDepartmentIds },
+        startDate: { lte: today },
+        OR: [{ endDate: null }, { endDate: { gte: today } }],
       },
       select: { dataRequirementId: true },
     });
 
-    return [
+    const assignedRequirementIds = [
       ...new Set(assignments.map(({ dataRequirementId }) => dataRequirementId)),
     ];
+    if (assignedRequirementIds.length === 0) return [];
+
+    const activeRequirements = await prisma.dataRequirement.findMany({
+      where: {
+        id: { in: assignedRequirementIds },
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+
+    return activeRequirements.map(({ id }) => id);
   }
 }

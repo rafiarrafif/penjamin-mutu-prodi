@@ -12,8 +12,8 @@ export abstract class GetScoringResultListService {
     const privileged = [
       "admin",
       "director",
-      "verificator",
       "verifier",
+      "verificator",
     ].includes(role.toLowerCase());
     const picIds = privileged
       ? []
@@ -21,6 +21,11 @@ export abstract class GetScoringResultListService {
           account_id: accountId,
         });
     return rows
+      .filter(
+        (row) =>
+          role.toLowerCase() !== "lecturer" ||
+          picIds.includes(row.dataSubmission.dataRequirementId),
+      )
       .filter((row) =>
         canViewSecretEntry({
           role,

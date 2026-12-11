@@ -47,20 +47,18 @@ export abstract class ReviewSubmissionRepository {
           status: input.status,
           reviewerMessage: input.reviewer_message ?? null,
           reviewedAt: now,
-          accountIdReviewer: reviewerId,
           updatedAt: now,
         },
         select: {
           id: true,
           dataRequirementId: true,
           periodId: true,
-          accountIdSubmitter: true,
-          accountIdReviewer: true,
           status: true,
           reviewerMessage: true,
           reviewedAt: true,
           createdAt: true,
           updatedAt: true,
+          proofLink: true,
           dataEntry: {
             select: {
               id: true,
@@ -68,8 +66,6 @@ export abstract class ReviewSubmissionRepository {
               fileType: true,
               fileSizeBytes: true,
               isSecret: true,
-              createdAt: true,
-              updatedAt: true,
             },
           },
         },
@@ -92,13 +88,12 @@ export abstract class ReviewSubmissionRepository {
         id: updated.id,
         data_requirement_id: updated.dataRequirementId,
         period_id: updated.periodId,
-        account_id_submitter: updated.accountIdSubmitter,
-        account_id_reviewer: updated.accountIdReviewer,
         status: updated.status,
         reviewer_message: updated.reviewerMessage,
         reviewed_at: updated.reviewedAt,
         created_at: updated.createdAt,
         updated_at: updated.updatedAt,
+        proof_link: updated.proofLink,
         entry: updated.dataEntry
           ? {
               id: updated.dataEntry.id,
@@ -106,8 +101,6 @@ export abstract class ReviewSubmissionRepository {
               file_type: updated.dataEntry.fileType,
               file_size_bytes: Number(updated.dataEntry.fileSizeBytes),
               is_secret: updated.dataEntry.isSecret,
-              created_at: updated.dataEntry.createdAt,
-              updated_at: updated.dataEntry.updatedAt,
             }
           : null,
       };

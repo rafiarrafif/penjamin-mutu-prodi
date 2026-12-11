@@ -1,5 +1,94 @@
 import type { OpenAPIV3 } from "openapi-types";
 
+const successEnvelope: OpenAPIV3.SchemaObject = {
+  type: "object",
+  required: ["success", "status", "message", "data"],
+  properties: {
+    success: { type: "boolean", enum: [true] },
+    status: { type: "integer" },
+    message: {
+      type: "object",
+      required: ["title", "description"],
+      properties: {
+        title: { type: "string" },
+        description: { type: "string" },
+      },
+    },
+    data: {
+      type: "array",
+      items: {
+        type: "object",
+        required: [
+          "id",
+          "slug",
+          "name",
+          "createdAt",
+          "updatedAt",
+          "deletedAt",
+          "requirements",
+        ],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          slug: { type: "string", maxLength: 255 },
+          name: { type: "string", maxLength: 255 },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+          deletedAt: { type: "string", format: "date-time", nullable: true },
+          requirements: {
+            type: "array",
+            items: {
+              type: "object",
+              required: [
+                "id",
+                "dataCategoryId",
+                "frequencyCode",
+                "name",
+                "createdAt",
+                "updatedAt",
+                "deletedAt",
+              ],
+              properties: {
+                id: { type: "string", format: "uuid" },
+                dataCategoryId: { type: "string", format: "uuid" },
+                frequencyCode: { type: "string", maxLength: 32 },
+                name: { type: "string", maxLength: 500 },
+                createdAt: { type: "string", format: "date-time" },
+                updatedAt: { type: "string", format: "date-time" },
+                deletedAt: {
+                  type: "string",
+                  format: "date-time",
+                  nullable: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+const errorEnvelope: OpenAPIV3.SchemaObject = {
+  type: "object",
+  required: ["success", "status", "message", "errors"],
+  properties: {
+    success: { type: "boolean", enum: [false] },
+    status: { type: "integer" },
+    message: {
+      type: "object",
+      required: ["title", "description"],
+      properties: {
+        title: { type: "string" },
+        description: { type: "string" },
+      },
+    },
+    errors: {
+      type: "array",
+      items: { type: "object", additionalProperties: true },
+    },
+  },
+};
+
 export const getSpecificDataCategoryDocumentation: OpenAPIV3.OperationObject = {
   summary: "Get a data category with requirements",
   tags: ["Documents"],
@@ -20,7 +109,29 @@ export const getSpecificDataCategoryDocumentation: OpenAPIV3.OperationObject = {
     },
   },
   responses: {
-    200: { description: "Data category and requirements retrieved." },
-    404: { description: "Data category not found." },
+    200: {
+      description: "Data category and requirements retrieved.",
+      content: { "application/json": { schema: successEnvelope } },
+    },
+    400: {
+      description: "The request body is invalid.",
+      content: { "application/json": { schema: errorEnvelope } },
+    },
+    401: {
+      description: "A valid signed JWT and active session are required.",
+      content: { "application/json": { schema: errorEnvelope } },
+    },
+    403: {
+      description: "The authenticated account role is not permitted.",
+      content: { "application/json": { schema: errorEnvelope } },
+    },
+    404: {
+      description: "Data category not found.",
+      content: { "application/json": { schema: errorEnvelope } },
+    },
+    500: {
+      description: "An unexpected server error occurred.",
+      content: { "application/json": { schema: errorEnvelope } },
+    },
   },
 };

@@ -110,7 +110,7 @@ const unassignPicController = new UnassignDepartmentPicController(
   ),
 );
 
-export const departmentsRouter = new Elysia({ name: "departments" })
+const departmentsReadRouter = new Elysia({ name: "departments.read" })
   .use(jwt({ name: "jwt", secret: jwtSecret }))
   .derive(
     requireRoles(
@@ -132,7 +132,10 @@ export const departmentsRouter = new Elysia({ name: "departments" })
     "/departments/members/getlist",
     (context) => getMembersController.handle(context),
     { detail: getDepartmentMembersDocumentation },
-  )
+  );
+
+const departmentsWriteRouter = new Elysia({ name: "departments.write" })
+  .use(jwt({ name: "jwt", secret: jwtSecret }))
   .derive(requireRoles(["admin", "director"], activeSessionService))
   .post("/departments/", (context) => createController.handle(context), {
     detail: createNewDepartmentDocumentation,
@@ -163,3 +166,7 @@ export const departmentsRouter = new Elysia({ name: "departments" })
     (context) => unassignPicController.handle(context),
     { detail: unassignDepartmentPicDocumentation },
   );
+
+export const departmentsRouter = new Elysia({ name: "departments" })
+  .use(departmentsReadRouter)
+  .use(departmentsWriteRouter);

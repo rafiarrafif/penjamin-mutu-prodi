@@ -38,6 +38,14 @@ import { approvalProvisionDocumentation } from "./documentations/approvalProvisi
 import { editFromAdminDocumentation } from "./documentations/editFromAdmin.documentation";
 import { deleteFromAdminDocumentation } from "./documentations/deleteFromAdmin.documentation";
 import { selfEditDocumentation } from "./documentations/selfEdit.documentation";
+import { FindAccountsController } from "./controllers/findAccounts.controller";
+import { findAccountsDocumentation } from "./documentations/findAccounts.documentation";
+import { PurgeFromAdminController } from "./controllers/purgeFromAdmin.controller";
+import { PurgeFromAdminService } from "./services/purgeFromAdmin.service";
+import { PurgeFromAdminRepository } from "./repositories/purgeFromAdmin.repository";
+import { purgeFromAdminDocumentation } from "./documentations/purgeFromAdmin.documentation";
+import { GetDeletedAccountsController } from "./controllers/getDeletedAccounts.controller";
+import { getDeletedAccountsDocumentation } from "./documentations/getDeletedAccounts.documentation";
 
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret) throw new Error("JWT_SECRET is not configured");
@@ -75,8 +83,11 @@ const deleteController = new DeleteFromAdminController(
 const selfEditController = new SelfEditController(
   new SelfEditService(new SelfEditRepository(prisma)),
 );
+const purgeController = new PurgeFromAdminController(
+  new PurgeFromAdminService(new PurgeFromAdminRepository(prisma)),
+);
 
-export const accountsRouter = new Elysia({ name: "accounts" })
+const accountsPublicRouter = new Elysia({ name: "accounts.public" })
   .use(jwt({ name: "jwt", secret: jwtSecret, exp: "7d" }))
   .onBeforeHandle(unauthenticatedOnlyMiddleware)
   .post(
@@ -88,18 +99,14 @@ export const accountsRouter = new Elysia({ name: "accounts" })
     "/accounts/auth/callback/google",
     (context) => googleCallbackController.handle(context),
     { detail: googleAuthorizationCallbackDocumentation },
-  )
+  );
+
+const accountsAdminRouter = new Elysia({ name: "accounts.admin" })
+  .use(jwt({ name: "jwt", secret: jwtSecret, exp: "7d" }))
   .derive(requireRoles(["admin", "director"], activeSessionService))
   .post("/accounts/", (context) => createController.handle(context), {
     detail: createAccountDocumentation,
   })
-  .derive(requireRoles(["admin", "director"], activeSessionService))
-  .post(
-    "/accounts/approvalprovision",
-    (context) => approvalController.handle(context),
-    { detail: approvalProvisionDocumentation },
-  )
-  .derive(requireRoles(["admin", "director"], activeSessionService))
   .post(
     "/accounts/editfromadmin",
     (context) => editController.handle(context),
@@ -110,7 +117,38 @@ export const accountsRouter = new Elysia({ name: "accounts" })
     (context) => deleteController.handle(context),
     { detail: deleteFromAdminDocumentation },
   )
+  .post(
+    "/accounts/purgefromadmin",
+    (context) => purgeController.handle(context),
+    { detail: purgeFromAdminDocumentation },
+  )
+  .post(
+    "/accounts/getdeleted/",
+    (context) => GetDeletedAccountsController.handle(context),
+    { detail: getDeletedAccountsDocumentation },
+  );
+
+const accountsDirectorRouter = new Elysia({ name: "accounts.director" })
+  .use(jwt({ name: "jwt", secret: jwtSecret, exp: "7d" }))
+  .derive(requireRoles(["director"], activeSessionService))
+  .post(
+    "/accounts/approvalprovision",
+    (context) => approvalController.handle(context),
+    { detail: approvalProvisionDocumentation },
+  );
+
+const accountsLecturerRouter = new Elysia({ name: "accounts.lecturer" })
+  .use(jwt({ name: "jwt", secret: jwtSecret, exp: "7d" }))
   .derive(requireRoleMiddleware("lecturer", activeSessionService))
+  .post("/accounts/find", (context) => FindAccountsController.handle(context), {
+    detail: findAccountsDocumentation,
+  })
   .post("/accounts/selfedit", (context) => selfEditController.handle(context), {
     detail: selfEditDocumentation,
   });
+
+export const accountsRouter = new Elysia({ name: "accounts" })
+  .use(accountsPublicRouter)
+  .use(accountsAdminRouter)
+  .use(accountsDirectorRouter)
+  .use(accountsLecturerRouter);

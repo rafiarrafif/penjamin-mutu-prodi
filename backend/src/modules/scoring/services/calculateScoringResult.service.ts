@@ -2,11 +2,13 @@ import type { CalculateScoringResultInput } from "../schemas/calculateScoringRes
 import { CalculateScoringResultRepository } from "../repositories/calculateScoringResult.repository";
 import { GetSubmissionForScoringService } from "../../submissions/services/getSubmissionForScoring.service";
 import { RunScoringJobService } from "./runScoringJob.service";
+import { GetAccountPicRequirementIdsService } from "../../departments/services/getAccountPicRequirementIds.service";
 export abstract class CalculateScoringResultService {
   static async execute(
     input: CalculateScoringResultInput,
     accountId: string,
     sessionId: string,
+    role: string,
   ) {
     const method = await CalculateScoringResultRepository.findMethod(
       input.scoring_method_id,
@@ -46,6 +48,22 @@ export abstract class CalculateScoringResultService {
       throw Object.assign(new Error("Submission not found."), {
         statusCode: 404,
       });
+    if (role.toLowerCase() === "lecturer") {
+      const requirementIds = await GetAccountPicRequirementIdsService.execute({
+        account_id: accountId,
+      });
+      if (
+        !requirementIds.includes(method.dataRequirementObjectiveId) ||
+        !requirementIds.includes(submission.data_requirement_id)
+      ) {
+        throw Object.assign(
+          new Error(
+            "Lecturers may score only submissions linked to their active department PIC requirements.",
+          ),
+          { statusCode: 403 },
+        );
+      }
+    }
     await CalculateScoringResultRepository.start(
       input.submission_id,
       input.scoring_method_id,

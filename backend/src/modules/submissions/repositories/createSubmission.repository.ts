@@ -21,7 +21,7 @@ export abstract class CreateSubmissionRepository {
       if (!requirement) throw createError("Data requirement not found.", 404);
 
       const period = await tx.period.findFirst({
-        where: { id: input.period_id, deletedAt: null },
+        where: { id: input.period_id },
         select: { id: true, frequencyCode: true },
       });
       if (!period) throw createError("Collection period not found.", 404);
@@ -38,8 +38,9 @@ export abstract class CreateSubmissionRepository {
           id: submissionId,
           dataRequirementId: requirement.id,
           periodId: period.id,
-          accountIdSubmitter: accountId,
           status: "hold",
+          isPublic: input.is_public,
+          proofLink: input.proof_link ?? null,
           createdAt: now,
           updatedAt: now,
         },
@@ -54,8 +55,6 @@ export abstract class CreateSubmissionRepository {
           fileSizeBytes: BigInt(input.file.size),
           storagePath: storedFilename,
           isSecret: input.is_secret,
-          createdAt: now,
-          updatedAt: now,
         },
         select: {
           id: true,
@@ -63,8 +62,6 @@ export abstract class CreateSubmissionRepository {
           fileType: true,
           fileSizeBytes: true,
           isSecret: true,
-          createdAt: true,
-          updatedAt: true,
         },
       });
 
@@ -97,21 +94,19 @@ export abstract class CreateSubmissionRepository {
         id: submissionId,
         data_requirement_id: requirement.id,
         period_id: period.id,
-        account_id_submitter: accountId,
-        account_id_reviewer: null,
         status: "hold",
         reviewer_message: null,
         reviewed_at: null,
         created_at: now,
         updated_at: now,
+        is_public: input.is_public,
+        proof_link: input.proof_link ?? null,
         entry: {
           id: entry.id,
           file_name: entry.fileName,
           file_type: entry.fileType,
           file_size_bytes: Number(entry.fileSizeBytes),
           is_secret: entry.isSecret,
-          created_at: entry.createdAt,
-          updated_at: entry.updatedAt,
         },
       };
     });

@@ -8,11 +8,13 @@ export abstract class AbortScoringResultController {
     set,
     accountId,
     sessionId,
+    accountRole,
   }: {
     body: unknown;
     set: { status?: number | string };
     accountId: string;
     sessionId: string;
+    accountRole: string;
   }) {
     try {
       const input = abortScoringResultSchema.parse(body);
@@ -20,6 +22,7 @@ export abstract class AbortScoringResultController {
         input,
         accountId,
         sessionId,
+        accountRole,
       );
       return successResponse(
         { set },

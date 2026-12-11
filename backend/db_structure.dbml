@@ -71,6 +71,7 @@ Table "dbo"."accounts" {
   "id" uniqueidentifier [pk, not null]
   "sub" varchar(255)
   "fullname" varchar(255) [not null]
+  "nip" char(18) [unique]
   "email" varchar(255) [unique, not null]
   "profile_picture" varchar(255)
   "role" varchar(12) [not null, note: 'enum: admin, lecturer, verificator, director']
@@ -117,13 +118,14 @@ Table "dbo"."periods" {
 Table "dbo"."scoring_result" {
   "data_submission_id" uniqueidentifier [not null, ref: > "dbo"."data_submissions"."id"]
   "scoring_method_id" uniqueidentifier [not null, ref: > "dbo"."scoring_methods"."id"]
-  "period" uniqueidentifier [not null, ref: > "dbo"."periods"."id"]
-  "result" varchar(255) [not null]
+  "period_id" uniqueidentifier [not null, ref: > "dbo"."periods"."id"]
+  "result" varchar(255)
+  "status" varchar(32) [not null, note: 'enum: loading, finish, error, aborted']
   "created_at" datetime2 [not null]
   "updated_at" datetime2 [not null]
 
   Indexes {
-    (data_submission_id, scoring_method_id, period) [pk]
+    (data_submission_id, scoring_method_id, period_id) [pk]
   }
 }
 

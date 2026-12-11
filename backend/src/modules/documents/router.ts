@@ -206,7 +206,7 @@ const activeSessionService = new FindActiveSessionService(
   new FindActiveSessionRepository(prisma),
 );
 
-export const documentsRouter = new Elysia({ name: "documents" })
+const documentsReadRouter = new Elysia({ name: "documents.read" })
   .use(jwt({ name: "jwt", secret: jwtSecret }))
   .derive(requireRoleMiddleware("lecturer", activeSessionService))
   .post(
@@ -239,6 +239,19 @@ export const documentsRouter = new Elysia({ name: "documents" })
     (context) => getSpecificRequirementController.handle(context),
     { detail: getSpecificRequirementDocumentation },
   )
+  .post(
+    "/documents/requirements/columns/getlist",
+    (context) => getRequirementColumnListController.handle(context),
+    { detail: getRequirementColumnListDocumentation },
+  )
+  .post(
+    "/documents/requirements/columns/download",
+    (context) => DownloadRequirementColumnsController.handle(context),
+    { detail: downloadRequirementColumnsDocumentation },
+  );
+
+const documentsWriteRouter = new Elysia({ name: "documents.write" })
+  .use(jwt({ name: "jwt", secret: jwtSecret }))
   .derive(requireRoles(["admin", "director"], activeSessionService))
   .post(
     "/documents/categories/",
@@ -301,12 +314,6 @@ export const documentsRouter = new Elysia({ name: "documents" })
     { detail: deleteRequirementDocumentation },
   )
   .post(
-    "/documents/requirements/columns/getlist",
-    (context) => getRequirementColumnListController.handle(context),
-    { detail: getRequirementColumnListDocumentation },
-  )
-  .derive(requireRoles(["admin", "director"], activeSessionService))
-  .post(
     "/documents/requirements/columns/",
     (context) => createRequirementColumnsController.handle(context),
     { detail: createRequirementColumnsDocumentation },
@@ -320,10 +327,8 @@ export const documentsRouter = new Elysia({ name: "documents" })
     "/documents/requirements/columns/delete",
     (context) => deleteRequirementColumnsController.handle(context),
     { detail: deleteRequirementColumnsDocumentation },
-  )
-  .post(
-    "/documents/requirements/columns/download",
-    (context) => DownloadRequirementColumnsController.handle(context),
-    { detail: downloadRequirementColumnsDocumentation },
-  )
-  .derive(requireRoles(["admin", "director"], activeSessionService));
+  );
+
+export const documentsRouter = new Elysia({ name: "documents" })
+  .use(documentsReadRouter)
+  .use(documentsWriteRouter);

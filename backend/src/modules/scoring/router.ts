@@ -34,10 +34,7 @@ const activeSessionService = new FindActiveSessionService(
   new FindActiveSessionRepository(prisma),
 );
 
-export const scoringRouter = new Elysia({
-  name: "scoring.router",
-  prefix: "/scoring",
-})
+const scoringReadRouter = new Elysia({ name: "scoring.read" })
   .use(jwt({ name: "jwt", secret: jwtSecret }))
   .derive(requireRoleMiddleware("lecturer", activeSessionService))
   .post(
@@ -59,7 +56,10 @@ export const scoringRouter = new Elysia({
     "/scoring/results/getspecific",
     (context) => GetScoringResultDetailController.handle(context),
     { detail: getScoringResultDetailDocumentation },
-  )
+  );
+
+const scoringMethodWriteRouter = new Elysia({ name: "scoring.method.write" })
+  .use(jwt({ name: "jwt", secret: jwtSecret }))
   .derive(requireRoles(["admin", "director", "lecturer"], activeSessionService))
   .post(
     "/scoring/methods/",
@@ -75,10 +75,11 @@ export const scoringRouter = new Elysia({
     "/scoring/methods/delete",
     (context) => DeleteScoringMethodController.handle(context),
     { detail: deleteScoringMethodDocumentation },
-  )
-  .derive(
-    requireRoles(["verificator", "admin", "director"], activeSessionService),
-  )
+  );
+
+const scoringJobRouter = new Elysia({ name: "scoring.job" })
+  .use(jwt({ name: "jwt", secret: jwtSecret }))
+  .derive(requireRoles(["lecturer", "admin", "director"], activeSessionService))
   .post(
     "/scoring/results/calculate",
     (context) => CalculateScoringResultController.handle(context),
@@ -89,3 +90,8 @@ export const scoringRouter = new Elysia({
     (context) => AbortScoringResultController.handle(context),
     { detail: abortScoringResultDocumentation },
   );
+
+export const scoringRouter = new Elysia({ name: "scoring.router" })
+  .use(scoringReadRouter)
+  .use(scoringMethodWriteRouter)
+  .use(scoringJobRouter);

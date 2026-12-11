@@ -10,6 +10,7 @@
   "dependencies": {
     "@elysia/jwt": "^1.4.2",
     "@elysia/openapi": "^1.4.17",
+    "@elysiajs/cors": "^1.4.3",
     "@prisma/adapter-mssql": "7.10.1",
     "@prisma/client": "7.10.1",
     "arctic": "2.3.4",

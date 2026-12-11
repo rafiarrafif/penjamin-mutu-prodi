@@ -21,8 +21,10 @@ import {
   useDeleteDepartmentMutation,
   useDepartmentDetailQuery,
   useDepartmentMembersQuery,
+  useDepartmentsQuery,
   useEditDepartmentMutation,
   useUnassignMemberMutation,
+  useUnassignPicMutation,
 } from '@/features/departments/use-departments'
 import { canCrudDepartments, formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
@@ -62,12 +64,14 @@ export default function DepartmentDetailPage() {
   )
   const [picModalOpen, setPicModalOpen] = useState(false)
 
+  const listQuery = useDepartmentsQuery()
   const detailQuery = useDepartmentDetailQuery(departmentId)
   const membersQuery = useDepartmentMembersQuery(departmentId, includeEnded)
 
   const editMut = useEditDepartmentMutation(departmentId)
   const deleteMut = useDeleteDepartmentMutation()
   const unassignMemberMut = useUnassignMemberMutation(departmentId)
+  const unassignPicMut = useUnassignPicMutation(departmentId)
 
   const editForm = useForm<CreateDepartmentFormValues>({
     resolver: zodResolver(CreateDepartmentFormSchema),
@@ -78,19 +82,48 @@ export default function DepartmentDetailPage() {
   const detailErr = detailQuery.error
   const canManage = canCrudDepartments(role)
 
+  const fallbackDept = listQuery.data?.find((d) => d.id === departmentId)
+
   if (detailErr instanceof ApiError && detailErr.status === 403) {
     return (
       <>
         <PageHeader
           eyebrow={formatRoleLabel(role).toUpperCase()}
-          title="Detail departemen"
+          title={fallbackDept?.name || 'Detail departemen'}
+          description={fallbackDept?.description ?? undefined}
           backHref="/departments"
           backLabel="Kembali ke Daftar Departemen"
         />
-        <DangerBanner title="Akses Ditolak (403)">
-          Anda bukan anggota aktif departemen ini sehingga tidak dapat melihat
-          detail maupun daftar anggotanya.
-        </DangerBanner>
+        {fallbackDept ? (
+          <Card padding="lg">
+            <CardTitle>Ringkasan Departemen</CardTitle>
+            <CardDescription className="mt-1">
+              Informasi ringkas departemen dari daftar unit aktif.
+            </CardDescription>
+            <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div>
+                <dt className="text-[11px] font-bold uppercase tracking-[0.04em] text-ink-subtle">
+                  Anggota Aktif
+                </dt>
+                <dd className="mt-1 text-[16px] font-bold text-ink-primary">
+                  {fallbackDept.active_member_count ?? 0}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-bold uppercase tracking-[0.04em] text-ink-subtle">
+                  Kebutuhan Data PIC
+                </dt>
+                <dd className="mt-1 text-[16px] font-bold text-ink-primary">
+                  {fallbackDept.active_pic_assignment_count ?? 0}
+                </dd>
+              </div>
+            </dl>
+          </Card>
+        ) : (
+          <DangerBanner title="Akses terbatas">
+            Detail anggota departemen ini hanya dapat dilihat oleh anggota aktif atau Admin/Direktur.
+          </DangerBanner>
+        )}
       </>
     )
   }
@@ -247,74 +280,95 @@ export default function DepartmentDetailPage() {
 
             {membersQuery.isLoading ? (
               <TableSkeleton rows={4} />
-            ) : !membersQuery.data?.length ? (
-              <EmptyState
-                title="Belum ada anggota"
-                description="Klik tombol + Tambah Anggota di pojok kanan atas untuk menugaskan anggota."
-              />
-            ) : (
-              <div className="overflow-x-auto rounded-[8px] border border-border-default">
-                <table className="w-full border-collapse text-left">
-                  <thead>
-                    <tr className="bg-table-head text-[11.5px] font-bold text-ink-primary">
-                      <th className="px-4 py-3">Nama</th>
-                      <th className="px-4 py-3">Email</th>
-                      <th className="px-4 py-3">Mulai</th>
-                      <th className="px-4 py-3">Berakhir</th>
-                      {canManage && (
-                        <th className="px-4 py-3 text-right">Aksi</th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {membersQuery.data.map((m) => (
-                      <tr
-                        key={`${m.account_id}-${m.start_date}`}
-                        className="border-b border-[#E9EFF4] text-[12.5px] last:border-b-0 hover:bg-[#FAFDFE]"
-                      >
-                        <td className="px-4 py-3 font-bold text-ink-primary">
-                          {m.fullname}
-                        </td>
-                        <td className="px-4 py-3 font-mono text-[11.5px] text-ink-muted">
-                          {m.email}
-                        </td>
-                        <td className="px-4 py-3 tabular-nums">
-                          {m.start_date}
-                        </td>
-                        <td className="px-4 py-3 tabular-nums">
-                          {m.end_date ?? 'Aktif'}
-                        </td>
+            ) : (() => {
+              const memberRows =
+                membersQuery.data && membersQuery.data.length > 0
+                  ? membersQuery.data
+                  : (dept?.active_members ?? []).map((am) => ({
+                      account_id: am.account_id,
+                      fullname: am.fullname,
+                      email: '',
+                      start_date: am.start_date,
+                      end_date: null as string | null,
+                    }))
+
+              if (memberRows.length === 0) {
+                return (
+                  <EmptyState
+                    title="Belum ada anggota"
+                    description={
+                      canManage
+                        ? 'Klik tombol + Tambah Anggota di pojok kanan atas untuk menugaskan anggota.'
+                        : 'Belum ada anggota aktif yang terdaftar di departemen ini.'
+                    }
+                  />
+                )
+              }
+
+              return (
+                <div className="overflow-x-auto rounded-[8px] border border-border-default">
+                  <table className="w-full border-collapse text-left">
+                    <thead>
+                      <tr className="bg-table-head text-[11.5px] font-bold text-ink-primary">
+                        <th className="px-4 py-3">Nama</th>
+                        <th className="px-4 py-3">Email</th>
+                        <th className="px-4 py-3">Mulai</th>
+                        <th className="px-4 py-3">Berakhir</th>
                         {canManage && (
-                          <td className="px-4 py-3 text-right">
-                            <div className="inline-flex items-center gap-1.5">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setEditingMember(m)}
-                              >
-                                Edit
-                              </Button>
-                              {!m.end_date && (
-                                <Button
-                                  size="sm"
-                                  variant="danger-outline"
-                                  isLoading={unassignMemberMut.isPending}
-                                  onClick={() => {
-                                    void handleUnassignMember(m.account_id)
-                                  }}
-                                >
-                                  Akhiri
-                                </Button>
-                              )}
-                            </div>
-                          </td>
+                          <th className="px-4 py-3 text-right">Aksi</th>
                         )}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                    </thead>
+                    <tbody>
+                      {memberRows.map((m) => (
+                        <tr
+                          key={`${m.account_id}-${m.start_date}`}
+                          className="border-b border-[#E9EFF4] text-[12.5px] last:border-b-0 hover:bg-[#FAFDFE]"
+                        >
+                          <td className="px-4 py-3 font-bold text-ink-primary">
+                            {m.fullname}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-[11.5px] text-ink-muted">
+                            {m.email || '—'}
+                          </td>
+                          <td className="px-4 py-3 tabular-nums">
+                            {m.start_date}
+                          </td>
+                          <td className="px-4 py-3 tabular-nums">
+                            {m.end_date ?? 'Aktif'}
+                          </td>
+                          {canManage && (
+                            <td className="px-4 py-3 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setEditingMember(m)}
+                                >
+                                  Edit
+                                </Button>
+                                {!m.end_date && (
+                                  <Button
+                                    size="sm"
+                                    variant="danger-outline"
+                                    isLoading={unassignMemberMut.isPending}
+                                    onClick={() => {
+                                      void handleUnassignMember(m.account_id)
+                                    }}
+                                  >
+                                    Akhiri
+                                  </Button>
+                                )}
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            })()}
           </Card>
         ) : tab === 'pic' ? (
           <Card padding="lg">
@@ -335,6 +389,9 @@ export default function DepartmentDetailPage() {
                     <tr className="bg-table-head text-[11.5px] font-bold text-ink-primary">
                       <th className="px-4 py-3">Nama kebutuhan</th>
                       <th className="px-4 py-3">Kode ID</th>
+                      {canManage && (
+                        <th className="px-4 py-3 text-right">Aksi</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -349,6 +406,37 @@ export default function DepartmentDetailPage() {
                         <td className="px-4 py-3 font-mono text-[11.5px] text-ink-muted">
                           {item.id}
                         </td>
+                        {canManage && (
+                          <td className="px-4 py-3 text-right">
+                            <Button
+                              size="sm"
+                              variant="danger-outline"
+                              isLoading={unassignPicMut.isPending}
+                              onClick={() => {
+                                void unassignPicMut
+                                  .mutateAsync({ data_requirement_id: item.id })
+                                  .then(() =>
+                                    showToast({
+                                      variant: 'success',
+                                      title: 'PIC dicopot',
+                                      description: `${item.name} berhasil dicopot dari departemen ini.`,
+                                    }),
+                                  )
+                                  .catch((err: unknown) => {
+                                    if (err instanceof ApiError) {
+                                      showToast({
+                                        variant: 'error',
+                                        title: err.title,
+                                        description: err.description,
+                                      })
+                                    }
+                                  })
+                              }}
+                            >
+                              Copot PIC
+                            </Button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -449,9 +537,14 @@ export default function DepartmentDetailPage() {
           <LazyAssignMemberModal
             isOpen={memberModalOpen}
             departmentId={departmentId}
-            existingMemberIds={(membersQuery.data ?? [])
-              .filter((m) => !m.end_date)
-              .map((m) => m.account_id)}
+            existingMemberIds={Array.from(
+              new Set([
+                ...(membersQuery.data ?? [])
+                  .filter((m) => !m.end_date)
+                  .map((m) => m.account_id),
+                ...(dept?.active_members ?? []).map((am) => am.account_id),
+              ]),
+            )}
             onClose={() => setMemberModalOpen(false)}
           />
         </Suspense>

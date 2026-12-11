@@ -65,15 +65,13 @@ export default function CsvPreviewCard({
   const scorePreviews = useMemo(() => {
     if (!parsed || !requirementId) return []
     const methods = (methodsQuery.data ?? []).filter(
-      (m) =>
-        (m.data_requirements_objective || m.dataRequirementsObjective) ===
-        requirementId,
+      (m) => m.data_requirements_objective === requirementId,
     )
     return methods.map((m) => ({
       id: m.id,
       name: m.name,
       formula: m.formula,
-      successRate: m.success_rate ?? m.successRate,
+      successRate: m.success_rate ?? null,
       result: evaluateScoringFormula(m.formula, parsed.columnData),
     }))
   }, [parsed, requirementId, methodsQuery.data])

@@ -28,25 +28,36 @@ export const SubmissionSchema = z
     id: z.string(),
     data_requirement_id: z.string(),
     period_id: z.string(),
-    account_id_submitter: z.string().nullable().optional(),
-    account_id_reviewer: z.string().nullable().optional(),
     status: SubmissionStatusSchema,
     reviewer_message: z.string().nullable().optional(),
     reviewed_at: z.string().nullable().optional(),
     created_at: z.string(),
     updated_at: z.string().optional(),
+    proof_link: z.string().nullable().optional(),
+    is_public: z.boolean().optional(),
     entry: DataEntrySchema.nullable().optional(),
   })
   .passthrough()
 
 export const DownloadEntryResponseSchema = z
   .object({
-    file_name: z.string(),
-    file_type: z.string(),
-    content_type: z.string().default('application/octet-stream'),
-    file_data_base64: z.string(),
+    file_name: z.string().optional(),
+    fileName: z.string().optional(),
+    file_type: z.string().optional(),
+    fileType: z.string().optional(),
+    content_type: z.string().optional(),
+    contentType: z.string().optional(),
+    file_data_base64: z.string().optional(),
+    file_data: z.string().optional(),
+    base64: z.string().optional(),
   })
   .passthrough()
+  .transform((d) => ({
+    file_name: d.file_name ?? d.fileName ?? 'dokumen-simutu',
+    file_type: d.file_type ?? d.fileType ?? '',
+    content_type: d.content_type ?? d.contentType ?? 'application/octet-stream',
+    file_data_base64: d.file_data_base64 ?? d.file_data ?? d.base64 ?? '',
+  }))
 
 export const SetEntrySecretResponseSchema = z
   .object({
@@ -79,7 +90,18 @@ export const ReviewSubmissionFormSchema = z
 export const CreateSubmissionFormSchema = z.object({
   data_requirement_id: z.string().min(1, 'Kebutuhan data wajib dipilih'),
   period_id: z.string().min(1, 'Periode pelaporan wajib dipilih'),
+  proof_link: z
+    .string()
+    .trim()
+    .max(2048, 'Tautan bukti maksimal 2048 karakter')
+    .refine(
+      (val) => val === '' || /^https?:\/\/.+/i.test(val),
+      'Tautan bukti harus berupa URL valid (diawali http:// atau https://)',
+    )
+    .optional()
+    .or(z.literal('')),
   is_secret: z.boolean().default(false),
+  is_public: z.boolean().default(false),
 })
 
 export type DataEntry = z.infer<typeof DataEntrySchema>

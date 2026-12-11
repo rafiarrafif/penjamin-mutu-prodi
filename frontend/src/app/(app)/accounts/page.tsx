@@ -49,6 +49,9 @@ import {
 const LazyCreateAccountModal = lazy(
   () => import('@/components/accounts/CreateAccountModal'),
 )
+const LazyBulkCreateAccountsModal = lazy(
+  () => import('@/components/accounts/BulkCreateAccountsModal'),
+)
 
 type TabId = 'edit' | 'delete' | 'approve'
 
@@ -58,6 +61,7 @@ export default function AccountsPage() {
 
   const [tab, setTab] = useState<TabId>('edit')
   const [createModalOpen, setCreateModalOpen] = useState(false)
+  const [bulkCreateModalOpen, setBulkCreateModalOpen] = useState(false)
   const [banner, setBanner] = useState<{
     kind: 'success' | 'info' | 'error'
     title: string
@@ -289,11 +293,19 @@ export default function AccountsPage() {
         backHref="/dashboard"
         backLabel="Kembali ke Dashboard"
         actions={
-          <PageHeaderAction
-            label="Buat Akun"
-            variant="action"
-            onClick={() => setCreateModalOpen(true)}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setBulkCreateModalOpen(true)}
+            >
+              Impor CSV
+            </Button>
+            <PageHeaderAction
+              label="Buat Akun"
+              variant="action"
+              onClick={() => setCreateModalOpen(true)}
+            />
+          </div>
         }
       />
 
@@ -613,6 +625,20 @@ export default function AccountsPage() {
             isOpen={createModalOpen}
             onClose={() => setCreateModalOpen(false)}
             onCreated={(email) => setLastCreatedEmail(email)}
+          />
+        </Suspense>
+      )}
+
+      {bulkCreateModalOpen && (
+        <Suspense fallback={null}>
+          <LazyBulkCreateAccountsModal
+            isOpen={bulkCreateModalOpen}
+            onClose={() => setBulkCreateModalOpen(false)}
+            onCompleted={(emails) => {
+              if (emails.length > 0) {
+                setLastCreatedEmail(emails[emails.length - 1])
+              }
+            }}
           />
         </Suspense>
       )}

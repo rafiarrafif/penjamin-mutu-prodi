@@ -17,6 +17,7 @@ import {
 } from '@/features/departments/use-departments'
 import { canCrudDepartments, formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
+import { useMyDepartmentScopeQuery } from '@/features/session/use-my-scope'
 import { isForbiddenError } from '@/features/session/use-capabilities'
 import { FeatureUnavailable } from '@/components/shared/FeatureUnavailable'
 import { ApiError } from '@/lib/api/errors'
@@ -29,6 +30,8 @@ const LazyDepartmentFormModal = lazy(
 export default function DepartmentsPage() {
   const { role } = useSession()
   const { showToast } = useToast()
+  const isLecturer = (role ?? '').toLowerCase() === 'lecturer'
+  const scopeQuery = useMyDepartmentScopeQuery()
 
   const query = useDepartmentsQuery()
   const deleteMut = useDeleteDepartmentMutation()
@@ -81,8 +84,8 @@ export default function DepartmentsPage() {
           backLabel="Kembali ke Dashboard"
         />
         <FeatureUnavailable
-          title="Departemen tidak tersedia"
-          description="Daftar departemen tidak dapat diakses dengan kewenangan peran Anda saat ini."
+          title="Belum ada data departemen"
+          description="Belum ada daftar departemen yang dapat ditampilkan untuk akun Anda saat ini."
         />
       </div>
     )
@@ -110,6 +113,24 @@ export default function DepartmentsPage() {
       ),
     },
     {
+      key: 'members',
+      header: 'Anggota',
+      render: (row) => (
+        <span className="tabular-nums text-[12px] text-ink-secondary">
+          {row.active_member_count ?? '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'pics',
+      header: 'PIC',
+      render: (row) => (
+        <span className="tabular-nums text-[12px] text-ink-secondary">
+          {row.active_pic_assignment_count ?? '—'}
+        </span>
+      ),
+    },
+    {
       key: 'actions',
       header: 'Aksi',
       align: 'right',
@@ -117,7 +138,7 @@ export default function DepartmentsPage() {
         <div className="inline-flex items-center gap-1.5">
           <Link to={`/departments/${row.id}`}>
             <Button variant="outline" size="sm">
-              Atur PIC &amp; Anggota
+              {canManage ? 'Atur PIC & Anggota' : 'Lihat Detail'}
             </Button>
           </Link>
           {canManage && (
@@ -159,6 +180,35 @@ export default function DepartmentsPage() {
           </RoleGate>
         }
       />
+
+      {isLecturer && (scopeQuery.data?.activeDepartments.length ?? 0) > 0 && (
+        <div className="rounded-[8px] border border-[#DCE7EF] bg-surface-tinted px-5 py-4">
+          <div className="text-[11px] font-bold uppercase tracking-[0.04em] text-brand-teal">
+            Departemen &amp; Tugas PIC Anda
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {scopeQuery.data?.activeDepartments.map((d) => (
+              <Link
+                key={d.id}
+                to={`/departments/${d.id}`}
+                className="inline-flex items-center rounded-[6px] border border-border-default bg-surface px-3 py-1 text-[12.5px] font-bold text-brand-deep no-underline hover:border-brand-teal"
+              >
+                {d.name}
+              </Link>
+            ))}
+          </div>
+          {(scopeQuery.data?.connectedRequirements.length ?? 0) > 0 && (
+            <div className="mt-2.5 text-[12px] text-ink-secondary">
+              Tugas PIC:{' '}
+              <strong className="text-ink-primary">
+                {scopeQuery.data?.connectedRequirements
+                  .map((r) => r.name)
+                  .join(', ')}
+              </strong>
+            </div>
+          )}
+        </div>
+      )}
 
       {query.error && (
         <DangerBanner title="Gagal memuat departemen">

@@ -21,6 +21,7 @@ export const REQUIREMENTS_KEY = ['requirements'] as const
 export function useCategoriesQuery() {
   return useQuery({
     queryKey: CATEGORIES_KEY,
+    staleTime: 60_000,
     queryFn: async () => {
       const res = await call(
         '/documents/categories/getalllist',
@@ -92,6 +93,7 @@ export function useDeleteCategoryMutation() {
 export function useFrequenciesQuery() {
   return useQuery({
     queryKey: FREQUENCIES_KEY,
+    staleTime: 60_000,
     queryFn: async () => {
       const res = await call(
         '/documents/frequencies/getalllist',
@@ -154,6 +156,7 @@ export function usePeriodsQuery(filter?: {
 }) {
   return useQuery({
     queryKey: [...PERIODS_KEY, filter ?? {}],
+    staleTime: 60_000,
     queryFn: async () => {
       const res = await call(
         '/documents/periods/getalllist',
@@ -232,6 +235,7 @@ export function useRequirementsQuery(filter?: {
 }) {
   return useQuery({
     queryKey: [...REQUIREMENTS_KEY, filter ?? {}],
+    staleTime: 60_000,
     queryFn: async () => {
       const res = await call(
         '/documents/requirements/getalllist',

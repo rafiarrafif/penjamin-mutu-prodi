@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
@@ -17,6 +17,7 @@ import {
   usePeriodsQuery,
   useRequirementsQuery,
 } from '@/features/documents/use-documents'
+import { isSubmissionLate } from '@/features/derived/use-derived'
 import { canReviewSubmissions, canUploadSubmissions, formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
 import {
@@ -30,6 +31,10 @@ import {
   type ReviewSubmissionFormValues,
 } from '@/lib/api/schemas/submission'
 
+const LazySubmissionDataModal = lazy(
+  () => import('@/components/scoring/SubmissionDataModal'),
+)
+
 function formatTimestamp(iso?: string | null): string {
   if (!iso) return '-'
   return iso.slice(0, 19).replace('T', ' ')
@@ -42,6 +47,7 @@ export default function SubmissionDetailPage() {
   const { showToast } = useToast()
 
   const [reviewFormExpanded, setReviewFormExpanded] = useState(false)
+  const [dataModalOpen, setDataModalOpen] = useState(false)
 
   const detailQuery = useSubmissionDetailQuery(submissionId)
   const submission = detailQuery.data
@@ -204,15 +210,22 @@ export default function SubmissionDetailPage() {
           </>
         }
         actions={
-          canUploadRevision ? (
-            <Link
-              to={`/submissions/new?requirement_id=${encodeURIComponent(
-                activeSub.data_requirement_id,
-              )}&period_id=${encodeURIComponent(activeSub.period_id)}`}
-            >
-              <Button variant="action">Buat Versi Revisi</Button>
-            </Link>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            {activeSub.entry && (
+              <Button variant="outline" onClick={() => setDataModalOpen(true)}>
+                Lihat Isi Data
+              </Button>
+            )}
+            {canUploadRevision && (
+              <Link
+                to={`/submissions/new?requirement_id=${encodeURIComponent(
+                  activeSub.data_requirement_id,
+                )}&period_id=${encodeURIComponent(activeSub.period_id)}`}
+              >
+                <Button variant="action">Buat Versi Revisi</Button>
+              </Link>
+            )}
+          </div>
         }
       />
 
@@ -240,7 +253,10 @@ export default function SubmissionDetailPage() {
                   Informasi kebutuhan data, periode, dan catatan verifikasi.
                 </CardDescription>
               </div>
-              <StatusBadge status={activeSub.status} />
+              <StatusBadge
+                status={activeSub.status}
+                isLate={isSubmissionLate(activeSub.created_at, period?.endDate)}
+              />
             </div>
 
             <dl className="mt-4 grid gap-4 border-t border-[#E9EFF4] pt-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -289,6 +305,41 @@ export default function SubmissionDetailPage() {
                 </dt>
                 <dd className="mt-1 text-[12.5px] leading-relaxed text-ink-primary">
                   {activeSub.reviewer_message || '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[10.5px] font-bold uppercase tracking-[0.04em] text-ink-subtle">
+                  Visibilitas Publik
+                </dt>
+                <dd className="mt-1 text-[12.5px]">
+                  {activeSub.is_public ? (
+                    <span className="inline-flex items-center rounded-[4px] border border-[#C4E6D3] bg-[#F2FBF6] px-2 py-0.5 text-[11px] font-bold text-[#157F4A]">
+                      Publik (dapat dicek tanpa login)
+                    </span>
+                  ) : (
+                    <span className="text-ink-secondary">
+                      Internal (perlu login)
+                    </span>
+                  )}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-[10.5px] font-bold uppercase tracking-[0.04em] text-ink-subtle">
+                  Tautan Dokumen Asli (Proof Link)
+                </dt>
+                <dd className="mt-1 text-[12.5px]">
+                  {activeSub.proof_link ? (
+                    <a
+                      href={activeSub.proof_link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="break-all font-medium text-brand-deep underline hover:text-brand-teal"
+                    >
+                      {activeSub.proof_link}
+                    </a>
+                  ) : (
+                    <span className="text-ink-muted">—</span>
+                  )}
                 </dd>
               </div>
             </dl>
@@ -453,7 +504,10 @@ export default function SubmissionDetailPage() {
             <Card padding="lg">
               <CardTitle>Status peninjauan</CardTitle>
               <div className="mt-2.5">
-                <StatusBadge status={activeSub.status} />
+                <StatusBadge
+                status={activeSub.status}
+                isLate={isSubmissionLate(activeSub.created_at, period?.endDate)}
+              />
               </div>
               <p className="mt-3 text-[12px] leading-relaxed text-ink-muted">
                 {activeSub.reviewer_message ||
@@ -484,6 +538,20 @@ export default function SubmissionDetailPage() {
           </InfoBanner>
         </aside>
       </div>
+
+      {dataModalOpen && (
+        <Suspense fallback={null}>
+          <LazySubmissionDataModal
+            isOpen={dataModalOpen}
+            submissionId={activeSub.id}
+            requirementName={req?.name ?? activeSub.data_requirement_id}
+            periodLabel={
+              period ? `${period.label} (${period.year})` : activeSub.period_id
+            }
+            onClose={() => setDataModalOpen(false)}
+          />
+        </Suspense>
+      )}
     </>
   )
 }

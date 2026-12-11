@@ -27,9 +27,10 @@ export default function AssignPicModal({
   const requirementsQuery = useRequirementsQuery()
   const assignPicMut = useAssignPicMutation(departmentId)
 
+  const todayIso = new Date().toISOString().slice(0, 10)
   const [search, setSearch] = useState('')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const [startDate, setStartDate] = useState('')
+  const [startDate, setStartDate] = useState(todayIso)
   const [isApplying, setIsApplying] = useState(false)
 
   const existingSet = useMemo(
@@ -76,7 +77,7 @@ export default function AssignPicModal({
       try {
         await assignPicMut.mutateAsync({
           data_requirement_id: reqId,
-          ...(startDate ? { start_date: startDate } : {}),
+          start_date: startDate || todayIso,
         })
         successCount += 1
       } catch (err) {
@@ -121,7 +122,7 @@ export default function AssignPicModal({
       onReset={() => {
         setSelectedIds([])
         setSearch('')
-        setStartDate('')
+        setStartDate(todayIso)
       }}
       title="Tetapkan PIC Baru (Multi-Pilih)"
       description="Pilih satu atau lebih kebutuhan data yang ditanggung departemen ini, lalu klik Apply."

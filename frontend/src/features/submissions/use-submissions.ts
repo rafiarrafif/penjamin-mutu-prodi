@@ -21,6 +21,10 @@ export interface SubmissionFilter {
   status?: SubmissionStatus
 }
 
+export interface SubmissionsQueryMeta {
+  isServerError: boolean
+}
+
 export function useSubmissionsQuery(filter?: SubmissionFilter) {
   return useQuery({
     queryKey: [...SUBMISSIONS_KEY, filter ?? {}],
@@ -36,17 +40,10 @@ export function useSubmissionsQuery(filter?: SubmissionFilter) {
       if (filter?.status) {
         body.status = filter.status
       }
-      try {
-        const res = await call('/submissions/getalllist', 'READ', body, {
-          schema: SubmissionSchema,
-        })
-        return res.data
-      } catch (err) {
-        if (err instanceof ApiError && err.status >= 500) {
-          return []
-        }
-        throw err
-      }
+      const res = await call('/submissions/getalllist', 'READ', body, {
+        schema: SubmissionSchema,
+      })
+      return res.data
     },
   })
 }
@@ -123,7 +120,9 @@ export interface UploadSubmissionVars {
   data_requirement_id: string
   period_id: string
   file: File
+  proof_link?: string | null
   is_secret: boolean
+  is_public?: boolean
   onProgress?: (percent: number) => void
   signal?: AbortSignal
 }
@@ -138,6 +137,10 @@ export function useUploadSubmissionMutation() {
       formData.append('period_id', vars.period_id)
       formData.append('file', vars.file)
       formData.append('is_secret', String(vars.is_secret))
+      formData.append('is_public', String(Boolean(vars.is_public)))
+      if (vars.proof_link && vars.proof_link.trim()) {
+        formData.append('proof_link', vars.proof_link.trim())
+      }
 
       return callMultipart('/submissions/', formData, {
         schema: SubmissionSchema,

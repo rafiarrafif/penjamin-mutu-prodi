@@ -9,12 +9,15 @@ import { FileDropzone } from '@/components/shared/FileDropzone'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Skeleton } from '@/components/shared/Skeleton'
 import { UploadProgress } from '@/components/shared/UploadProgress'
-import { DangerBanner } from '@/components/ui/alert-banner'
+import { DangerBanner, InfoBanner } from '@/components/ui/alert-banner'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
-import { SelectField } from '@/components/ui/form-field'
+import { FormField, SelectField } from '@/components/ui/form-field'
 import { useToast } from '@/components/ui/toast'
-import { filterPeriodsByFrequency } from '@/features/derived/use-derived'
+import {
+  filterPeriodsByFrequency,
+  isPeriodPast,
+} from '@/features/derived/use-derived'
 import {
   usePeriodsQuery,
   useRequirementColumnsQuery,
@@ -84,7 +87,9 @@ function UploadSubmissionForm() {
     defaultValues: {
       data_requirement_id: prefillReqId,
       period_id: prefillPeriodId,
+      proof_link: '',
       is_secret: false,
+      is_public: false,
     },
   })
 
@@ -99,12 +104,18 @@ function UploadSubmissionForm() {
 
   const requirementsBlocked = isForbiddenError(requirementsQuery.error)
   const periodsBlocked = isForbiddenError(periodsQuery.error)
+  const scopeLoading = isLecturer && scopeQuery.isLoading
   const requirements = useMemo(() => {
     const all = requirementsQuery.data ?? []
     if (!isLecturer) return all
     const allowed = new Set(scopeQuery.data?.connectedRequirementIds ?? [])
-    const filtered = all.filter((r) => allowed.has(r.id))
-    if (filtered.length > 0 || !requirementsBlocked) return filtered
+    if (allowed.size > 0) {
+      const filtered = all.filter((r) => allowed.has(r.id))
+      if (filtered.length > 0 || !requirementsBlocked) return filtered
+    }
+    if (scopeQuery.data?.scopeBlocked) {
+      return all
+    }
     // Fallback: endpoint master kebutuhan data ditolak untuk role ini —
     // gunakan ringkasan penugasan PIC dari departemen aktif.
     return (scopeQuery.data?.connectedRequirements ?? []).map((r) => ({
@@ -115,7 +126,6 @@ function UploadSubmissionForm() {
     }))
   }, [requirementsQuery.data, isLecturer, scopeQuery.data, requirementsBlocked])
 
-  const scopeLoading = isLecturer && scopeQuery.isLoading
   const allPeriods = useMemo(
     () => periodsQuery.data ?? [],
     [periodsQuery.data],
@@ -181,7 +191,9 @@ function UploadSubmissionForm() {
         data_requirement_id: values.data_requirement_id,
         period_id: values.period_id,
         file: fileToUpload,
+        proof_link: values.proof_link || null,
         is_secret: values.is_secret,
+        is_public: values.is_public,
         onProgress: setUploadPercent,
         signal: controller.signal,
       })
@@ -241,25 +253,6 @@ function UploadSubmissionForm() {
           {submitBanner.description}
         </DangerBanner>
       )}
-
-      {periodsBlocked && (
-        <DangerBanner title="Daftar periode tidak tersedia">
-          Kewenangan peran Anda saat ini tidak dapat membaca daftar periode
-          pelaporan sehingga unggah dokumen belum dapat dilanjutkan. Hubungi
-          Admin untuk informasi periode aktif.
-        </DangerBanner>
-      )}
-
-      {isLecturer &&
-        !scopeLoading &&
-        !scopeQuery.isLoading &&
-        (scopeQuery.data?.connectedRequirementIds.length ?? 0) === 0 && (
-          <DangerBanner title="Belum ada penugasan PIC">
-            Anda belum terhubung sebagai anggota aktif departemen mana pun, atau
-            departemen Anda belum menjadi PIC kebutuhan data apa pun. Silakan
-            hubungi Admin untuk penetapan penugasan.
-          </DangerBanner>
-        )}
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="flex min-w-0 flex-col gap-5">
@@ -359,11 +352,22 @@ function UploadSubmissionForm() {
                 }
                 options={compatiblePeriods.map((p) => ({
                   value: p.id,
-                  label: `${p.label} (${p.year})`,
+                  label: isPeriodPast(p.endDate)
+                    ? `${p.label} (${p.year}) — Lewat tenggat (Terlambat)`
+                    : `${p.label} (${p.year})`,
                 }))}
                 error={form.formState.errors.period_id?.message}
                 {...form.register('period_id')}
               />
+
+              {selectedPeriod && isPeriodPast(selectedPeriod.endDate) && (
+                <InfoBanner title="Unggahan di Periode Lewat Tenggat">
+                  Periode ini berakhir pada{' '}
+                  <strong>{selectedPeriod.endDate.slice(0, 10)}</strong>.
+                  Dokumen tetap dapat diunggah dan submission akan otomatis
+                  ditandai <strong>Terlambat</strong>.
+                </InfoBanner>
+              )}
 
               <div className="flex flex-col gap-1.5">
                 <span className="text-[11.5px] font-bold text-ink-secondary">
@@ -390,12 +394,52 @@ function UploadSubmissionForm() {
                 </Suspense>
               )}
 
+              <FormField
+                label="Tautan Dokumen Asli / Bukti Pendukung (opsional)"
+                type="url"
+                placeholder="https://drive.google.com/... atau tautan repositori resmi"
+                disabled={uploadMut.isPending}
+                error={form.formState.errors.proof_link?.message}
+                helperText="Sertakan tautan dokumen asli apabila berkas CSV/lampiran merujuk ke bukti eksternal."
+                {...form.register('proof_link')}
+              />
+
               <label className="flex items-start gap-2.5 rounded-[6px] border border-border-default bg-surface-readonly px-3.5 py-2.5 cursor-pointer">
                 <input
                   type="checkbox"
                   disabled={uploadMut.isPending}
                   className="mt-0.5 h-4 w-4 accent-brand-deep"
-                  {...form.register('is_secret')}
+                  {...form.register('is_public', {
+                    onChange: (e) => {
+                      if (e.target.checked) {
+                        form.setValue('is_secret', false)
+                      }
+                    },
+                  })}
+                />
+                <div>
+                  <div className="text-[12.5px] font-bold text-ink-primary">
+                    Publikasikan data submission (tanpa login)
+                  </div>
+                  <div className="text-[11px] text-ink-muted">
+                    Jika diaktifkan, data submission ini dapat dilihat dan
+                    diperiksa secara publik tanpa harus login terlebih dahulu.
+                  </div>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-2.5 rounded-[6px] border border-border-default bg-surface-readonly px-3.5 py-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  disabled={uploadMut.isPending}
+                  className="mt-0.5 h-4 w-4 accent-brand-deep"
+                  {...form.register('is_secret', {
+                    onChange: (e) => {
+                      if (e.target.checked) {
+                        form.setValue('is_public', false)
+                      }
+                    },
+                  })}
                 />
                 <div>
                   <div className="text-[12.5px] font-bold text-ink-primary">
@@ -423,9 +467,7 @@ function UploadSubmissionForm() {
                     Boolean(fileError) ||
                     scopeLoading ||
                     periodsBlocked ||
-                    (isLecturer &&
-                      (scopeQuery.data?.connectedRequirementIds.length ?? 0) ===
-                        0)
+                    requirements.length === 0
                   }
                   isLoading={uploadMut.isPending || scopeLoading}
                   loadingText="Mengunggah..."

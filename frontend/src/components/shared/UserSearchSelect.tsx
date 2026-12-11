@@ -29,6 +29,7 @@ interface UserSearchSelectBaseProps {
   disabled?: boolean
   options?: UserOption[]
   excludeUuids?: string[]
+  allowedRoles?: string[]
   onResolvedUsers?: (users: UserOption[]) => void
   id?: string
 }
@@ -69,6 +70,7 @@ export function UserSearchSelect(props: UserSearchSelectProps) {
     disabled = false,
     options: externalOptions,
     excludeUuids = [],
+    allowedRoles,
     onResolvedUsers,
     id: providedId,
     multiple,
@@ -187,6 +189,9 @@ export function UserSearchSelect(props: UserSearchSelectProps) {
 
   const mergedUsers = useMemo<UserOption[]>(() => {
     const excludeSet = new Set(excludeUuids)
+    const allowedSet = allowedRoles?.length
+      ? new Set(allowedRoles.map((r) => r.toLowerCase()))
+      : null
     const map = new Map<string, UserOption>()
     const addEntry = (entry: UserOption) => {
       if (!entry.uuid || excludeSet.has(entry.uuid)) return
@@ -226,12 +231,16 @@ export function UserSearchSelect(props: UserSearchSelectProps) {
       }
     }
 
-    return Array.from(map.values()).sort((a, b) =>
-      a.fullname.localeCompare(b.fullname, 'id'),
-    )
+    return Array.from(map.values())
+      .filter((u) => {
+        if (!allowedSet) return true
+        return Boolean(u.role && allowedSet.has(u.role.toLowerCase()))
+      })
+      .sort((a, b) => a.fullname.localeCompare(b.fullname, 'id'))
   }, [
     externalOptions,
     excludeUuids,
+    allowedRoles,
     findAccountsQuery.data,
     cachedAccounts,
     directoryAccounts,

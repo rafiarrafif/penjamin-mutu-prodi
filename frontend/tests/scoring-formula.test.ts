@@ -25,11 +25,18 @@ describe('mathjs Scoring Formula Engine', () => {
 
   it('validates formulas against allowed requirement template columns', () => {
     const valid = validateScoringFormula(
-      'round(avg(nilai_ipk), 2)',
+      'round(mean(nilai_ipk), 2)',
       ['nilai_ipk', 'status'],
     )
     expect(valid.valid).toBe(true)
     expect(valid.referencedVariables).toEqual(['nilai_ipk'])
+
+    const unsupportedAvg = validateScoringFormula(
+      'round(avg(nilai_ipk), 2)',
+      ['nilai_ipk'],
+    )
+    expect(unsupportedAvg.valid).toBe(false)
+    expect(unsupportedAvg.error).toContain('mean')
 
     const unknown = validateScoringFormula(
       'sum(kolom_asing)',
@@ -42,22 +49,19 @@ describe('mathjs Scoring Formula Engine', () => {
     expect(blocked.valid).toBe(false)
   })
 
-  it('evaluates count, countIf, avg, sum, and percentage accurately', () => {
+  it('evaluates count, mean, sum, and arithmetic percentage accurately', () => {
     const scope = {
       nilai_ipk: [3.2, 3.6, 3.8, 3.4],
       status: ['lulus', 'lulus', 'cuti', 'lulus'],
     }
 
-    const avgRes = evaluateScoringFormula('round(avg(nilai_ipk), 2)', scope)
-    expect(avgRes).toEqual({ ok: true, value: 3.5 })
+    const meanRes = evaluateScoringFormula('round(mean(nilai_ipk), 2)', scope)
+    expect(meanRes).toEqual({ ok: true, value: 3.5 })
 
     const countRes = evaluateScoringFormula('count(nilai_ipk)', scope)
     expect(countRes).toEqual({ ok: true, value: 4 })
 
-    const pctRes = evaluateScoringFormula(
-      'percentage(countIf(status, "lulus"), count(status))',
-      scope,
-    )
+    const pctRes = evaluateScoringFormula('(3 / count(status)) * 100', scope)
     expect(pctRes).toEqual({ ok: true, value: 75 })
   })
 
@@ -84,7 +88,7 @@ describe('mathjs Scoring Formula Engine', () => {
     expect(check.missing).toEqual([])
 
     const score = evaluateScoringFormula(
-      'round(avg(nilai_ipk), 2)',
+      'round(mean(nilai_ipk), 2)',
       parsed.columnData,
     )
     expect(score).toEqual({ ok: true, value: 3.5 })
@@ -131,27 +135,32 @@ describe('mathjs Scoring Formula Engine', () => {
     )
   })
 
-  it('supports countd, distinct, iif, zn and frequency auto end-date calculation', () => {
+  it('rejects server-unsupported custom functions, evaluates standard mathjs, and calculates frequency end-date', () => {
     const scope = {
       prodi: ['TI', 'TI', 'SI', 'DKV', 'SI'],
-      nilai: [85, 90],
+      nilai: [85, 90, 95],
     }
 
-    expect(evaluateScoringFormula('countd(prodi)', scope)).toEqual({
+    expect(evaluateScoringFormula('countd(prodi)', scope).ok).toBe(false)
+    expect(evaluateScoringFormula('distinct(prodi)', scope).ok).toBe(false)
+    expect(evaluateScoringFormula('iif(avg(nilai) >= 85, 100, 50)', scope).ok).toBe(false)
+    expect(evaluateScoringFormula('zn(null)', scope).ok).toBe(false)
+
+    expect(evaluateScoringFormula('min(nilai)', scope)).toEqual({
       ok: true,
-      value: 3,
+      value: 85,
     })
-    expect(evaluateScoringFormula('distinct(prodi)', scope)).toEqual({
+    expect(evaluateScoringFormula('max(nilai)', scope)).toEqual({
       ok: true,
-      value: 3,
+      value: 95,
     })
-    expect(evaluateScoringFormula('iif(avg(nilai) >= 85, 100, 50)', scope)).toEqual({
+    expect(evaluateScoringFormula('median(nilai)', scope)).toEqual({
+      ok: true,
+      value: 90,
+    })
+    expect(evaluateScoringFormula('mean(nilai) >= 85 ? 100 : 50', scope)).toEqual({
       ok: true,
       value: 100,
-    })
-    expect(evaluateScoringFormula('zn(null)', scope)).toEqual({
-      ok: true,
-      value: 0,
     })
 
     expect(inferFrequencyMonths('monthly')).toBe(1)

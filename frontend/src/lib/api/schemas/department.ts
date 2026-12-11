@@ -38,9 +38,13 @@ export const DepartmentMemberSchema = z
   .object({
     account_id: z.string(),
     fullname: z.string(),
-    email: z.string(),
+    email: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? ''),
     start_date: z.string(),
-    end_date: z.string().nullable(),
+    end_date: z.string().nullable().optional().default(null),
   })
   .passthrough()
 

@@ -9,6 +9,7 @@ import { FormDialog } from '@/components/shared/FormDialog'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { StatusBadge } from '@/components/shared/StatusBadge'
+import { isSubmissionLate } from '@/features/derived/use-derived'
 import { DangerBanner } from '@/components/ui/alert-banner'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
@@ -156,9 +157,19 @@ export default function ReviewQueuePage() {
       key: 'created_at',
       header: 'Tanggal pengajuan',
       render: (row) => (
-        <span className="text-[12px] text-ink-secondary tabular-nums">
-          {row.created_at.slice(0, 16).replace('T', ' ')}
-        </span>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[12px] text-ink-secondary tabular-nums">
+            {row.created_at.slice(0, 16).replace('T', ' ')}
+          </span>
+          {isSubmissionLate(
+            row.created_at,
+            periodMap.get(row.period_id)?.endDate,
+          ) && (
+            <div>
+              <StatusBadge status={row.status} isLate compact />
+            </div>
+          )}
+        </div>
       ),
     },
     {

@@ -1,8 +1,8 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { Suspense, lazy, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lock } from 'lucide-react'
+import { ExternalLink, Globe, Lock } from 'lucide-react'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { TableSkeleton } from '@/components/shared/Skeleton'
@@ -26,6 +26,10 @@ import type {
   SubmissionStatus,
 } from '@/lib/api/schemas/submission'
 
+const LazySubmissionDataModal = lazy(
+  () => import('@/components/scoring/SubmissionDataModal'),
+)
+
 function formatTimestamp(iso?: string | null): string {
   if (!iso) return '-'
   return iso.slice(0, 16).replace('T', ' ')
@@ -38,6 +42,7 @@ export default function SubmissionsPage() {
   const [filterReqId, setFilterReqId] = useState('')
   const [filterPeriodId, setFilterPeriodId] = useState('')
   const [filterStatus, setFilterStatus] = useState<SubmissionStatus | ''>('')
+  const [inspectTarget, setInspectTarget] = useState<Submission | null>(null)
 
   const requirementsQuery = useRequirementsQuery()
   const periodsQuery = usePeriodsQuery()
@@ -96,11 +101,30 @@ export default function SubmissionsPage() {
               {row.entry && (
                 <span>({formatFileSize(row.entry.file_size_bytes)})</span>
               )}
+              {row.is_public && (
+                <span className="inline-flex items-center gap-0.5 rounded-[4px] border border-[#C4E6D3] bg-[#F2FBF6] px-1.5 py-0.5 text-[10px] font-bold text-[#157F4A]">
+                  <Globe className="h-2.5 w-2.5" aria-hidden="true" />
+                  Publik
+                </span>
+              )}
               {row.entry?.is_secret && (
                 <span className="inline-flex items-center gap-0.5 rounded-[4px] border border-danger-border bg-danger-soft px-1.5 py-0.5 text-[10px] font-bold text-danger-text">
                   <Lock className="h-2.5 w-2.5" aria-hidden="true" />
                   Rahasia
                 </span>
+              )}
+              {row.proof_link && (
+                <a
+                  href={row.proof_link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-0.5 rounded-[4px] border border-border-default bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-brand-deep hover:border-brand-teal hover:text-brand-teal"
+                  title={row.proof_link}
+                >
+                  <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+                  Bukti Asli
+                </a>
               )}
             </div>
           </div>
@@ -138,11 +162,22 @@ export default function SubmissionsPage() {
       header: 'Aksi',
       align: 'right',
       render: (row) => (
-        <Link to={`/submissions/${row.id}`}>
-          <Button variant="outline" size="sm">
-            Detail &amp; Berkas
-          </Button>
-        </Link>
+        <div className="inline-flex items-center gap-1.5">
+          {row.entry && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setInspectTarget(row)}
+            >
+              Lihat Data
+            </Button>
+          )}
+          <Link to={`/submissions/${row.id}`}>
+            <Button variant="outline" size="sm">
+              Detail &amp; Berkas
+            </Button>
+          </Link>
+        </div>
       ),
     },
   ]
@@ -320,6 +355,24 @@ export default function SubmissionsPage() {
         tercatat sebagai PIC kebutuhan terkait, Verifikator, Admin, atau
         Direktur.
       </div>
+
+      {inspectTarget && (
+        <Suspense fallback={null}>
+          <LazySubmissionDataModal
+            isOpen={Boolean(inspectTarget)}
+            submissionId={inspectTarget.id}
+            requirementName={
+              reqMap.get(inspectTarget.data_requirement_id)?.name ??
+              inspectTarget.data_requirement_id
+            }
+            periodLabel={(() => {
+              const p = periodMap.get(inspectTarget.period_id)
+              return p ? `${p.label} (${p.year})` : inspectTarget.period_id
+            })()}
+            onClose={() => setInspectTarget(null)}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

@@ -44,6 +44,8 @@ import { PurgeFromAdminController } from "./controllers/purgeFromAdmin.controlle
 import { PurgeFromAdminService } from "./services/purgeFromAdmin.service";
 import { PurgeFromAdminRepository } from "./repositories/purgeFromAdmin.repository";
 import { purgeFromAdminDocumentation } from "./documentations/purgeFromAdmin.documentation";
+import { GetDeletedAccountsController } from "./controllers/getDeletedAccounts.controller";
+import { getDeletedAccountsDocumentation } from "./documentations/getDeletedAccounts.documentation";
 
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret) throw new Error("JWT_SECRET is not configured");
@@ -119,6 +121,11 @@ const accountsAdminRouter = new Elysia({ name: "accounts.admin" })
     "/accounts/purgefromadmin",
     (context) => purgeController.handle(context),
     { detail: purgeFromAdminDocumentation },
+  )
+  .post(
+    "/accounts/getdeleted/",
+    (context) => GetDeletedAccountsController.handle(context),
+    { detail: getDeletedAccountsDocumentation },
   );
 
 const accountsDirectorRouter = new Elysia({ name: "accounts.director" })

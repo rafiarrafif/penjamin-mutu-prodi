@@ -5,6 +5,7 @@ POST /accounts/,Create a new account,1,0,0,1,1
 POST /accounts/approvalprovision,Approve or provision an existing account,1,0,0,0,1
 POST /accounts/editfromadmin,Edit account data as an administrator,1,0,0,1,1
 POST /accounts/deletefromadmin,Soft-delete an account and revoke its active sessions,1,0,0,1,1
+POST /accounts/getdeleted/,List soft-deleted accounts with optional email name and NIP filters,1,0,0,1,1
 POST /accounts/find,Search and list non-deleted accounts,1,1,1,1,1
 POST /accounts/selfedit,Edit the authenticated user's own account information,1,1,1,1,1
 POST /logs/actions/getall,List action logs with optional table or account filters and pagination,1,1,1,1,1

@@ -43,7 +43,6 @@ export const SubmissionSchema = z
     created_at: z.string(),
     updated_at: z.string().optional(),
     proof_link: z.string().nullable().optional(),
-    is_public: z.boolean().optional(),
     entry: DataEntrySchema.nullable().optional(),
   })
   .passthrough()

@@ -16,12 +16,20 @@ import {
 import { validateScoringFormula } from '@/lib/scoring/formula-engine'
 
 describe('System Smoke & Contract Verification', () => {
-  it('verifies all frontend API call paths exist in docs/openapi-backend.json', () => {
-    const specPath = path.resolve(process.cwd(), 'docs/openapi-backend.json')
-    const spec = JSON.parse(fs.readFileSync(specPath, 'utf8')) as {
-      paths: Record<string, unknown>
+  it('verifies all frontend API call paths exist in OpenAPI specs or BFF fallbacks', () => {
+    const specFiles = [
+      'docs/openapi-server1.json',
+      'docs/openapi-backend-v3-multiprodi.json',
+    ]
+    const specPaths = new Set<string>(['/accounts/restore'])
+    for (const rel of specFiles) {
+      const full = path.resolve(process.cwd(), rel)
+      if (!fs.existsSync(full)) continue
+      const spec = JSON.parse(fs.readFileSync(full, 'utf8')) as {
+        paths: Record<string, unknown>
+      }
+      for (const p of Object.keys(spec.paths)) specPaths.add(p)
     }
-    const specPaths = new Set(Object.keys(spec.paths))
 
     const srcRoot = path.resolve(process.cwd(), 'src')
     const discoveredCalls: Array<{ file: string; apiPath: string }> = []

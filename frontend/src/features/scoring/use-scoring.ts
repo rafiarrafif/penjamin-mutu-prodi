@@ -1,7 +1,6 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useResourceList, useResourceMutation } from '@/hooks/use-resource'
 import { call } from '@/lib/api/client'
 import {
   ScoringCommentSchema,
@@ -25,17 +24,23 @@ export const SCORING_KEYS = {
 }
 
 export function useScoringMethodsQuery(dataRequirementsObjective?: string) {
-  return useResourceList<'/scoring/scoring/methods/getalllist', ScoringMethod>({
+  return useQuery<ScoringMethod[]>({
     queryKey: [
       ...SCORING_KEYS.methods,
       dataRequirementsObjective || 'all',
     ] as const,
-    endpoint: '/scoring/scoring/methods/getalllist',
-    body: dataRequirementsObjective
-      ? { data_requirements_objective: dataRequirementsObjective }
-      : undefined,
-    schema: ScoringMethodSchema,
     staleTime: 60_000,
+    queryFn: async () => {
+      const res = await call(
+        '/scoring/methods/getalllist',
+        'READ',
+        dataRequirementsObjective
+          ? { data_requirements_objective: dataRequirementsObjective }
+          : {},
+        { schema: ScoringMethodSchema },
+      )
+      return res.data
+    },
   })
 }
 
@@ -45,70 +50,79 @@ export function useScoringResultsQuery(filters?: {
   data_requirement_id?: string
   status?: 'loading' | 'finished' | 'failed'
 }) {
-  return useResourceList<'/scoring/scoring/results/getalllist', ScoringResult>({
+  return useQuery<ScoringResult[]>({
     queryKey: [...SCORING_KEYS.results, filters ?? {}] as const,
-    endpoint: '/scoring/scoring/results/getalllist',
-    body: filters,
-    schema: ScoringResultSchema,
     staleTime: 15_000,
+    queryFn: async () => {
+      const res = await call(
+        '/scoring/results/getalllist',
+        'READ',
+        filters ?? {},
+        { schema: ScoringResultSchema },
+      )
+      return res.data
+    },
   })
 }
 
 export function useCreateScoringMethodMutation() {
-  return useResourceMutation<
-    '/scoring/scoring/methods/',
-    ScoringMethod
-  >({
-    endpoint: '/scoring/scoring/methods/',
-    operationType: 'CREATE',
-    invalidateKeys: [SCORING_KEYS.methods],
-    schema: ScoringMethodSchema,
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      call('/scoring/methods/', 'CREATE', body, {
+        schema: ScoringMethodSchema,
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: SCORING_KEYS.methods })
+    },
   })
 }
 
 export function useEditScoringMethodMutation() {
-  return useResourceMutation<
-    '/scoring/scoring/methods/edit',
-    ScoringMethod
-  >({
-    endpoint: '/scoring/scoring/methods/edit',
-    operationType: 'UPDATE',
-    invalidateKeys: [SCORING_KEYS.methods],
-    schema: ScoringMethodSchema,
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      call('/scoring/methods/edit', 'UPDATE', body, {
+        schema: ScoringMethodSchema,
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: SCORING_KEYS.methods })
+    },
   })
 }
 
 export function useDeleteScoringMethodMutation() {
-  return useResourceMutation<
-    '/scoring/scoring/methods/delete',
-    unknown
-  >({
-    endpoint: '/scoring/scoring/methods/delete',
-    operationType: 'DELETE',
-    invalidateKeys: [SCORING_KEYS.methods],
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      call('/scoring/methods/delete', 'DELETE', body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: SCORING_KEYS.methods })
+    },
   })
 }
 
 export function useCalculateScoringMutation() {
-  return useResourceMutation<
-    '/scoring/scoring/results/calculate',
-    ScoringResult
-  >({
-    endpoint: '/scoring/scoring/results/calculate',
-    operationType: 'CREATE',
-    invalidateKeys: [SCORING_KEYS.results],
-    schema: ScoringResultSchema,
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      call('/scoring/results/calculate', 'CREATE', body, {
+        schema: ScoringResultSchema,
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: SCORING_KEYS.results })
+    },
   })
 }
 
 export function useAbortScoringMutation() {
-  return useResourceMutation<
-    '/scoring/scoring/results/abort',
-    unknown
-  >({
-    endpoint: '/scoring/scoring/results/abort',
-    operationType: 'UPDATE',
-    invalidateKeys: [SCORING_KEYS.results],
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      call('/scoring/results/abort', 'UPDATE', body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: SCORING_KEYS.results })
+    },
   })
 }
 
@@ -146,7 +160,33 @@ export function useManualScoringMutation() {
       is_provisional?: boolean
       actor_id?: string
       actor_name?: string
+      is_edit?: boolean
     }) => {
+      if (input.data_submission_id && input.period_id && input.scoring_method_id) {
+        try {
+          const endpoint = input.is_edit
+            ? '/scoring/results/manualedit'
+            : '/scoring/results/manualinput'
+          const op = input.is_edit ? 'UPDATE' : 'CREATE'
+          const res = await call(
+            endpoint,
+            op,
+            {
+              data_submission_id: input.data_submission_id,
+              scoring_method_id: input.scoring_method_id,
+              period_id: input.period_id,
+              result: String(input.manual_score),
+              ...(input.manual_reason
+                ? { description: input.manual_reason }
+                : {}),
+            },
+            { schema: ScoringResultSchema },
+          )
+          return res.data[0]
+        } catch {
+          // Fallback to local BFF manual scoring if params missing or endpoint rejects
+        }
+      }
       const res = await call(
         '/scoring/manual',
         'CREATE',

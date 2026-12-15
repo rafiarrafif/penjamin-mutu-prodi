@@ -87,12 +87,14 @@ export default function CoveragePage() {
       for (const req of requirements) {
         if (!activePeriodId) continue
         const matching = submissions
-          .filter(
-            (s) =>
+          .filter((s) => {
+            const subProgramId = s.program_study_id || s.program_id
+            return (
               s.data_requirement_id === req.id &&
               s.period_id === activePeriodId &&
-              (!s.program_id || s.program_id === prog.id),
-          )
+              (!subProgramId || subProgramId === prog.id)
+            )
+          })
           .sort((a, b) => (b.version ?? 1) - (a.version ?? 1))
         const latest = matching[0]
         const status = !latest
@@ -102,13 +104,16 @@ export default function CoveragePage() {
             : latest.status
         items.push({
           program_id: prog.id,
-          program_code: prog.code,
+          program_code: prog.sortname || prog.code || prog.slug,
           program_name: prog.name,
           requirement_id: req.id,
           requirement_name: req.name,
           period_id: activePeriodId,
           period_label: activePeriod?.label,
-          end_date: activePeriod?.end_date,
+          end_date:
+            typeof activePeriod?.end_date === 'string'
+              ? activePeriod.end_date
+              : null,
           submission_id: latest?.id ?? null,
           version: latest?.version ?? null,
           is_late: latest?.is_late ?? false,

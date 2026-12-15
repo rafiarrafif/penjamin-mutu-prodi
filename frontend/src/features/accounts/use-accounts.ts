@@ -60,12 +60,12 @@ export function useAllAccountsQuery() {
         addAccount(acc)
       }
 
-      // 1. Try dedicated /accounts/getalllist if available
+      // 1. Try server1 POST /accounts/find (search: '')
       try {
         const res = await call(
-          '/accounts/getalllist',
+          '/accounts/find',
           'READ',
-          {},
+          { search: '', page: '1', limit: 100 },
           { schema: AccountSchema },
         )
         for (const acc of res.data) {
@@ -170,12 +170,33 @@ export function useEditFromAdminMutation(currentAccountId?: string) {
   })
 }
 
+export function useSoftDeletedAccountsQuery() {
+  return useQuery<Account[]>({
+    queryKey: ['accounts', 'deleted'] as const,
+    staleTime: 30_000,
+    queryFn: async () => {
+      try {
+        const res = await call(
+          '/accounts/getdeleted/',
+          'READ',
+          { page: 1, limit: 100 },
+          { schema: AccountSchema },
+        )
+        return res.data
+      } catch {
+        return []
+      }
+    },
+  })
+}
+
 export type AccountDeleteMode = 'soft' | 'permanent'
 
 export type DeleteFromAdminInput =
   | string
   | {
       email: string
+      account_id?: string
       mode?: AccountDeleteMode
       account?: Account
     }
@@ -187,11 +208,17 @@ export function useDeleteFromAdminMutation() {
       const email = typeof input === 'string' ? input : input.email
       const mode: AccountDeleteMode =
         typeof input === 'string' ? 'soft' : (input.mode ?? 'soft')
-      return call('/accounts/deletefromadmin', 'DELETE', {
-        email,
-        delete_mode: mode,
-        permanent: mode === 'permanent',
-      })
+      const accountId =
+        typeof input === 'string'
+          ? undefined
+          : (input.account_id ?? input.account?.id)
+
+      if (mode === 'permanent' && accountId) {
+        return call('/accounts/purgefromadmin', 'DELETE', {
+          account_id: accountId,
+        })
+      }
+      return call('/accounts/deletefromadmin', 'DELETE', { email })
     },
     onSuccess: (_res, input) => {
       const email = typeof input === 'string' ? input : input.email
@@ -209,6 +236,7 @@ export function useDeleteFromAdminMutation() {
         else removeCachedAccountByEmail(email)
       }
       void queryClient.invalidateQueries({ queryKey: ALL_ACCOUNTS_KEY })
+      void queryClient.invalidateQueries({ queryKey: ['accounts', 'deleted'] })
     },
   })
 }

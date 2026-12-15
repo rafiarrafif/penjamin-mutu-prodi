@@ -62,10 +62,13 @@ export default function SubmissionsPage() {
     () => periodsQuery.data ?? [],
     [periodsQuery.data],
   )
-  const submissions = useMemo(
-    () => submissionsQuery.data ?? [],
-    [submissionsQuery.data],
-  )
+  const submissions = useMemo(() => {
+    const raw = submissionsQuery.data ?? []
+    if (!filterProgramId) return raw
+    return raw.filter(
+      (s) => (s.program_study_id || s.program_id) === filterProgramId,
+    )
+  }, [submissionsQuery.data, filterProgramId])
 
   const counts = useMemo(
     () => countSubmissionsByStatus(submissions),
@@ -107,13 +110,6 @@ export default function SubmissionsPage() {
               {req?.name ?? row.data_requirement_id}
             </Link>
             <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-subtle">
-              {(row.program_code || row.program_id) && (
-                <span className="rounded-[4px] bg-[#E6F2F8] px-1.5 py-0.5 font-mono text-[10px] font-bold text-brand-teal">
-                  {row.program_code ||
-                    programMap.get(row.program_id || '')?.code ||
-                    'PRODI'}
-                </span>
-              )}
               <span>{row.entry?.file_name ?? 'Tanpa berkas'}</span>
               {row.entry && (
                 <span>({formatFileSize(row.entry.file_size_bytes)})</span>
@@ -125,6 +121,43 @@ export default function SubmissionsPage() {
                 </span>
               )}
             </div>
+          </div>
+        )
+      },
+    },
+    {
+      key: 'program',
+      header: 'Prodi',
+      sortValue: (row) => {
+        const pid = row.program_study_id || row.program_id || ''
+        const p = pid ? programMap.get(pid) : undefined
+        return (
+          p?.name ||
+          row.program_name ||
+          row.program_code ||
+          p?.sortname ||
+          p?.code ||
+          ''
+        ).toLowerCase()
+      },
+      render: (row) => {
+        const pid = row.program_study_id || row.program_id || ''
+        const p = pid ? programMap.get(pid) : undefined
+        const code = row.program_code || p?.sortname || p?.code || p?.slug
+        const name = row.program_name || p?.name
+        if (!code && !name && !pid) {
+          return <span className="text-[12px] text-ink-muted">—</span>
+        }
+        return (
+          <div className="flex flex-col gap-0.5">
+            {code && (
+              <span className="inline-flex w-fit rounded-[4px] bg-[#E6F2F8] px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-brand-teal">
+                {code}
+              </span>
+            )}
+            <span className="text-[12px] text-ink-secondary">
+              {name || pid}
+            </span>
           </div>
         )
       },
@@ -256,15 +289,19 @@ export default function SubmissionsPage() {
           data={submissions}
           columns={columns}
           getRowKey={(row) => row.id}
-          searchPlaceholder="Cari nama kebutuhan data atau nama berkas"
+          searchPlaceholder="Cari kebutuhan data, prodi, atau nama berkas"
           searchFilter={(row, q) => {
             const reqName = reqMap.get(row.data_requirement_id)?.name ?? ''
             const periodLabel = periodMap.get(row.period_id)?.label ?? ''
             const fileName = row.entry?.file_name ?? ''
+            const pid = row.program_study_id || row.program_id || ''
+            const p = pid ? programMap.get(pid) : undefined
+            const progText = `${row.program_code ?? ''} ${row.program_name ?? ''} ${p?.name ?? ''} ${p?.sortname ?? ''} ${p?.code ?? ''}`
             return (
               reqName.toLowerCase().includes(q) ||
               periodLabel.toLowerCase().includes(q) ||
-              fileName.toLowerCase().includes(q)
+              fileName.toLowerCase().includes(q) ||
+              progText.toLowerCase().includes(q)
             )
           }}
           toolbarExtra={
@@ -278,7 +315,7 @@ export default function SubmissionsPage() {
                 <option value="">Semua Prodi</option>
                 {programs.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.code} — {p.name}
+                    {p.sortname || p.code || p.slug || p.level} — {p.name}
                   </option>
                 ))}
               </select>

@@ -42,6 +42,7 @@ vi.mock('@/features/accounts/use-accounts', () => ({
   useEditFromAdminMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteFromAdminMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRestoreAccountMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useSoftDeletedAccountsQuery: () => ({ data: [], isFetching: false }),
   useApproveProvisionMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 

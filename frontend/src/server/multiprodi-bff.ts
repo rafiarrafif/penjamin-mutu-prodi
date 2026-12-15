@@ -415,9 +415,10 @@ export async function handleMultiprodiFallback(
       typeof payload.result_id === 'string' && payload.result_id
         ? payload.result_id
         : crypto.randomUUID()
-    const source =
-      payload.source === 'OVERRIDE' ? 'OVERRIDE' : ('MANUAL' as const)
-    const status = payload.status === 'FINAL' ? 'FINAL' : ('DRAFT' as const)
+    const source: 'MANUAL' | 'OVERRIDE' =
+      payload.source === 'OVERRIDE' ? 'OVERRIDE' : 'MANUAL'
+    const status: 'DRAFT' | 'FINAL' =
+      payload.status === 'FINAL' ? 'FINAL' : 'DRAFT'
 
     const existingIdx = store.scoring_results.findIndex((r) => r.id === resultId)
     const oldScore =

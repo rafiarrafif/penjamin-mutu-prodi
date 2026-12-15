@@ -213,10 +213,29 @@ export function useSubmissionStatusHistoryQuery(filters?: {
         (filters?.requirement_id && filters?.period_id),
     ),
     queryFn: async () => {
-      const res = await call('/submissions/history', 'READ', filters ?? {}, {
-        schema: SubmissionStatusHistoryItemSchema,
-      })
-      return res.data
+      try {
+        const res = await call(
+          '/logs/actions/getall',
+          'READ',
+          {
+            table_name: 'data_submissions',
+            ...(filters?.submission_id
+              ? { table_id_related: filters.submission_id }
+              : {}),
+            page: 1,
+            limit: 50,
+          },
+          {
+            schema: SubmissionStatusHistoryItemSchema,
+          },
+        )
+        return res.data
+      } catch {
+        const res = await call('/submissions/history', 'READ', filters ?? {}, {
+          schema: SubmissionStatusHistoryItemSchema,
+        })
+        return res.data
+      }
     },
   })
 }

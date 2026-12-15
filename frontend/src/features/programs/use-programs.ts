@@ -28,8 +28,33 @@ export function useProgramsQuery() {
     queryKey: PROGRAMS_KEYS.all,
     staleTime: 60_000,
     queryFn: async () => {
-      const res = await call('/programs', 'READ', {}, { schema: ProgramSchema })
+      const res = await call(
+        '/programstudies/getalllist',
+        'READ',
+        { page: 1, limit: 100 },
+        { schema: ProgramSchema },
+      )
       return res.data
+    },
+  })
+}
+
+export function useDeletedProgramsQuery() {
+  return useQuery<Program[]>({
+    queryKey: ['programs', 'deleted'] as const,
+    staleTime: 60_000,
+    queryFn: async () => {
+      try {
+        const res = await call(
+          '/programstudies/getdeleted',
+          'READ',
+          { page: 1, limit: 100 },
+          { schema: ProgramSchema },
+        )
+        return res.data
+      } catch {
+        return []
+      }
     },
   })
 }
@@ -44,9 +69,19 @@ export function useCreateProgramMutation() {
       kind: string
       is_active: boolean
     }) => {
-      const res = await call('/programs', 'CREATE', input, {
-        schema: ProgramSchema,
-      })
+      const res = await call(
+        '/programstudies/',
+        'CREATE',
+        {
+          name: input.name,
+          slug: input.code.toLowerCase(),
+          sortname: input.code,
+          level: input.level.slice(0, 2),
+        },
+        {
+          schema: ProgramSchema,
+        },
+      )
       return res.data[0]
     },
     onSuccess: () => {
@@ -66,9 +101,21 @@ export function useUpdateProgramMutation() {
       kind?: string
       is_active?: boolean
     }) => {
-      const res = await call('/programs', 'UPDATE', input, {
-        schema: ProgramSchema,
-      })
+      const res = await call(
+        '/programstudies/edit',
+        'UPDATE',
+        {
+          program_study_id: input.id,
+          ...(input.name ? { name: input.name } : {}),
+          ...(input.code
+            ? { slug: input.code.toLowerCase(), sortname: input.code }
+            : {}),
+          ...(input.level ? { level: input.level.slice(0, 2) } : {}),
+        },
+        {
+          schema: ProgramSchema,
+        },
+      )
       return res.data[0]
     },
     onSuccess: () => {
@@ -81,10 +128,23 @@ export function useDeleteProgramMutation() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      await call('/programs', 'DELETE', { id })
+      await call('/programstudies/delete', 'DELETE', { program_study_id: id })
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: PROGRAMS_KEYS.all })
+      qc.invalidateQueries({ queryKey: ['programs', 'deleted'] })
+    },
+  })
+}
+
+export function usePurgeProgramMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await call('/programstudies/purge', 'DELETE', { program_study_id: id })
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['programs', 'deleted'] })
     },
   })
 }

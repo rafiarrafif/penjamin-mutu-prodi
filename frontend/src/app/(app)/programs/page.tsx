@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,14 +10,13 @@ import {
   useAssignProgramMembersMutation,
   useCreateProgramMutation,
   useDeleteProgramMutation,
+  useDeletedProgramsQuery,
   useProgramMembersQuery,
-  useProgramRequirementsQuery,
   useProgramsQuery,
+  usePurgeProgramMutation,
   useRemoveProgramMemberMutation,
-  useToggleProgramRequirementMutation,
   useUpdateProgramMutation,
 } from '@/features/programs/use-programs'
-import { useRequirementsQuery } from '@/features/documents/use-documents'
 import { canCrudPrograms, canManageProgramMembers } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
 import { ProgramFormSchema } from '@/lib/api/schemas/program'
@@ -29,22 +28,19 @@ export default function ProgramsPage() {
   const canMembers = canManageProgramMembers(role)
 
   const programsQuery = useProgramsQuery()
-  const requirementsQuery = useRequirementsQuery()
+  const deletedProgramsQuery = useDeletedProgramsQuery()
   const [selectedProgramId, setSelectedProgramId] = useState<string>('')
   const activeProgramId =
     selectedProgramId || programsQuery.data?.[0]?.id || ''
 
   const membersQuery = useProgramMembersQuery(activeProgramId || undefined)
-  const programReqsQuery = useProgramRequirementsQuery(
-    activeProgramId || undefined,
-  )
 
   const createMutation = useCreateProgramMutation()
   const updateMutation = useUpdateProgramMutation()
   const deleteMutation = useDeleteProgramMutation()
+  const purgeMutation = usePurgeProgramMutation()
   const assignMembersMutation = useAssignProgramMembersMutation()
   const removeMemberMutation = useRemoveProgramMemberMutation()
-  const toggleReqMutation = useToggleProgramRequirementMutation()
 
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
@@ -59,16 +55,7 @@ export default function ProgramsPage() {
   const [bulkCsvText, setBulkCsvText] = useState('')
 
   const programs = programsQuery.data ?? []
-  const requirements = requirementsQuery.data ?? []
   const members = membersQuery.data ?? []
-
-  const reqStatusMap = useMemo(() => {
-    const map = new Map<string, boolean>()
-    for (const item of programReqsQuery.data ?? []) {
-      map.set(item.requirement_id, item.is_active)
-    }
-    return map
-  }, [programReqsQuery.data])
 
   const handleCreateProgram = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -263,7 +250,7 @@ export default function ProgramsPage() {
                     >
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-[12px] font-bold text-brand-teal">
-                          {p.code}
+                          {p.sortname || p.code || p.slug}
                         </span>
                         <Badge variant={p.is_active ? 'default' : 'secondary'}>
                           {p.level}
@@ -311,6 +298,40 @@ export default function ProgramsPage() {
                 </div>
               )}
             </div>
+
+            {(deletedProgramsQuery.data ?? []).length > 0 && (
+              <div className="mt-4 space-y-2 border-t border-[#E8EEF3] pt-3">
+                <div className="text-[12px] font-semibold text-ink-muted">
+                  Program Studi Terhapus ({deletedProgramsQuery.data?.length})
+                </div>
+                <div className="divide-y divide-[#E8EEF3] rounded-[8px] border border-[#E8EEF3]">
+                  {(deletedProgramsQuery.data ?? []).map((dp) => (
+                    <div
+                      key={dp.id}
+                      className="flex items-center justify-between gap-2 px-3 py-2 text-[12.5px]"
+                    >
+                      <div>
+                        <span className="mr-2 font-mono font-semibold text-ink-secondary">
+                          {dp.sortname || dp.code || dp.slug}
+                        </span>
+                        <span>{dp.name}</span>
+                      </div>
+                      {canEdit && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="text-red-600"
+                          onClick={() => purgeMutation.mutate(dp.id)}
+                        >
+                          Hapus Permanen
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -400,55 +421,6 @@ export default function ProgramsPage() {
                 {members.length === 0 && (
                   <div className="p-4 text-center text-[13px] text-ink-muted">
                     Belum ada anggota terdaftar pada prodi ini.
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">
-                Matriks Kewajiban Kebutuhan Data (Program Requirements)
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="max-h-[320px] divide-y divide-[#E8EEF3] overflow-y-auto rounded-[8px] border border-[#E8EEF3]">
-                {requirements.map((req) => {
-                  const isActive = reqStatusMap.get(req.id) ?? true
-                  return (
-                    <div
-                      key={req.id}
-                      className="flex items-center justify-between gap-3 px-3 py-2 text-[13px]"
-                    >
-                      <span className="text-[#1E252B]">{req.name}</span>
-                      <div className="flex items-center gap-2">
-                        <Badge variant={isActive ? 'default' : 'secondary'}>
-                          {isActive ? 'Wajib' : 'Dikecualikan'}
-                        </Badge>
-                        {canEdit && activeProgramId && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() =>
-                              toggleReqMutation.mutate({
-                                program_id: activeProgramId,
-                                requirement_id: req.id,
-                                is_active: !isActive,
-                              })
-                            }
-                          >
-                            {isActive ? 'Kecualikan' : 'Wajibkan'}
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-                {requirements.length === 0 && (
-                  <div className="p-4 text-center text-[13px] text-ink-muted">
-                    Belum ada kebutuhan data.
                   </div>
                 )}
               </div>

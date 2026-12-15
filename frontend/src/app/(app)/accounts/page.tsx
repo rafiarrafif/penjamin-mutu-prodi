@@ -33,6 +33,7 @@ import {
   useCreateAccountMutation,
   useDeleteFromAdminMutation,
   useRestoreAccountMutation,
+  useSoftDeletedAccountsQuery,
   type AccountDeleteMode,
 } from '@/features/accounts/use-accounts'
 import type { Account } from '@/lib/api/schemas/session'
@@ -59,6 +60,7 @@ export default function AccountsPage() {
   const { showToast } = useToast()
   const cachedAccounts = useSessionAccountCache()
   const softDeletedFromCache = useSoftDeletedAccounts()
+  const softDeletedQuery = useSoftDeletedAccountsQuery()
   const allAccountsQuery = useAllAccountsQuery()
 
   const [tab, setTab] = useState<TabId>('list')
@@ -172,6 +174,7 @@ export default function AccountsPage() {
     try {
       const res = await deleteMut.mutateAsync({
         email: deleteEmailInput.trim(),
+        account_id: deleteTargetAccount?.id,
         mode: deleteMode,
         account: deleteTargetAccount ?? undefined,
       })
@@ -294,6 +297,9 @@ export default function AccountsPage() {
           {tab === 'list' && (() => {
             const softDeletedMap = new Map<string, Account>()
             for (const s of softDeletedFromCache) {
+              softDeletedMap.set((s.email || s.id).toLowerCase(), s)
+            }
+            for (const s of softDeletedQuery.data ?? []) {
               softDeletedMap.set((s.email || s.id).toLowerCase(), s)
             }
             const mergedMap = new Map<string, Account>()

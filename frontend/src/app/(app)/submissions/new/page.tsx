@@ -284,9 +284,9 @@ function UploadSubmissionForm() {
                   placeholder="Pilih program studi..."
                   options={availablePrograms.map((p) => ({
                     value: p.id,
-                    label: `${p.code} — ${p.name}`,
+                    label: `${p.sortname || p.code || p.slug || p.level} — ${p.name}`,
                   }))}
-                  hint={
+                  helperText={
                     isSingleProgramLocked
                       ? 'Otomatis terkunci karena akun Anda terdaftar pada 1 program studi.'
                       : undefined

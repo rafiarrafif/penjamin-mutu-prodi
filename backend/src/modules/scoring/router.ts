@@ -27,6 +27,12 @@ import { GetScoringResultListController } from "./controllers/getScoringResultLi
 import { getScoringResultListDocumentation } from "./documentations/getScoringResultList.documentation";
 import { GetScoringResultDetailController } from "./controllers/getScoringResultDetail.controller";
 import { getScoringResultDetailDocumentation } from "./documentations/getScoringResultDetail.documentation";
+import { CreateManualScoringResultController } from "./controllers/createManualScoringResult.controller";
+import { createManualScoringResultDocumentation } from "./documentations/createManualScoringResult.documentation";
+import { EditManualScoringResultController } from "./controllers/editManualScoringResult.controller";
+import { editManualScoringResultDocumentation } from "./documentations/editManualScoringResult.documentation";
+import { DeleteScoringResultController } from "./controllers/deleteScoringResult.controller";
+import { deleteScoringResultDocumentation } from "./documentations/deleteScoringResult.documentation";
 
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret) throw new Error("JWT_SECRET is not configured");
@@ -91,7 +97,27 @@ const scoringJobRouter = new Elysia({ name: "scoring.job" })
     { detail: abortScoringResultDocumentation },
   );
 
+const manualScoringRouter = new Elysia({ name: "manual.scoring" })
+  .use(jwt({ name: "jwt", secret: jwtSecret }))
+  .derive(requireRoles(["admin", "director", "lecturer"], activeSessionService))
+  .post(
+    "/scoring/results/manualinput",
+    (context) => CreateManualScoringResultController.handle(context),
+    { detail: createManualScoringResultDocumentation },
+  )
+  .post(
+    "/scoring/results/manualedit",
+    (context) => EditManualScoringResultController.handle(context),
+    { detail: editManualScoringResultDocumentation },
+  )
+  .post(
+    "/scoring/results/delete",
+    (context) => DeleteScoringResultController.handle(context),
+    { detail: deleteScoringResultDocumentation },
+  );
+
 export const scoringRouter = new Elysia({ name: "scoring.router" })
   .use(scoringReadRouter)
   .use(scoringMethodWriteRouter)
-  .use(scoringJobRouter);
+  .use(scoringJobRouter)
+  .use(manualScoringRouter);

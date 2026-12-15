@@ -64,6 +64,17 @@ export abstract class CalculateScoringResultService {
         );
       }
     }
+    const existingResult = await CalculateScoringResultRepository.findResult(
+      input.submission_id,
+      input.scoring_method_id,
+    );
+    if (existingResult?.accountIdAssigner)
+      throw Object.assign(
+        new Error(
+          "A manual scoring result exists. Delete it before running automatic calculation.",
+        ),
+        { statusCode: 409 },
+      );
     await CalculateScoringResultRepository.start(
       input.submission_id,
       input.scoring_method_id,

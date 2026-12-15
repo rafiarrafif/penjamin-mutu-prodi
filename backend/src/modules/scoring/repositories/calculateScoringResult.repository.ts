@@ -9,7 +9,11 @@ export abstract class CalculateScoringResultRepository {
   static findResult(submissionId: string, methodId: string) {
     return prisma.scoringResult.findFirst({
       where: { dataSubmissionId: submissionId, scoringMethodId: methodId },
-      select: { status: true, periodId: true },
+      select: {
+        status: true,
+        periodId: true,
+        accountIdAssigner: true,
+      },
     });
   }
   static findSubmission(id: string) {

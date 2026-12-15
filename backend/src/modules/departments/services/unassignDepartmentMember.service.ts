@@ -20,8 +20,13 @@ export class UnassignDepartmentMemberService {
         new Error("Active department membership not found."),
         { statusCode: 404 },
       );
-    const today = new Date().toISOString().slice(0, 10);
-    const endDate = new Date(`${input.end_date ?? today}T00:00:00.000Z`);
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const requestedEndDate = input.end_date
+      ? new Date(`${input.end_date}T00:00:00.000Z`)
+      : null;
+    const endDate =
+      requestedEndDate ?? (active.startDate > today ? active.startDate : today);
     if (endDate < active.startDate)
       throw Object.assign(
         new Error(
@@ -34,7 +39,7 @@ export class UnassignDepartmentMemberService {
       accountIdRelated: accountId,
       sessionIdRelated: sessionId,
       tableIdRelated: active.id,
-      tableName: "department_histories",
+      tableName: "department_members",
       action: "update",
       description: `Ended membership "${active.id}" of account "${input.account_id}" in department "${input.department_id}".`,
     });

@@ -35,6 +35,8 @@ const ProgramsPage = lazy(() => import('./app/(app)/programs/page'))
 const CoveragePage = lazy(() => import('./app/(app)/coverage/page'))
 const AccountsPage = lazy(() => import('./app/(app)/accounts/page'))
 const ProfilePage = lazy(() => import('./app/(app)/profile/page'))
+const NotificationsPage = lazy(() => import('./app/(app)/notifications/page'))
+const AuditPage = lazy(() => import('./app/(app)/audit/page'))
 
 function RouteFallback() {
   return (
@@ -84,6 +86,8 @@ export function App() {
           <Route path="/coverage" element={<CoveragePage />} />
           <Route path="/accounts" element={<AccountsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/audit" element={<AuditPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

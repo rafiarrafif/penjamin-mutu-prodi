@@ -28,6 +28,22 @@ export function getActivePeriods(
   })
 }
 
+export function isPeriodPast(
+  periodEndDate?: string | null,
+  todayIso: string = new Date().toISOString().slice(0, 10),
+): boolean {
+  if (!periodEndDate) return false
+  return periodEndDate.slice(0, 10) < todayIso
+}
+
+export function isSubmissionLate(
+  submissionCreatedAt?: string | null,
+  periodEndDate?: string | null,
+): boolean {
+  if (!submissionCreatedAt || !periodEndDate) return false
+  return submissionCreatedAt.slice(0, 10) > periodEndDate.slice(0, 10)
+}
+
 export interface SubmissionStatusCounts {
   total: number
   hold: number

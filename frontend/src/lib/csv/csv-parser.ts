@@ -136,13 +136,16 @@ export function parseCsvText(
   const columnData: Record<string, (number | string)[]> = {}
 
   headers.forEach((header, colIndex) => {
-    const varName = toColumnVariable(header)
-    columnData[varName] = dataRows.map((row) => {
+    const cells = dataRows.map((row) => {
       const cell = row[colIndex] ?? ''
       if (cell === '') return ''
       const num = Number(cell)
       return Number.isFinite(num) ? num : cell
     })
+    const symbolName = toValidColumnSymbol(header)
+    const lowerVarName = toColumnVariable(header)
+    columnData[symbolName] = cells
+    columnData[lowerVarName] = cells
   })
 
   return {
@@ -162,11 +165,12 @@ export function validateCsvColumns(
     return { matched: csvHeaders, missing: [], extra: [], isValid: true }
   }
 
-  const normalizedCsv = new Map(
-    csvHeaders.map((h) => [h.trim().toLowerCase(), h]),
-  )
+  const normalizeKey = (raw: string) =>
+    toValidColumnSymbol(raw).trim().toLowerCase()
+
+  const normalizedCsv = new Map(csvHeaders.map((h) => [normalizeKey(h), h]))
   const normalizedExpected = new Map(
-    expectedColumns.map((e) => [e.trim().toLowerCase(), e]),
+    expectedColumns.map((e) => [normalizeKey(e), e]),
   )
 
   const matched: string[] = []
@@ -266,6 +270,35 @@ export function buildColumnsCsvFile(
   const csvText = buildColumnsCsvText(columns)
   const baseName = originalFileName.replace(/\.[^.]+$/, '') || 'columns-template'
   return new File([csvText], `${baseName}.csv`, {
+    type: 'text/csv;charset=utf-8',
+  })
+}
+
+export async function normalizeSubmissionCsvFile(
+  file: File,
+  expectedColumns: string[],
+): Promise<File> {
+  if (!isCsvFile(file) || expectedColumns.length === 0) return file
+  const parsed = await parseCsvFile(file)
+  if (parsed.headers.length === 0) return file
+
+  const expectedByKey = new Map(
+    expectedColumns.map((e) => [toValidColumnSymbol(e).toLowerCase(), e]),
+  )
+  const normalizedHeaders = parsed.headers.map(
+    (h) =>
+      expectedByKey.get(toValidColumnSymbol(h).toLowerCase()) ??
+      toValidColumnSymbol(h),
+  )
+
+  const lines = [
+    normalizedHeaders.map((h) => escapeCsvCell(h)).join(','),
+    ...parsed.rows.map((row) =>
+      parsed.headers.map((_, idx) => escapeCsvCell(row[idx] ?? '')).join(','),
+    ),
+  ]
+  const csvText = `${lines.join('\n')}\n`
+  return new File([csvText], file.name, {
     type: 'text/csv;charset=utf-8',
   })
 }

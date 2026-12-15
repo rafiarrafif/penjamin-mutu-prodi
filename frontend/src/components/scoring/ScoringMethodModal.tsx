@@ -11,8 +11,10 @@ import {
   Search,
 } from 'lucide-react'
 import { ActionModal } from '@/components/shared/ActionModal'
+import { DangerBanner } from '@/components/ui/alert-banner'
 import { Button } from '@/components/ui/button'
 import { FormField, SelectField } from '@/components/ui/form-field'
+import { useToast } from '@/components/ui/toast'
 import {
   readLocalColumnTypes,
   useRequirementColumnsQuery,
@@ -150,12 +152,14 @@ export default function ScoringMethodModal({
   defaultRequirementId,
   onClose,
 }: ScoringMethodModalProps) {
+  const { showToast } = useToast()
   const reqsQuery = useRequirementsQuery()
   const createMut = useCreateScoringMethodMutation()
   const editMut = useEditScoringMethodMutation()
 
-  const requirements = reqsQuery.data ?? []
+  const requirements = useMemo(() => reqsQuery.data ?? [], [reqsQuery.data])
   const isSubmitting = createMut.isPending || editMut.isPending
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   const [dictSearch, setDictSearch] = useState('')
   const [activeHelper, setActiveHelper] = useState<
@@ -249,15 +253,16 @@ export default function ScoringMethodModal({
 
   useEffect(() => {
     if (!isOpen) return
+    setSubmitError(null)
     if (editing) {
       form.reset({
         data_requirements_objective:
-          editing.data_requirements_objective ||
-          editing.dataRequirementsObjective ||
-          '',
+          editing.data_requirements_objective || '',
         name: editing.name,
         formula: editing.formula,
-        success_rate: editing.success_rate ?? editing.successRate ?? '',
+        success_rate: (editing.success_rate !== null && editing.success_rate !== undefined)
+          ? (Number(editing.success_rate) as unknown as '')
+          : '' as const,
         description: editing.description ?? '',
       })
     } else {
@@ -270,7 +275,15 @@ export default function ScoringMethodModal({
         description: '',
       })
     }
-  }, [isOpen, editing, defaultRequirementId, form, requirements])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, editing, defaultRequirementId, form])
+
+  useEffect(() => {
+    if (!isOpen || editing || defaultRequirementId) return
+    if (!form.getValues('data_requirements_objective') && requirements[0]?.id) {
+      form.setValue('data_requirements_objective', requirements[0].id)
+    }
+  }, [isOpen, editing, defaultRequirementId, requirements, form])
 
   const validation = useMemo(
     () => validateScoringFormula(formulaValue, allowedVars),
@@ -342,43 +355,81 @@ export default function ScoringMethodModal({
       return
     }
 
+    setSubmitError(null)
+
     try {
       const normalizedSuccessRate =
         values.success_rate === '' || values.success_rate === undefined
           ? null
           : Number(values.success_rate)
 
-      if (editing) {
-        const payload = emptyStringToNull(
-          {
-            scoring_method_id: editing.id,
-            name: values.name,
-            formula: values.formula,
-            success_rate: normalizedSuccessRate,
-            description: values.description ?? '',
-          },
-          ['description'],
-        )
-        await editMut.mutateAsync(payload)
-      } else {
-        const payload = emptyStringToNull(
-          {
-            data_requirements_objective: values.data_requirements_objective,
-            name: values.name,
-            formula: values.formula,
-            success_rate: normalizedSuccessRate,
-            description: values.description ?? '',
-          },
-          ['description'],
-        )
-        await createMut.mutateAsync(payload)
-      }
+      const res = editing
+        ? await editMut.mutateAsync(
+            emptyStringToNull(
+              {
+                scoring_method_id: editing.id,
+                name: values.name,
+                formula: values.formula,
+                success_rate: normalizedSuccessRate,
+                description: values.description ?? '',
+              },
+              ['description'],
+            ),
+          )
+        : await createMut.mutateAsync(
+            emptyStringToNull(
+              {
+                data_requirements_objective: values.data_requirements_objective,
+                name: values.name,
+                formula: values.formula,
+                success_rate: normalizedSuccessRate,
+                description: values.description ?? '',
+              },
+              ['description'],
+            ),
+          )
+
+      showToast({
+        variant: 'success',
+        title:
+          res.message.title ||
+          (editing ? 'Metode scoring diperbarui' : 'Metode scoring dibuat'),
+        description: res.message.description,
+      })
       onClose()
     } catch (err) {
       if (err instanceof ApiError) {
         for (const [k, msg] of Object.entries(mapFieldErrors(err))) {
           form.setError(k as keyof ScoringMethodFormInput, { message: msg })
         }
+        const detail =
+          err.errors.length > 0
+            ? err.errors
+                .map((item) =>
+                  typeof item === 'string'
+                    ? item
+                    : item && typeof item === 'object' && 'message' in item
+                      ? String((item as { message?: unknown }).message ?? '')
+                      : '',
+                )
+                .filter(Boolean)
+                .join(' · ') || err.description
+            : err.description
+        setSubmitError(detail || err.title)
+        showToast({
+          variant: 'error',
+          title: err.title,
+          description: detail || err.description,
+        })
+      } else {
+        const message =
+          err instanceof Error ? err.message : 'Gagal menyimpan metode scoring.'
+        setSubmitError(message)
+        showToast({
+          variant: 'error',
+          title: 'Gagal menyimpan metode scoring',
+          description: message,
+        })
       }
     }
   }
@@ -392,6 +443,7 @@ export default function ScoringMethodModal({
       onReset={() => {
         form.reset()
         setDictSearch('')
+        setSubmitError(null)
       }}
       title={
         editing
@@ -452,7 +504,7 @@ export default function ScoringMethodModal({
                     renderHighlightedFormula(formulaValue, validColumnSet)
                   ) : (
                     <span className="text-ink-subtle">
-                      Contoh: round(avg(Nilai_EAP), 2)
+                      Contoh: round(mean(Nilai_EAP), 2)
                     </span>
                   )}
                 </pre>
@@ -672,6 +724,12 @@ export default function ScoringMethodModal({
             </div>
           </aside>
         </div>
+
+        {submitError && (
+          <DangerBanner title="Gagal menyimpan metode scoring">
+            {submitError}
+          </DangerBanner>
+        )}
 
         <div className="flex justify-end gap-2 border-t border-border-default pt-3">
           <Button

@@ -1,0 +1,5 @@
+endpoint,operation,issue,location,status,fix
+POST /departments/pics/assign,CREATE,Prisma create payload included unsupported updatedAt field,src/modules/departments/repositories/assignDepartmentPic.repository.ts,Fixed,Removed updatedAt; create now matches DepartmentPic schema
+POST /departments/pics/unassign,UPDATE,Prisma update payload included unsupported updatedAt field,src/modules/departments/repositories/unassignDepartmentPic.repository.ts,Fixed,Removed updatedAt; update now changes endDate only
+POST /departments/delete,DELETE,Prisma DepartmentMember update payload included unsupported updatedAt field,src/modules/departments/repositories/deleteDepartment.repository.ts,Fixed,Removed updatedAt; update now changes endDate only
+POST /documents/requirements/delete,DELETE,Prisma DepartmentPic update payload included unsupported updatedAt field,src/modules/documents/repositories/deleteRequirement.repository.ts,Fixed,Removed updatedAt; update now changes endDate only

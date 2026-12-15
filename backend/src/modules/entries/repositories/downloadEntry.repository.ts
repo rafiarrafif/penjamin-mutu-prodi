@@ -5,7 +5,6 @@ export abstract class DownloadEntryRepository {
     return prisma.dataEntry.findFirst({
       where: {
         id: entryId,
-        deletedAt: null,
         submission: { is: { deletedAt: null } },
       },
       select: {

@@ -47,7 +47,7 @@ describe('Payload Adapters & Shared Architecture', () => {
 
   it('UserSearchSelect displays Nama and NIP but emits uuid', async () => {
     const onChange = vi.fn()
-    render(
+    renderWithProviders(
       <UserSearchSelect
         label="Pegawai"
         value=""

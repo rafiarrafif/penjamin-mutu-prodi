@@ -8,11 +8,13 @@ export abstract class CreateSubmissionController {
     body,
     set,
     accountId,
+    accountRole,
     sessionId,
   }: {
     body: unknown;
     set: { status?: number | string };
     accountId: string;
+    accountRole: string;
     sessionId: string;
   }) {
     try {
@@ -20,6 +22,7 @@ export abstract class CreateSubmissionController {
       const submission = await CreateSubmissionService.execute(
         input,
         accountId,
+        accountRole,
         sessionId,
       );
       return successResponse(

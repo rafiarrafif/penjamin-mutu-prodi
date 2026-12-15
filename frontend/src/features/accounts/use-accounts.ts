@@ -17,6 +17,7 @@ export const ALL_ACCOUNTS_KEY = ['accounts', 'all'] as const
 
 export interface CreateAccountInput {
   fullname: string
+  nip?: string | null
   email: string
   role: 'director' | 'admin' | 'verificator' | 'lecturer'
   sex: 'male' | 'female'
@@ -28,6 +29,7 @@ export interface EditFromAdminInput {
   account_id: string
   email?: string
   fullname?: string
+  nip?: string | null
   role?: 'director' | 'admin' | 'verificator' | 'lecturer'
   sex?: string
   phone_no?: string
@@ -37,6 +39,7 @@ export interface EditFromAdminInput {
 export interface SelfEditInput {
   email?: string
   fullname?: string
+  nip?: string | null
   role?: 'director' | 'admin' | 'verificator' | 'lecturer'
   sex?: string
   phone_no?: string

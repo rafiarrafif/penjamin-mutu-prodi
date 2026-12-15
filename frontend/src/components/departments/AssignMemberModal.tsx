@@ -37,13 +37,20 @@ export default function AssignMemberModal({
   const assignMemberMut = useAssignMemberMutation(departmentId)
   const cachedAccounts = useSessionAccountCache()
   const directoryAccounts = useDerivedAccountDirectory()
+  const todayIso = new Date().toISOString().slice(0, 10)
 
   const [stagedList, setStagedList] = useState<StagedMember[]>([])
-  const [defaultStartDate, setDefaultStartDate] = useState('')
+  const [defaultStartDate, setDefaultStartDate] = useState(todayIso)
   const [isApplying, setIsApplying] = useState(false)
+  const [resolvedRemoteUsers, setResolvedRemoteUsers] = useState<UserOption[]>(
+    [],
+  )
 
   const userLookup = useMemo(() => {
     const map = new Map<string, UserOption>()
+    for (const u of resolvedRemoteUsers) {
+      map.set(u.uuid, u)
+    }
     for (const acc of cachedAccounts) {
       map.set(acc.id, {
         uuid: acc.id,
@@ -65,12 +72,7 @@ export default function AssignMemberModal({
       }
     }
     return map
-  }, [cachedAccounts, directoryAccounts])
-
-  const availableOptions = useMemo(() => {
-    const existingSet = new Set(existingMemberIds)
-    return Array.from(userLookup.values()).filter((u) => !existingSet.has(u.uuid))
-  }, [userLookup, existingMemberIds])
+  }, [resolvedRemoteUsers, cachedAccounts, directoryAccounts])
 
   function handleSelectionChange(uuids: string[]) {
     setStagedList((prev) => {
@@ -84,7 +86,7 @@ export default function AssignMemberModal({
           fullname: user?.fullname ?? uuid,
           nip: user?.nip ?? null,
           email: user?.email ?? null,
-          start_date: defaultStartDate,
+          start_date: defaultStartDate || todayIso,
         }
       })
     })
@@ -167,10 +169,12 @@ export default function AssignMemberModal({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
           <UserSearchSelect
             multiple
-            label="Cari Dosen / Pegawai (Nama atau NIP)"
-            placeholder="Ketik nama atau NIP untuk mencari..."
-            helperText="Klik hasil pencarian untuk memasukkan ke daftar antrean di bawah."
-            options={availableOptions}
+            label="Cari Dosen (Nama, NIP, atau Email)"
+            placeholder="Ketik nama atau NIP dosen yang belum terdaftar..."
+            helperText="Hanya menampilkan akun Dosen (lecturer) yang belum terdaftar di departemen ini."
+            allowedRoles={['lecturer']}
+            excludeUuids={existingMemberIds}
+            onResolvedUsers={setResolvedRemoteUsers}
             value={stagedList.map((s) => s.uuid)}
             onChange={handleSelectionChange}
             disabled={isApplying}

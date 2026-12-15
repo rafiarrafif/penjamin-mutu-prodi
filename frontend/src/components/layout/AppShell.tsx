@@ -2,11 +2,19 @@
 
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { Bell } from 'lucide-react'
+import {
+  useNotificationReadState,
+  useNotificationsQuery,
+} from '@/features/notifications/use-notifications'
 import {
   canCrudMasterData,
   canManageAccounts,
-  canViewReviewQueue,
+  canReviewSubmissions,
+  canUploadSubmissions,
   formatRoleLabel,
+  isKnownRole,
+  isReadOnlyRole,
 } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
 import { useReviewQueueQuery } from '@/features/submissions/use-submissions'
@@ -29,40 +37,67 @@ export function AppShell({
   const { pathname } = useLocation()
   const { account, role, logout, isLoggingOut } = useSession()
   const [mobileOpen, setMobileOpen] = useState(false)
-  const canReview = canViewReviewQueue(role)
+  const canReview = canReviewSubmissions(role)
+  const canUpload = canUploadSubmissions(role)
   const reviewQueueQuery = useReviewQueueQuery(canReview)
+  const notificationsQuery = useNotificationsQuery()
+  const { readSet } = useNotificationReadState(account?.id)
   const holdCount = reviewQueueQuery.data?.length ?? 0
+  const unreadCount = (notificationsQuery.data ?? []).filter(
+    (n) => !readSet.has(n.id),
+  ).length
+  const isKnown = isKnownRole(role)
 
   const groups: { title: string; items: NavItem[] }[] = [
     {
       title: `RUANG KERJA · ${formatRoleLabel(role).toUpperCase()}`,
       items: [
         { label: 'Dashboard', href: '/dashboard', visible: true },
-        { label: 'Submissions', href: '/submissions', visible: true },
-        { label: 'Unggah Dokumen', href: '/submissions/new', visible: true },
+        { label: 'Submissions', href: '/submissions', visible: isKnown },
+        {
+          label: 'Unggah Dokumen',
+          href: '/submissions/new',
+          visible: canUpload,
+        },
         {
           label: 'Antrian Review',
           href: '/review',
           visible: canReview,
           badgeCount: holdCount > 0 ? holdCount : undefined,
         },
-        { label: 'Departemen', href: '/departments', visible: true },
-        { label: 'Monitoring Coverage', href: '/coverage', visible: true },
+        { label: 'Departemen', href: '/departments', visible: isKnown },
+        { label: 'Monitoring Coverage', href: '/coverage', visible: isKnown },
       ],
     },
     {
       title: 'MASTER DOKUMEN',
       items: [
-        { label: 'Program Studi', href: '/programs', visible: true },
-        { label: 'Kategori Data', href: '/master/categories', visible: true },
+        { label: 'Program Studi', href: '/programs', visible: isKnown },
+        {
+          label: 'Kategori Data',
+          href: '/master/categories',
+          visible: isKnown,
+        },
         {
           label: 'Kebutuhan Data',
           href: '/master/requirements',
-          visible: true,
+          visible: isKnown,
         },
-        { label: 'Periode Pelaporan', href: '/master/periods', visible: true },
-        { label: 'Frekuensi', href: '/master/frequencies', visible: true },
-        { label: 'Scoring & Penilaian', href: '/scoring', visible: true },
+        {
+          label: 'Periode Pelaporan',
+          href: '/master/periods',
+          visible: isKnown,
+        },
+        {
+          label: 'Frekuensi',
+          href: '/master/frequencies',
+          visible: isKnown,
+        },
+        {
+          label: 'Scoring & Penilaian',
+          href: '/scoring',
+          visible: isKnown,
+        },
       ],
     },
     {
@@ -71,6 +106,11 @@ export function AppShell({
         {
           label: 'Akun & Provisi',
           href: '/accounts',
+          visible: canManageAccounts(role),
+        },
+        {
+          label: 'Audit & Log',
+          href: '/audit',
           visible: canManageAccounts(role),
         },
       ],
@@ -192,7 +232,14 @@ export function AppShell({
       </ul>
 
       <div className="mt-auto px-2.5 pt-5 text-[10.5px] leading-[1.45] text-[#93A0AA]">
-        <div>Mode: {canCrudMasterData(role) ? 'Kelola Data' : 'Baca Saja'}</div>
+        <div>
+          Mode:{' '}
+          {canCrudMasterData(role)
+            ? 'Kelola Data'
+            : isReadOnlyRole(role)
+              ? 'Baca Saja'
+              : 'Ruang Kerja'}
+        </div>
         <div className="mt-0.5">SPM-Prodi &middot; Workspace</div>
       </div>
     </div>
@@ -266,9 +313,24 @@ export function AppShell({
             )}
 
             {account && (
-              <span className="max-w-[240px] truncate">
-                {account.fullname} &middot; {formatRoleLabel(role)}
-              </span>
+              <div className="flex items-center gap-3">
+                <Link
+                  to="/notifications"
+                  aria-label="Notifikasi"
+                  title="Notifikasi"
+                  className="relative inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-white/20 bg-white/10 px-2.5 text-[11.5px] font-semibold text-white no-underline transition-colors hover:bg-white/20"
+                >
+                  <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+                  {unreadCount > 0 && (
+                    <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-white px-1 py-0.2 text-[10px] font-bold text-brand-deep tabular-nums">
+                      {unreadCount}
+                    </span>
+                  )}
+                </Link>
+                <span className="max-w-[240px] truncate">
+                  {account.fullname} &middot; {formatRoleLabel(role)}
+                </span>
+              </div>
             )}
           </div>
         </header>

@@ -2,6 +2,7 @@ import type { prisma } from "../../../utils/prisma";
 
 export interface CreateAccountRecord {
   fullname: string;
+  nip?: string;
   email: string;
   role: "director" | "admin" | "verificator" | "lecturer";
   sex: "male" | "female";
@@ -19,6 +20,7 @@ export class CreateAccountRepository implements CreateAccountRepositoryPort {
 
   create({
     fullname,
+    nip,
     email,
     role,
     sex,
@@ -33,6 +35,7 @@ export class CreateAccountRepository implements CreateAccountRepositoryPort {
         id: crypto.randomUUID(),
         sub: "n/a",
         fullname,
+        nip: nip ?? null,
         email,
         profilePicture: null,
         role,

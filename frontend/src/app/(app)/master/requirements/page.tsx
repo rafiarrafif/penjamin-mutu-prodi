@@ -18,6 +18,8 @@ import {
 } from '@/features/documents/use-documents'
 import { canCrudMasterData, formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
+import { isForbiddenError } from '@/features/session/use-capabilities'
+import { FeatureUnavailable } from '@/components/shared/FeatureUnavailable'
 import { ApiError } from '@/lib/api/errors'
 import type { DataRequirement } from '@/lib/api/schemas/document'
 
@@ -96,6 +98,23 @@ export default function RequirementsPage() {
   }
 
   const canManage = canCrudMasterData(role)
+
+  if (isForbiddenError(requirementsQuery.error)) {
+    return (
+      <div className="flex flex-col gap-5">
+        <PageHeader
+          eyebrow={formatRoleLabel(role).toUpperCase()}
+          title="Kebutuhan data"
+          backHref="/dashboard"
+          backLabel="Kembali ke Dashboard"
+        />
+        <FeatureUnavailable
+          title="Kebutuhan data tidak tersedia"
+          description="Daftar kebutuhan data tidak dapat diakses dengan kewenangan peran Anda saat ini."
+        />
+      </div>
+    )
+  }
 
   const columns: DataTableColumn<DataRequirement>[] = [
     {

@@ -13,19 +13,6 @@ export class GetDepartmentMembersService {
       throw Object.assign(new Error("Department not found."), {
         statusCode: 404,
       });
-    if (
-      accountRole.toLowerCase() === "lecturer" &&
-      !(await this.repository.hasActiveMembership(
-        input.department_id,
-        accountId,
-      ))
-    )
-      throw Object.assign(
-        new Error(
-          "A lecturer may only read members of a department in which they have an active membership.",
-        ),
-        { statusCode: 403 },
-      );
     return this.repository.findMembers(
       input.department_id,
       input.include_ended,

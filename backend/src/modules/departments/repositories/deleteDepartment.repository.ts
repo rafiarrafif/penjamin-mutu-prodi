@@ -26,7 +26,8 @@ export class DeleteDepartmentRepository implements DeleteDepartmentRepositoryPor
       const activePicCount = await tx.departmentPic.count({
         where: {
           departmentId,
-          deletedAt: null,
+          startDate: { lte: today },
+          OR: [{ endDate: null }, { endDate: { gte: today } }],
           department: { deletedAt: null },
           requirement: { deletedAt: null },
         },
@@ -40,14 +41,13 @@ export class DeleteDepartmentRepository implements DeleteDepartmentRepositoryPor
         );
       }
 
-      await tx.departmentHistory.updateMany({
+      await tx.departmentMember.updateMany({
         where: {
           departmentId,
-          deletedAt: null,
           startDate: { lte: today },
           OR: [{ endDate: null }, { endDate: { gte: today } }],
         },
-        data: { endDate: today, updatedAt: new Date() },
+        data: { endDate: today },
       });
 
       return tx.department.update({

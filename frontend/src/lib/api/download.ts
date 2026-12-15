@@ -13,7 +13,13 @@ export function base64ToBlob(
   base64Input: string,
   mimeType = 'application/octet-stream',
 ): Blob {
-  const cleaned = base64Input.replace(/\s+/g, '')
+  const stripped = base64Input
+    .replace(/^data:[^;]+;base64,/i, '')
+    .replace(/\s+/g, '')
+    .replace(/-/g, '+')
+    .replace(/_/g, '/')
+  const padLen = stripped.length % 4
+  const cleaned = padLen === 0 ? stripped : stripped + '='.repeat(4 - padLen)
   const byteArrays: BlobPart[] = []
 
   for (let offset = 0; offset < cleaned.length; offset += BASE64_CHUNK_CHARS) {
@@ -77,6 +83,35 @@ export function resolvePreviewMimeType(
   if (ext === 'webp') return 'image/webp'
   if (ext === 'gif') return 'image/gif'
   return normalizedMime || 'application/octet-stream'
+}
+
+function escapeCsvCell(value: string): string {
+  if (/[",\r\n]/.test(value)) {
+    return `"${value.replace(/"/g, '""')}"`
+  }
+  return value
+}
+
+export function exportCsvRows(
+  filename: string,
+  headers: string[],
+  rows: Array<Array<string | number | null | undefined>>,
+): void {
+  const lines = [
+    headers.map((h) => escapeCsvCell(String(h))).join(','),
+    ...rows.map((row) =>
+      row
+        .map((cell) =>
+          escapeCsvCell(
+            cell === null || cell === undefined ? '' : String(cell),
+          ),
+        )
+        .join(','),
+    ),
+  ]
+  const csvWithBom = `\uFEFF${lines.join('\r\n')}`
+  const blob = new Blob([csvWithBom], { type: 'text/csv;charset=utf-8;' })
+  triggerBlobDownload(blob, filename.endsWith('.csv') ? filename : `${filename}.csv`)
 }
 
 export function formatFileSize(bytes?: number | null): string {

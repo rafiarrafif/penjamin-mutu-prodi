@@ -21,6 +21,25 @@ export class EditPeriodService {
       );
     const data: Record<string, unknown> = {};
     if (input.label !== undefined) data.label = input.label;
+    if (input.frequency_code !== undefined) {
+      if (!(await this.repository.findFrequency(input.frequency_code)))
+        throw Object.assign(new Error("Frequency not found."), {
+          statusCode: 404,
+        });
+      if (input.frequency_code !== existing.frequencyCode) {
+        const submissions = await this.repository.countSubmissions(
+          input.period_id,
+        );
+        if (submissions > 0)
+          throw Object.assign(
+            new Error(
+              "Frequency cannot be changed while submissions exist for this period.",
+            ),
+            { statusCode: 409 },
+          );
+      }
+      data.frequencyCode = input.frequency_code;
+    }
     if (input.year !== undefined) data.year = input.year;
     if (input.month !== undefined) data.month = input.month;
     if (input.semester !== undefined) data.semester = input.semester;

@@ -2,9 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { call, callMultipart } from '@/lib/api/client'
+import { ApiError } from '@/lib/api/errors'
 import {
   SubmissionSchema,
   SubmissionStatusHistoryItemSchema,
+  type Submission,
   type SubmissionStatus,
   type SubmissionStatusHistoryItem,
 } from '@/lib/api/schemas/submission'
@@ -22,10 +24,15 @@ export interface SubmissionFilter {
   status?: SubmissionStatus
 }
 
+export interface SubmissionsQueryMeta {
+  isServerError: boolean
+}
+
 export function useSubmissionsQuery(filter?: SubmissionFilter) {
   return useQuery({
     queryKey: [...SUBMISSIONS_KEY, filter ?? {}],
-    queryFn: async () => {
+    retry: false,
+    queryFn: async (): Promise<Submission[]> => {
       const body: Record<string, unknown> = {}
       if (filter?.data_requirement_id) {
         body.data_requirement_id = filter.data_requirement_id
@@ -52,16 +59,24 @@ export function useReviewQueueQuery(enabled: boolean) {
   return useQuery({
     queryKey: REVIEW_QUEUE_KEY,
     enabled,
+    retry: false,
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
-    queryFn: async () => {
-      const res = await call(
-        '/submissions/getalllist',
-        'READ',
-        { status: 'hold' },
-        { schema: SubmissionSchema },
-      )
-      return res.data
+    queryFn: async (): Promise<Submission[]> => {
+      try {
+        const res = await call(
+          '/submissions/getalllist',
+          'READ',
+          { status: 'hold' },
+          { schema: SubmissionSchema },
+        )
+        return res.data
+      } catch (err) {
+        if (err instanceof ApiError && err.status >= 500) {
+          return []
+        }
+        throw err
+      }
     },
   })
 }
@@ -113,7 +128,9 @@ export interface UploadSubmissionVars {
   period_id: string
   program_id?: string
   file: File
+  proof_link?: string | null
   is_secret: boolean
+  is_public?: boolean
   onProgress?: (percent: number) => void
   signal?: AbortSignal
 }
@@ -132,6 +149,10 @@ export function useUploadSubmissionMutation() {
       }
       formData.append('file', vars.file)
       formData.append('is_secret', String(vars.is_secret))
+      formData.append('is_public', String(Boolean(vars.is_public)))
+      if (vars.proof_link && vars.proof_link.trim()) {
+        formData.append('proof_link', vars.proof_link.trim())
+      }
 
       return callMultipart('/submissions/', formData, {
         schema: SubmissionSchema,

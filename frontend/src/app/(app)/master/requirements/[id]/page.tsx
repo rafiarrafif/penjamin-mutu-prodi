@@ -281,7 +281,12 @@ export default function RequirementDetailPage() {
                           className="border-b border-[#E9EFF4] last:border-b-0 hover:bg-[#FAFDFE]"
                         >
                           <td className="px-4 py-2.5 tabular-nums text-ink-muted">
-                            {col.order ?? col.column_order ?? col.position ?? idx + 1}
+                            {col.column_no ??
+                              col.columnNo ??
+                              col.order ??
+                              col.column_order ??
+                              col.position ??
+                              idx + 1}
                           </td>
                           <td className="px-4 py-2.5 font-semibold text-ink-primary">
                             {colName}

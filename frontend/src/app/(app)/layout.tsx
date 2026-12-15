@@ -15,6 +15,7 @@ function isAccountRoleOrAccessError(err: ApiError | null | undefined): boolean {
     combined.includes('invalid account') ||
     combined.includes('recognized role') ||
     combined.includes('account role') ||
+    combined.includes('akun belum terdaftar') ||
     combined.includes('not verified') ||
     combined.includes('belum terverifikasi')
   )

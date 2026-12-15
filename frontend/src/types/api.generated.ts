@@ -124,6 +124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search accounts
+         * @description Search active accounts by email address, full name, or NIP with page-based pagination. An empty search string returns all active accounts.
+         */
+        post: operations["postAccountsFind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/selfedit": {
         parameters: {
             query?: never;
@@ -1272,6 +1292,7 @@ export interface operations {
                     /** @enum {string} */
                     operationType: "CREATE";
                     fullname: string;
+                    nip?: string | null;
                     /** Format: email */
                     email: string;
                     /** @enum {string} */
@@ -1523,6 +1544,7 @@ export interface operations {
                     /** Format: email */
                     email?: string;
                     fullname?: string;
+                    nip?: string | null;
                     /** @enum {string} */
                     role?: "director" | "admin" | "verificator" | "lecturer";
                     sex?: string;
@@ -1757,6 +1779,50 @@ export interface operations {
             };
         };
     };
+    postAccountsFind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    operationType: "READ";
+                    search: string;
+                    /** @default 1 */
+                    page?: string;
+                    /** @default 50 */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Matching active accounts retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Search or pagination input is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     postAccountsSelfedit: {
         parameters: {
             query?: never;
@@ -1772,6 +1838,7 @@ export interface operations {
                     /** Format: email */
                     email?: string;
                     fullname?: string;
+                    nip?: string | null;
                     /** @enum {string} */
                     role?: "director" | "admin" | "verificator" | "lecturer";
                     sex?: string;
@@ -3114,6 +3181,7 @@ export interface operations {
                     /** Format: uuid */
                     period_id: string;
                     label?: string;
+                    frequency_code?: string;
                     year?: number;
                     month?: number | null;
                     /** @enum {integer|null} */

@@ -37,6 +37,7 @@ export default function ProfilePage() {
     resolver: zodResolver(SelfEditFormSchema),
     defaultValues: {
       fullname: account?.fullname ?? '',
+      nip: account?.nip ?? '',
       email: account?.email ?? '',
       sex: account?.sex ?? 'male',
       phone_no: account?.phoneNo ?? '',
@@ -49,6 +50,7 @@ export default function ProfilePage() {
     if (account) {
       form.reset({
         fullname: account.fullname,
+        nip: account.nip ?? '',
         email: account.email,
         sex: account.sex || 'male',
         phone_no: account.phoneNo ?? '',
@@ -63,6 +65,7 @@ export default function ProfilePage() {
     try {
       const payload = {
         fullname: values.fullname,
+        ...(values.nip ? { nip: values.nip } : {}),
         email: values.email,
         sex: values.sex,
         ...(values.phone_no ? { phone_no: values.phone_no } : {}),
@@ -127,13 +130,22 @@ export default function ProfilePage() {
               />
             </div>
 
-            <FormField
-              label="Nama Lengkap"
-              required
-              maxLength={255}
-              error={form.formState.errors.fullname?.message}
-              {...form.register('fullname')}
-            />
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              <FormField
+                label="Nama Lengkap"
+                required
+                maxLength={255}
+                error={form.formState.errors.fullname?.message}
+                {...form.register('fullname')}
+              />
+              <FormField
+                label="NIP (Opsional, 18 digit)"
+                maxLength={18}
+                placeholder="198801012015041001"
+                error={form.formState.errors.nip?.message}
+                {...form.register('nip')}
+              />
+            </div>
 
             <FormField
               label="Email Institusi"
@@ -145,13 +157,11 @@ export default function ProfilePage() {
             />
 
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              <SelectField
-                label="Jenis Kelamin"
+              <FormField
+                label="Jenis Kelamin (maks. 6 karakter)"
+                maxLength={6}
+                placeholder="male / female"
                 error={form.formState.errors.sex?.message}
-                options={[
-                  { value: 'male', label: 'Laki-laki (male)' },
-                  { value: 'female', label: 'Perempuan (female)' },
-                ]}
                 {...form.register('sex')}
               />
               <FormField

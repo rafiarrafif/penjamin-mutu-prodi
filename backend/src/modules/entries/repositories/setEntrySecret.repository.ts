@@ -15,7 +15,6 @@ export abstract class SetEntrySecretRepository {
       const current = await tx.dataEntry.findFirst({
         where: {
           id: entryId,
-          deletedAt: null,
           submission: { is: { deletedAt: null } },
         },
         select: { id: true, isSecret: true },
@@ -31,7 +30,7 @@ export abstract class SetEntrySecretRepository {
       const now = new Date();
       const entry = await tx.dataEntry.update({
         where: { id: entryId },
-        data: { isSecret, updatedAt: now },
+        data: { isSecret },
         select: { id: true, isSecret: true },
       });
       await tx.actionLog.create({

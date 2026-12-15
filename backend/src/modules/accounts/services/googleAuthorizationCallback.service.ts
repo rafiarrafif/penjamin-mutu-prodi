@@ -11,17 +11,36 @@ export class GoogleAuthorizationCallbackService {
 
   async exchangeCode(code: string, state: string): Promise<unknown> {
     const redis = await getRedisClient();
-    const codeVerifier = await redis.getDel(
+    const storedAuthorization = await redis.getDel(
       getRedisKey("oauth", "google", "pkce", state),
     );
-    if (!codeVerifier)
+    if (!storedAuthorization)
       throw Object.assign(
         new Error(
           "The Google authorization request expired or was already used.",
         ),
         { statusCode: 400 },
       );
-    const google = await getGoogleProvider();
+    let codeVerifier = storedAuthorization;
+    let callbackUri: string | undefined;
+    try {
+      const parsed: unknown = JSON.parse(storedAuthorization);
+      if (
+        typeof parsed === "object" &&
+        parsed !== null &&
+        "codeVerifier" in parsed &&
+        typeof parsed.codeVerifier === "string"
+      ) {
+        codeVerifier = parsed.codeVerifier;
+        callbackUri =
+          "callbackUri" in parsed && typeof parsed.callbackUri === "string"
+            ? parsed.callbackUri
+            : undefined;
+      }
+    } catch {
+      // Older pending OAuth states contain only the verifier.
+    }
+    const google = await getGoogleProvider(callbackUri);
     const tokens = await google.validateAuthorizationCode(code, codeVerifier);
     const profileResponse = await fetch(
       "https://openidconnect.googleapis.com/v1/userinfo",

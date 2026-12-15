@@ -67,11 +67,6 @@ export const createNewDepartmentDocumentation: OpenAPIV3.OperationObject = {
                     name: { type: "string", maxLength: 115 },
                     description: { type: "string", nullable: true },
                     accountIdCreator: { type: "string", format: "uuid" },
-                    accountIdUpdater: {
-                      type: "string",
-                      format: "uuid",
-                      nullable: true,
-                    },
                     createdAt: { type: "string", format: "date-time" },
                     updatedAt: { type: "string", format: "date-time" },
                     deletedAt: {

@@ -21,14 +21,18 @@ export class AssignDepartmentPicService {
         statusCode: 404,
       });
     }
+    const startDate = new Date(
+      `${input.start_date ?? new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
+    );
     const pair = await this.repository.findPair(
       input.department_id,
       input.data_requirement_id,
+      startDate,
     );
-    if (pair && pair.deletedAt === null) {
+    if (pair) {
       throw Object.assign(
         new Error(
-          "This department is already assigned as PIC for the data requirement.",
+          "This PIC assignment would overlap an existing department and requirement assignment.",
         ),
         { statusCode: 409 },
       );
@@ -37,6 +41,7 @@ export class AssignDepartmentPicService {
       input.department_id,
       input.data_requirement_id,
       accountId,
+      startDate,
     );
     await this.actionLogger.execute({
       accountIdRelated: accountId,

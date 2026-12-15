@@ -9,16 +9,6 @@ export class GetSpecificDepartmentService {
       throw Object.assign(new Error("Department not found."), {
         statusCode: 404,
       });
-    if (
-      accountRole.toLowerCase() === "lecturer" &&
-      !(await this.repository.hasActiveMembership(departmentId, accountId))
-    )
-      throw Object.assign(
-        new Error(
-          "A lecturer may only read a department in which they have an active membership.",
-        ),
-        { statusCode: 403 },
-      );
     return department;
   }
 }

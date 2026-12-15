@@ -15,6 +15,7 @@ export const editPeriodSchema = z
     operationType: z.literal("UPDATE"),
     period_id: z.string().uuid(),
     label: z.string().min(1).max(64).optional(),
+    frequency_code: z.string().min(1).max(32).optional(),
     year: z.number().int().min(2000).max(2100).optional(),
     month: z.number().int().min(1).max(12).nullable().optional(),
     semester: z
@@ -27,6 +28,7 @@ export const editPeriodSchema = z
   .superRefine((value, context) => {
     if (
       !value.label &&
+      !value.frequency_code &&
       value.year === undefined &&
       value.month === undefined &&
       value.semester === undefined &&

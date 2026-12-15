@@ -17,6 +17,7 @@ export const departmentMembersKey = (id: string, includeEnded: boolean) =>
 export function useDepartmentsQuery() {
   return useQuery({
     queryKey: DEPARTMENTS_KEY,
+    staleTime: 60_000,
     queryFn: async () => {
       const res = await call('/departments/getalllist', 'READ', undefined, {
         schema: DepartmentSchema,
@@ -59,6 +60,7 @@ export function useDepartmentMembersQuery(
   return useQuery({
     queryKey: departmentMembersKey(departmentId, includeEnded),
     enabled: Boolean(departmentId),
+    refetchOnMount: 'always',
     queryFn: async () => {
       const res = await call(
         '/departments/members/getlist',
@@ -137,14 +139,27 @@ export function useAssignMemberMutation(departmentId: string) {
         department_id: departmentId,
         ...input,
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['department', departmentId, 'members'],
-      })
-      void queryClient.invalidateQueries({
-        queryKey: departmentKey(departmentId),
-      })
-      void queryClient.invalidateQueries({ queryKey: DEPARTMENTS_KEY })
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['department', departmentId, 'members'],
+          exact: false,
+          refetchType: 'all',
+        }),
+        queryClient.invalidateQueries({
+          queryKey: departmentKey(departmentId),
+          refetchType: 'all',
+        }),
+        queryClient.invalidateQueries({
+          queryKey: DEPARTMENTS_KEY,
+          refetchType: 'all',
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['my-department-scope'],
+          exact: false,
+          refetchType: 'all',
+        }),
+      ])
     },
   })
 }
@@ -157,14 +172,27 @@ export function useUnassignMemberMutation(departmentId: string) {
         department_id: departmentId,
         ...input,
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['department', departmentId, 'members'],
-      })
-      void queryClient.invalidateQueries({
-        queryKey: departmentKey(departmentId),
-      })
-      void queryClient.invalidateQueries({ queryKey: DEPARTMENTS_KEY })
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['department', departmentId, 'members'],
+          exact: false,
+          refetchType: 'all',
+        }),
+        queryClient.invalidateQueries({
+          queryKey: departmentKey(departmentId),
+          refetchType: 'all',
+        }),
+        queryClient.invalidateQueries({
+          queryKey: DEPARTMENTS_KEY,
+          refetchType: 'all',
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['my-department-scope'],
+          exact: false,
+          refetchType: 'all',
+        }),
+      ])
     },
   })
 }
@@ -172,19 +200,60 @@ export function useUnassignMemberMutation(departmentId: string) {
 export function useAssignPicMutation(departmentId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (dataRequirementId: string) =>
-      call('/departments/pics/assign', 'CREATE', {
+    mutationFn: (
+      input: string | { data_requirement_id: string; start_date?: string },
+    ) => {
+      const payload =
+        typeof input === 'string' ? { data_requirement_id: input } : input
+      return call('/departments/pics/assign', 'CREATE', {
         department_id: departmentId,
-        data_requirement_id: dataRequirementId,
+        ...payload,
+      })
+    },
+    onSuccess: async (_res, input) => {
+      const reqId = typeof input === 'string' ? input : input.data_requirement_id
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: departmentKey(departmentId),
+        }),
+        queryClient.invalidateQueries({ queryKey: DEPARTMENTS_KEY }),
+        queryClient.invalidateQueries({
+          queryKey: ['requirement', reqId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['my-department-scope'],
+          exact: false,
+        }),
+      ])
+    },
+  })
+}
+
+export function useUnassignPicMutation(departmentId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: {
+      data_requirement_id: string
+      end_date?: string
+    }) =>
+      call('/departments/pics/unassign', 'UPDATE', {
+        department_id: departmentId,
+        ...input,
       }),
-    onSuccess: (_res, dataRequirementId) => {
-      void queryClient.invalidateQueries({
-        queryKey: departmentKey(departmentId),
-      })
-      void queryClient.invalidateQueries({ queryKey: DEPARTMENTS_KEY })
-      void queryClient.invalidateQueries({
-        queryKey: ['requirement', dataRequirementId],
-      })
+    onSuccess: async (_res, input) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: departmentKey(departmentId),
+        }),
+        queryClient.invalidateQueries({ queryKey: DEPARTMENTS_KEY }),
+        queryClient.invalidateQueries({
+          queryKey: ['requirement', input.data_requirement_id],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['my-department-scope'],
+          exact: false,
+        }),
+      ])
     },
   })
 }

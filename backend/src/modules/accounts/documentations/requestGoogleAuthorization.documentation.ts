@@ -42,6 +42,24 @@ export const requestGoogleAuthorizationDocumentation: OpenAPIV3.OperationObject 
     description:
       "Create a PKCE-protected Google authorization URL and store the verifier for the callback.",
     tags: ["Google OAuth"],
+    requestBody: {
+      required: false,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            properties: {
+              callbackUri: {
+                type: "string",
+                format: "uri",
+                description:
+                  "OAuth callback URI; defaults to GOOGLE_REDIRECT_URL and must be registered with Google.",
+              },
+            },
+          },
+        },
+      },
+    },
     responses: {
       200: {
         description: "Authorization URL created.",

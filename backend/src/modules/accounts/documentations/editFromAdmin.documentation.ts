@@ -54,6 +54,7 @@ export const editFromAdminDocumentation: OpenAPIV3.OperationObject = {
             account_id: { type: "string" },
             email: { type: "string", format: "email", maxLength: 255 },
             fullname: { type: "string", maxLength: 255 },
+            nip: { type: "string", minLength: 18, maxLength: 18, nullable: true },
             role: {
               type: "string",
               enum: ["director", "admin", "verificator", "lecturer"],

@@ -12,51 +12,12 @@ export default function LandingPage() {
       <div className="relative overflow-hidden bg-gradient-to-b from-hero-top to-hero-bottom pb-16">
         <PublicNavbar activeNav="beranda" />
 
-        <svg
-          className="pointer-events-none absolute top-[72px] right-[9%] z-[1] hidden h-[410px] w-[240px] opacity-[0.13] md:block"
-          viewBox="0 0 260 440"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
+        <img
+          src="/images/uns-tower.webp"
+          alt=""
           aria-hidden="true"
-        >
-          <path d="M25 65L135 28V440H25V65Z" fill="#7CA3BD" />
-          <path d="M135 28L235 68V440H135V28Z" fill="#9BBAD0" />
-          <circle cx="52" cy="82" r="10" fill="#EFF5F9" />
-          <g fill="#EFF5F9" opacity="0.65">
-            <rect x="150" y="75" width="14" height="22" rx="1" />
-            <rect x="172" y="81" width="14" height="22" rx="1" />
-            <rect x="194" y="87" width="14" height="22" rx="1" />
-            <rect x="214" y="93" width="12" height="22" rx="1" />
-            <rect x="150" y="110" width="14" height="22" rx="1" />
-            <rect x="172" y="115" width="14" height="22" rx="1" />
-            <rect x="194" y="120" width="14" height="22" rx="1" />
-            <rect x="214" y="125" width="12" height="22" rx="1" />
-            <rect x="150" y="145" width="14" height="22" rx="1" />
-            <rect x="172" y="149" width="14" height="22" rx="1" />
-            <rect x="194" y="153" width="14" height="22" rx="1" />
-            <rect x="214" y="157" width="12" height="22" rx="1" />
-            <rect x="150" y="180" width="14" height="22" rx="1" />
-            <rect x="172" y="183" width="14" height="22" rx="1" />
-            <rect x="194" y="186" width="14" height="22" rx="1" />
-            <rect x="214" y="189" width="12" height="22" rx="1" />
-            <rect x="150" y="215" width="14" height="22" rx="1" />
-            <rect x="172" y="217" width="14" height="22" rx="1" />
-            <rect x="194" y="219" width="14" height="22" rx="1" />
-            <rect x="214" y="221" width="12" height="22" rx="1" />
-            <rect x="150" y="250" width="14" height="22" rx="1" />
-            <rect x="172" y="251" width="14" height="22" rx="1" />
-            <rect x="194" y="252" width="14" height="22" rx="1" />
-            <rect x="214" y="253" width="12" height="22" rx="1" />
-            <rect x="150" y="285" width="14" height="22" rx="1" />
-            <rect x="172" y="285" width="14" height="22" rx="1" />
-            <rect x="194" y="285" width="14" height="22" rx="1" />
-            <rect x="214" y="285" width="12" height="22" rx="1" />
-            <rect x="150" y="320" width="14" height="22" rx="1" />
-            <rect x="172" y="320" width="14" height="22" rx="1" />
-            <rect x="194" y="320" width="14" height="22" rx="1" />
-            <rect x="214" y="320" width="12" height="22" rx="1" />
-          </g>
-        </svg>
+          className="pointer-events-none absolute top-[56px] right-[4%] z-[1] hidden h-[440px] w-auto select-none object-contain opacity-100 mix-blend-multiply md:block"
+        />
 
         <section className="relative z-[5] mx-auto flex max-w-[820px] flex-col items-center px-6 pt-[58px] pb-3 text-center">
           <span className="mb-6 inline-block rounded-full bg-[#E2EEF5] px-[18px] py-[5px] text-[11px] font-bold tracking-[0.01em] text-brand-teal">

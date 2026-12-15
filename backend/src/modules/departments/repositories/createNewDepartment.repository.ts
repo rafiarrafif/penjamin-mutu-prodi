@@ -21,7 +21,6 @@ export class CreateNewDepartmentRepository implements CreateNewDepartmentReposit
         name,
         description: description ?? null,
         accountIdCreator,
-        accountIdUpdater: null,
         createdAt: now,
         updatedAt: now,
       },

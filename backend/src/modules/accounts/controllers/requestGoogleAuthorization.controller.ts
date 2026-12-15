@@ -1,16 +1,20 @@
 import type { Context } from "elysia";
 import { handleError } from "../../../helper/errorHandler";
 import { successResponse } from "../../../helper/response";
-import { googleAuthorizationUrlSchema } from "../schemas/requestGoogleAuthorization.schema";
+import {
+  googleAuthorizationUrlSchema,
+  requestGoogleAuthorizationSchema,
+} from "../schemas/requestGoogleAuthorization.schema";
 import type { RequestGoogleAuthorizationService } from "../services/requestGoogleAuthorization.service";
 
 export class RequestGoogleAuthorizationController {
   constructor(private readonly service: RequestGoogleAuthorizationService) {}
 
-  async handle({ set }: Context) {
+  async handle({ body, set }: Context) {
     try {
+      const input = requestGoogleAuthorizationSchema.parse(body ?? {});
       const result = googleAuthorizationUrlSchema.parse(
-        await this.service.execute(),
+        await this.service.execute(input.callbackUri),
       );
 
       return successResponse(

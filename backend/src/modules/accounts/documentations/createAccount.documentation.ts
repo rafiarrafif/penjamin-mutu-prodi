@@ -34,6 +34,7 @@ export const createAccountDocumentation: OpenAPIV3.OperationObject = {
           properties: {
             operationType: { type: "string", enum: ["CREATE"] },
             fullname: { type: "string", maxLength: 255 },
+            nip: { type: "string", minLength: 18, maxLength: 18, nullable: true },
             email: { type: "string", format: "email", maxLength: 255 },
             role: {
               type: "string",

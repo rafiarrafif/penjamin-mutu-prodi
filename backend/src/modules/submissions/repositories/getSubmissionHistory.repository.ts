@@ -14,13 +14,12 @@ export abstract class GetSubmissionHistoryRepository {
         id: true,
         dataRequirementId: true,
         periodId: true,
-        accountIdSubmitter: true,
-        accountIdReviewer: true,
         status: true,
         reviewerMessage: true,
         reviewedAt: true,
         createdAt: true,
         updatedAt: true,
+        proofLink: true,
         dataEntry: {
           select: {
             id: true,
@@ -28,8 +27,6 @@ export abstract class GetSubmissionHistoryRepository {
             fileType: true,
             fileSizeBytes: true,
             isSecret: true,
-            createdAt: true,
-            updatedAt: true,
           },
         },
       },
@@ -39,13 +36,12 @@ export abstract class GetSubmissionHistoryRepository {
       id: submission.id,
       data_requirement_id: submission.dataRequirementId,
       period_id: submission.periodId,
-      account_id_submitter: submission.accountIdSubmitter,
-      account_id_reviewer: submission.accountIdReviewer,
       status: submission.status,
       reviewer_message: submission.reviewerMessage,
       reviewed_at: submission.reviewedAt,
       created_at: submission.createdAt,
       updated_at: submission.updatedAt,
+      proof_link: submission.proofLink,
       entry: submission.dataEntry
         ? {
             id: submission.dataEntry.id,
@@ -53,8 +49,6 @@ export abstract class GetSubmissionHistoryRepository {
             file_type: submission.dataEntry.fileType,
             file_size_bytes: Number(submission.dataEntry.fileSizeBytes),
             is_secret: submission.dataEntry.isSecret,
-            created_at: submission.dataEntry.createdAt,
-            updated_at: submission.dataEntry.updatedAt,
           }
         : null,
     }));

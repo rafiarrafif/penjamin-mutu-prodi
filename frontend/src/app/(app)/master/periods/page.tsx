@@ -16,6 +16,8 @@ import {
 } from '@/features/documents/use-documents'
 import { canCrudMasterData, formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
+import { isForbiddenError } from '@/features/session/use-capabilities'
+import { FeatureUnavailable } from '@/components/shared/FeatureUnavailable'
 import { ApiError } from '@/lib/api/errors'
 import type { Period } from '@/lib/api/schemas/document'
 
@@ -92,6 +94,23 @@ export default function PeriodsPage() {
 
   const canManage = canCrudMasterData(role)
   const today = new Date().toISOString().slice(0, 10)
+
+  if (isForbiddenError(periodsQuery.error)) {
+    return (
+      <div className="flex flex-col gap-5">
+        <PageHeader
+          eyebrow={formatRoleLabel(role).toUpperCase()}
+          title="Periode pelaporan"
+          backHref="/dashboard"
+          backLabel="Kembali ke Dashboard"
+        />
+        <FeatureUnavailable
+          title="Periode tidak tersedia"
+          description="Daftar periode pelaporan tidak dapat diakses dengan kewenangan peran Anda saat ini."
+        />
+      </div>
+    )
+  }
 
   const columns: DataTableColumn<Period>[] = [
     {

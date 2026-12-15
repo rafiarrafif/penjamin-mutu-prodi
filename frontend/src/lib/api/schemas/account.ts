@@ -1,12 +1,22 @@
 import { z } from 'zod'
 import { CreatableRoleSchema, SexSchema } from './session'
 
+const OptionalNipSchema = z
+  .string()
+  .trim()
+  .refine((val) => val === '' || val.length === 18, {
+    message: 'NIP harus tepat 18 karakter (atau kosongkan).',
+  })
+  .optional()
+  .or(z.literal(''))
+
 export const CreateAccountFormSchema = z.object({
   fullname: z
     .string()
     .trim()
     .min(1, 'Nama lengkap wajib diisi')
     .max(255, 'Maksimal 255 karakter'),
+  nip: OptionalNipSchema,
   email: z
     .string()
     .trim()
@@ -36,6 +46,7 @@ export const EditFromAdminFormSchema = z.object({
     .max(255, 'Maksimal 255 karakter')
     .optional()
     .or(z.literal('')),
+  nip: OptionalNipSchema,
   email: z
     .string()
     .trim()
@@ -87,6 +98,7 @@ export const SelfEditFormSchema = z.object({
     .trim()
     .min(1, 'Nama lengkap wajib diisi')
     .max(255, 'Maksimal 255 karakter'),
+  nip: OptionalNipSchema,
   email: z
     .string()
     .trim()

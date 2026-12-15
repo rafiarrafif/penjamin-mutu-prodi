@@ -188,6 +188,8 @@ model DataSubmission {
   period            Period          @relation(fields: [periodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   dataEntry         DataEntry?
   scoringResults    ScoringResult[]
+  programStudy      ProgramStudy?   @relation(fields: [programStudyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  programStudyId    String          @map("program_study_id") @db.UniqueIdentifier
 
   @@map("data_submissions")
 }
@@ -266,4 +268,18 @@ model FailedLoginLog {
 
   @@id([id, email])
   @@map("failed_login_logs")
+}
+
+model ProgramStudy {
+  id         String          @id @db.UniqueIdentifier
+  name       String          @db.VarChar(255)
+  slug       String          @unique @db.VarChar(255)
+  sortname   String?         @db.VarChar(255)
+  level      String          @db.Char(2)
+  createdAt  DateTime        @map("created_at") @db.DateTime2
+  updatedAt  DateTime        @map("updated_at") @db.DateTime2
+  deletedAt  DateTime?       @map("deleted_at") @db.DateTime2
+  submissions DataSubmission[]
+
+  @@map("program_studies")
 }

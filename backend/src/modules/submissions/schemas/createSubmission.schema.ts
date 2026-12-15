@@ -6,6 +6,7 @@ export const createSubmissionSchema = z.object({
   operationType: z.literal("CREATE"),
   data_requirement_id: z.string().min(1),
   period_id: z.string().min(1),
+  program_study_id: z.string().uuid(),
   file: z.file().max(MAX_FILE_SIZE_BYTES),
   is_secret: z
     .preprocess((value) => {

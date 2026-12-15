@@ -5,7 +5,7 @@ export interface AppendActionLogRecord {
   sessionIdRelated: string;
   tableIdRelated: string;
   tableName: string;
-  action: "create" | "update" | "delete";
+  action: "create" | "update" | "delete" | "purge";
   description: string;
 }
 

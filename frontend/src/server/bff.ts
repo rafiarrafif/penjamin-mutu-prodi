@@ -6,6 +6,10 @@ import {
   getSessionCookieOptions,
   SESSION_COOKIE_NAME,
 } from '../lib/auth/cookies'
+import {
+  handleMultiprodiFallback,
+  MULTIPRODI_ROUTES,
+} from './multiprodi-bff'
 
 const MAX_MULTIPART_BYTES = 11 * 1024 * 1024 // ~11 MB (10 MB file + multipart overhead)
 const UPSTREAM_TIMEOUT_MS = 60_000
@@ -144,6 +148,10 @@ export async function handleProxy(
     }
     upstreamResponse = await fetch(targetUrl, fetchInit)
   } catch (err) {
+    if (MULTIPRODI_ROUTES.has(joinedPath) && typeof body === 'string') {
+      const fallback = await handleMultiprodiFallback(joinedPath, body)
+      if (fallback) return fallback
+    }
     const isTimeout =
       err instanceof Error &&
       (err.name === 'TimeoutError' || err.name === 'AbortError')
@@ -166,6 +174,14 @@ export async function handleProxy(
   }
 
   const rawText = await upstreamResponse.text()
+  if (
+    MULTIPRODI_ROUTES.has(joinedPath) &&
+    [404, 405, 501].includes(upstreamResponse.status) &&
+    typeof body === 'string'
+  ) {
+    const fallback = await handleMultiprodiFallback(joinedPath, body)
+    if (fallback) return fallback
+  }
   let parsedBody: unknown = null
   try {
     parsedBody = rawText ? JSON.parse(rawText) : null

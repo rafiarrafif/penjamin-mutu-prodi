@@ -19,6 +19,10 @@ import {
   usePeriodsQuery,
   useRequirementsQuery,
 } from '@/features/documents/use-documents'
+import {
+  useProgramMembersQuery,
+  useProgramsQuery,
+} from '@/features/programs/use-programs'
 import { formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
 import { useUploadSubmissionMutation } from '@/features/submissions/use-submissions'
@@ -43,9 +47,12 @@ function UploadSubmissionForm() {
 
   const prefillReqId = searchParams.get('requirement_id') ?? ''
   const prefillPeriodId = searchParams.get('period_id') ?? ''
+  const prefillProgramId = searchParams.get('program_id') ?? ''
 
   const requirementsQuery = useRequirementsQuery()
   const periodsQuery = usePeriodsQuery()
+  const programsQuery = useProgramsQuery()
+  const membersQuery = useProgramMembersQuery(undefined, account?.id)
   const uploadMut = useUploadSubmissionMutation()
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -66,9 +73,22 @@ function UploadSubmissionForm() {
     defaultValues: {
       data_requirement_id: prefillReqId,
       period_id: prefillPeriodId,
+      program_id: prefillProgramId,
       is_secret: false,
     },
   })
+
+  const availablePrograms = useMemo(() => {
+    const all = (programsQuery.data ?? []).filter((p) => p.is_active)
+    const memberIds = new Set((membersQuery.data ?? []).map((m) => m.program_id))
+    if (memberIds.size > 0) {
+      const filtered = all.filter((p) => memberIds.has(p.id))
+      if (filtered.length > 0) return filtered
+    }
+    return all
+  }, [programsQuery.data, membersQuery.data])
+
+  const isSingleProgramLocked = availablePrograms.length === 1
 
   useEffect(() => {
     if (prefillReqId) {
@@ -77,7 +97,14 @@ function UploadSubmissionForm() {
     if (prefillPeriodId) {
       form.setValue('period_id', prefillPeriodId)
     }
-  }, [prefillReqId, prefillPeriodId, form])
+    if (prefillProgramId) {
+      form.setValue('program_id', prefillProgramId)
+    } else if (availablePrograms.length === 1 && availablePrograms[0]) {
+      form.setValue('program_id', availablePrograms[0].id)
+    } else if (!form.getValues('program_id') && availablePrograms[0]) {
+      form.setValue('program_id', availablePrograms[0].id)
+    }
+  }, [prefillReqId, prefillPeriodId, prefillProgramId, availablePrograms, form])
 
   const requirements = useMemo(
     () => requirementsQuery.data ?? [],
@@ -139,6 +166,7 @@ function UploadSubmissionForm() {
       const res = await uploadMut.mutateAsync({
         data_requirement_id: values.data_requirement_id,
         period_id: values.period_id,
+        program_id: values.program_id || undefined,
         file: selectedFile,
         is_secret: values.is_secret,
         onProgress: setUploadPercent,
@@ -249,6 +277,25 @@ function UploadSubmissionForm() {
               onSubmit={form.handleSubmit(onSubmit)}
               className="mt-4 flex flex-col gap-4"
             >
+              {availablePrograms.length > 0 && (
+                <SelectField
+                  label="Program Studi"
+                  disabled={uploadMut.isPending || isSingleProgramLocked}
+                  placeholder="Pilih program studi..."
+                  options={availablePrograms.map((p) => ({
+                    value: p.id,
+                    label: `${p.code} — ${p.name}`,
+                  }))}
+                  hint={
+                    isSingleProgramLocked
+                      ? 'Otomatis terkunci karena akun Anda terdaftar pada 1 program studi.'
+                      : undefined
+                  }
+                  error={form.formState.errors.program_id?.message}
+                  {...form.register('program_id')}
+                />
+              )}
+
               <SelectField
                 label="Kebutuhan Data"
                 required

@@ -47,11 +47,13 @@ export function AppShell({
           badgeCount: holdCount > 0 ? holdCount : undefined,
         },
         { label: 'Departemen', href: '/departments', visible: true },
+        { label: 'Monitoring Coverage', href: '/coverage', visible: true },
       ],
     },
     {
       title: 'MASTER DOKUMEN',
       items: [
+        { label: 'Program Studi', href: '/programs', visible: true },
         { label: 'Kategori Data', href: '/master/categories', visible: true },
         {
           label: 'Kebutuhan Data',

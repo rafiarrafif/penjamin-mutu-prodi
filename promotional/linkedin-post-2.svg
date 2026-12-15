@@ -1,0 +1,98 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background gradient -->
+  <defs>
+    <linearGradient id="bg2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1e293b;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0f172a;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="1200" height="630" fill="url(#bg2)"/>
+  
+  <!-- Grid pattern overlay -->
+  <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#334155" stroke-width="0.5" opacity="0.3"/>
+  </pattern>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  
+  <!-- Main card -->
+  <rect x="100" y="100" width="1000" height="430" fill="#1e293b" rx="24" stroke="#06b6d4" stroke-width="2"/>
+  
+  <!-- Header section -->
+  <rect x="100" y="100" width="1000" height="100" fill="#0891b2" rx="24" opacity="0.15"/>
+  
+  <!-- Icon -->
+  <circle cx="150" cy="150" r="30" fill="#06b6d4"/>
+  <text x="150" y="162" font-family="Arial, sans-serif" font-size="32" font-weight="bold" fill="#0f172a" text-anchor="middle">✓</text>
+  
+  <!-- Title -->
+  <text x="210" y="140" font-family="Arial, sans-serif" font-size="42" font-weight="bold" fill="#ffffff">
+    Fitur Unggulan SIMUTU
+  </text>
+  <text x="210" y="175" font-family="Arial, sans-serif" font-size="22" fill="#94a3b8">
+    Quality Assurance Management System untuk Program Studi
+  </text>
+  
+  <!-- Features grid -->
+  <g transform="translate(150, 240)">
+    <!-- Row 1 -->
+    <g>
+      <rect width="400" height="100" fill="#334155" rx="12" opacity="0.5"/>
+      <text x="20" y="35" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#06b6d4">
+        📊 Dashboard Analytics
+      </text>
+      <text x="20" y="65" font-family="Arial, sans-serif" font-size="16" fill="#cbd5e1">
+        Real-time statistics &amp; monitoring
+      </text>
+      <text x="20" y="85" font-family="Arial, sans-serif" font-size="16" fill="#cbd5e1">
+        with interactive widgets
+      </text>
+    </g>
+    
+    <g transform="translate(450, 0)">
+      <rect width="400" height="100" fill="#334155" rx="12" opacity="0.5"/>
+      <text x="20" y="35" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#06b6d4">
+        👥 Account Management
+      </text>
+      <text x="20" y="65" font-family="Arial, sans-serif" font-size="16" fill="#cbd5e1">
+        CRUD operations, bulk import,
+      </text>
+      <text x="20" y="85" font-family="Arial, sans-serif" font-size="16" fill="#cbd5e1">
+        approval workflow, purge delete
+      </text>
+    </g>
+    
+    <!-- Row 2 -->
+    <g transform="translate(0, 130)">
+      <rect width="400" height="100" fill="#334155" rx="12" opacity="0.5"/>
+      <text x="20" y="35" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#06b6d4">
+        🔐 Role-Based Access
+      </text>
+      <text x="20" y="65" font-family="Arial, sans-serif" font-size="16" fill="#cbd5e1">
+        Director, Admin, Verificator,
+      </text>
+      <text x="20" y="85" font-family="Arial, sans-serif" font-size="16" fill="#cbd5e1">
+        Lecturer with granular permissions
+      </text>
+    </g>
+    
+    <g transform="translate(450, 130)">
+      <rect width="400" height="100" fill="#334155" rx="12" opacity="0.5"/>
+      <text x="20" y="35" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#06b6d4">
+        ⚡ Smart Validation
+      </text>
+      <text x="20" y="65" font-family="Arial, sans-serif" font-size="16" fill="#cbd5e1">
+        Zod schema validation, type-safe
+      </text>
+      <text x="20" y="85" font-family="Arial, sans-serif" font-size="16" fill="#cbd5e1">
+        API contracts, error handling
+      </text>
+    </g>
+  </g>
+  
+  <!-- Footer -->
+  <text x="600" y="560" font-family="Arial, sans-serif" font-size="20" font-weight="600" fill="#64748b" text-anchor="middle">
+    Praktikum Rekayasa Sistem Informasi • 2024/2025
+  </text>
+</svg>

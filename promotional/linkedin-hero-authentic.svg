@@ -1,0 +1,292 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <!-- Defs -->
+  <defs>
+    <!-- Actual SIMUTU color scheme -->
+    <linearGradient id="heroBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#F4F8FB;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#EAF2F7;stop-opacity:1" />
+    </linearGradient>
+    
+    <!-- Brand gradient -->
+    <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#064E73;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0C7C98;stop-opacity:1" />
+    </linearGradient>
+    
+    <!-- Device shadows -->
+    <filter id="deviceShadow">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8"/>
+      <feOffset dx="0" dy="6" result="offsetblur"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.15"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="1200" height="630" fill="url(#heroBg)"/>
+  
+  <!-- Subtle decorative circles -->
+  <circle cx="1050" cy="120" r="140" fill="#0C7C98" opacity="0.04"/>
+  <circle cx="200" cy="520" r="100" fill="#499FD1" opacity="0.05"/>
+  
+  <!-- Main browser window - large tilted laptop -->
+  <g transform="translate(80, 80) rotate(-3)" filter="url(#deviceShadow)">
+    <!-- Laptop bezel -->
+    <rect x="0" y="0" width="820" height="460" rx="10" fill="#2B343B"/>
+    
+    <!-- Screen -->
+    <rect x="12" y="12" width="796" height="436" rx="6" fill="#F7FAFC"/>
+    
+    <!-- Browser chrome -->
+    <rect x="12" y="12" width="796" height="32" rx="6" fill="#E5EDF2"/>
+    <circle cx="28" cy="28" r="5" fill="#D9534F"/>
+    <circle cx="48" cy="28" r="5" fill="#F4C430"/>
+    <circle cx="68" cy="28" r="5" fill="#186A45"/>
+    <rect x="90" y="20" width="600" height="16" rx="8" fill="#FFFFFF"/>
+    <text x="100" y="32" font-family="monospace" font-size="10" fill="#5A6872">🔒 simutu.my.id/dashboard</text>
+    
+    <!-- Page content -->
+    <g transform="translate(12, 44)">
+      <!-- Page Header (actual design) -->
+      <rect width="796" height="65" fill="#FFFFFF"/>
+      <rect y="65" width="796" height="1" fill="#DCE5EC"/>
+      
+      <!-- Eyebrow -->
+      <text x="20" y="28" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#8A99A4" letter-spacing="0.5">DIRECTOR</text>
+      
+      <!-- Page title -->
+      <text x="20" y="50" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#162129">Dashboard</text>
+      
+      <!-- User badge -->
+      <g transform="translate(700, 15)">
+        <circle cx="20" cy="20" r="16" fill="#499FD1"/>
+        <text x="20" y="26" font-family="Arial, sans-serif" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle">JD</text>
+        <text x="45" y="26" font-family="Arial, sans-serif" font-size="11" fill="#2B343B">John Doe</text>
+      </g>
+      
+      <!-- Subbar (actual design) -->
+      <rect y="66" width="796" height="40" fill="#F8FBFD"/>
+      <rect y="106" width="796" height="1" fill="#E5EDF2"/>
+      
+      <text x="20" y="90" font-family="Arial, sans-serif" font-size="11" fill="#5A6872">Periode kerja: <tspan font-weight="bold" fill="#1E252B">Semester Gasal (2024)</tspan></text>
+      
+      <rect x="590" y="76" width="186" height="22" rx="6" fill="#EAF3F8" stroke="#D3E3ED" stroke-width="1"/>
+      <text x="600" y="91" font-family="Arial, sans-serif" font-size="10" font-weight="600" fill="#0C7C98">AKTIF</text>
+      <text x="650" y="91" font-family="Arial, sans-serif" font-size="9" fill="#495660">• 2024-09-01 s.d. 2025-01-31</text>
+      
+      <!-- Stats Cards Row (actual card design) -->
+      <g transform="translate(20, 125)">
+        <!-- Card 1 -->
+        <rect width="180" height="95" rx="8" fill="#FFFFFF" stroke="#DCE5EC" stroke-width="1"/>
+        <text x="15" y="30" font-family="Arial, sans-serif" font-size="12" font-weight="600" fill="#2B343B">Total Submission</text>
+        <text x="15" y="62" font-family="Arial, sans-serif" font-size="38" font-weight="bold" fill="#162129">247</text>
+        <rect x="15" y="75" width="35" height="4" rx="2" fill="#499FD1"/>
+        <text x="15" y="88" font-family="Arial, sans-serif" font-size="9" fill="#7D8C97">↑ 12% bulan ini</text>
+        
+        <!-- Card 2 -->
+        <rect x="195" width="180" height="95" rx="8" fill="#FFFFFF" stroke="#DCE5EC" stroke-width="1"/>
+        <text x="210" y="30" font-family="Arial, sans-serif" font-size="12" font-weight="600" fill="#2B343B">Disetujui</text>
+        <text x="210" y="62" font-family="Arial, sans-serif" font-size="38" font-weight="bold" fill="#186A45">198</text>
+        <rect x="210" y="75" width="45" height="4" rx="2" fill="#186A45"/>
+        <text x="210" y="88" font-family="Arial, sans-serif" font-size="9" fill="#7D8C97">80% approval rate</text>
+        
+        <!-- Card 3 -->
+        <rect x="390" width="180" height="95" rx="8" fill="#FFFFFF" stroke="#DCE5EC" stroke-width="1"/>
+        <text x="405" y="30" font-family="Arial, sans-serif" font-size="12" font-weight="600" fill="#2B343B">Tertunda</text>
+        <text x="405" y="62" font-family="Arial, sans-serif" font-size="38" font-weight="bold" fill="#A86420">32</text>
+        <rect x="405" y="75" width="20" height="4" rx="2" fill="#A86420"/>
+        <text x="405" y="88" font-family="Arial, sans-serif" font-size="9" fill="#7D8C97">Perlu review</text>
+        
+        <!-- Card 4 -->
+        <rect x="585" width="176" height="95" rx="8" fill="#FFFFFF" stroke="#DCE5EC" stroke-width="1"/>
+        <text x="600" y="30" font-family="Arial, sans-serif" font-size="12" font-weight="600" fill="#2B343B">Skor Mutu</text>
+        <text x="600" y="62" font-family="Arial, sans-serif" font-size="38" font-weight="bold" fill="#0C7C98">92%</text>
+        <rect x="600" y="75" width="50" height="4" rx="2" fill="#0C7C98"/>
+        <text x="600" y="88" font-family="Arial, sans-serif" font-size="9" fill="#7D8C97">Rating sangat baik</text>
+      </g>
+      
+      <!-- Activity Chart -->
+      <g transform="translate(20, 240)">
+        <rect width="500" height="145" rx="8" fill="#FFFFFF" stroke="#DCE5EC" stroke-width="1"/>
+        <text x="15" y="25" font-family="Arial, sans-serif" font-size="13" font-weight="600" fill="#162129">📊 Tren Submission (6 Bulan)</text>
+        
+        <!-- Mini bar chart -->
+        <g transform="translate(30, 45)">
+          <rect x="0" y="60" width="45" height="35" rx="3" fill="#499FD1" opacity="0.7"/>
+          <rect x="60" y="45" width="45" height="50" rx="3" fill="#499FD1" opacity="0.7"/>
+          <rect x="120" y="30" width="45" height="65" rx="3" fill="#499FD1" opacity="0.8"/>
+          <rect x="180" y="40" width="45" height="55" rx="3" fill="#499FD1" opacity="0.7"/>
+          <rect x="240" y="20" width="45" height="75" rx="3" fill="#186A45"/>
+          <rect x="300" y="25" width="45" height="70" rx="3" fill="#499FD1" opacity="0.8"/>
+          <rect x="360" y="15" width="45" height="80" rx="3" fill="#499FD1" opacity="0.9"/>
+          <rect x="420" y="30" width="45" height="65" rx="3" fill="#499FD1" opacity="0.8"/>
+          
+          <!-- Labels -->
+          <text x="22" y="112" font-family="Arial, sans-serif" font-size="8" fill="#7D8C97">Sep</text>
+          <text x="82" y="112" font-family="Arial, sans-serif" font-size="8" fill="#7D8C97">Oct</text>
+          <text x="142" y="112" font-family="Arial, sans-serif" font-size="8" fill="#7D8C97">Nov</text>
+          <text x="202" y="112" font-family="Arial, sans-serif" font-size="8" fill="#7D8C97">Dec</text>
+          <text x="262" y="112" font-family="Arial, sans-serif" font-size="8" fill="#7D8C97">Jan</text>
+          <text x="322" y="112" font-family="Arial, sans-serif" font-size="8" fill="#7D8C97">Feb</text>
+          <text x="382" y="112" font-family="Arial, sans-serif" font-size="8" fill="#7D8C97">Mar</text>
+        </g>
+      </g>
+      
+      <!-- Recent Activity -->
+      <g transform="translate(540, 240)">
+        <rect width="241" height="145" rx="8" fill="#FFFFFF" stroke="#DCE5EC" stroke-width="1"/>
+        <text x="15" y="25" font-family="Arial, sans-serif" font-size="13" font-weight="600" fill="#162129">🔔 Aktivitas Terbaru</text>
+        
+        <!-- Activity items -->
+        <g transform="translate(15, 40)">
+          <circle cx="6" cy="6" r="4" fill="#186A45"/>
+          <text x="18" y="10" font-family="Arial, sans-serif" font-size="9" fill="#162129">Akreditasi disetujui</text>
+          <text x="180" y="10" font-family="Arial, sans-serif" font-size="8" fill="#7D8C97">2j lalu</text>
+          
+          <circle cx="6" cy="28" r="4" fill="#499FD1"/>
+          <text x="18" y="32" font-family="Arial, sans-serif" font-size="9" fill="#162129">User baru terdaftar</text>
+          <text x="180" y="32" font-family="Arial, sans-serif" font-size="8" fill="#7D8C97">5j lalu</text>
+          
+          <circle cx="6" cy="50" r="4" fill="#A86420"/>
+          <text x="18" y="54" font-family="Arial, sans-serif" font-size="9" fill="#162129">Borang SPMI pending</text>
+          <text x="180" y="54" font-family="Arial, sans-serif" font-size="8" fill="#7D8C97">1h lalu</text>
+          
+          <circle cx="6" cy="72" r="4" fill="#0C7C98"/>
+          <text x="18" y="76" font-family="Arial, sans-serif" font-size="9" fill="#162129">Audit dijadwalkan</text>
+          <text x="180" y="76" font-family="Arial, sans-serif" font-size="8" fill="#7D8C97">2h lalu</text>
+          
+          <circle cx="6" cy="94" r="4" fill="#D9534F"/>
+          <text x="18" y="98" font-family="Arial, sans-serif" font-size="9" fill="#162129">Laporan di-generate</text>
+          <text x="180" y="98" font-family="Arial, sans-serif" font-size="8" fill="#7D8C97">3h lalu</text>
+        </g>
+      </g>
+    </g>
+    
+    <!-- Laptop keyboard -->
+    <path d="M 40 448 L 10 468 L 810 468 L 780 448 Z" fill="#1E252B"/>
+    <rect x="10" y="468" width="800" height="6" rx="2" fill="#162129"/>
+  </g>
+  
+  <!-- Floating tablet on right - Accounts page -->
+  <g transform="translate(880, 140) rotate(6)" filter="url(#deviceShadow)">
+    <!-- Tablet bezel -->
+    <rect width="260" height="360" rx="14" fill="#2B343B"/>
+    <rect x="8" y="8" width="244" height="344" rx="10" fill="#F7FAFC"/>
+    
+    <!-- Accounts page -->
+    <g transform="translate(8, 8)">
+      <!-- Header -->
+      <rect width="244" height="50" fill="#FFFFFF"/>
+      <rect y="50" width="244" height="1" fill="#DCE5EC"/>
+      
+      <text x="15" y="20" font-family="Arial, sans-serif" font-size="8" font-weight="bold" fill="#8A99A4" letter-spacing="0.5">DIRECTOR</text>
+      <text x="15" y="38" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="#162129">Manajemen Akun</text>
+      
+      <!-- Tabs -->
+      <g transform="translate(15, 65)">
+        <rect width="50" height="24" rx="6" fill="#499FD1"/>
+        <text x="25" y="16" font-family="Arial, sans-serif" font-size="9" font-weight="600" fill="#FFFFFF" text-anchor="middle">Semua</text>
+        
+        <rect x="58" width="50" height="24" rx="6" fill="#EEF5F9"/>
+        <text x="83" y="16" font-family="Arial, sans-serif" font-size="9" font-weight="600" fill="#5A6872" text-anchor="middle">Aktif</text>
+        
+        <rect x="116" width="58" height="24" rx="6" fill="#EEF5F9"/>
+        <text x="145" y="16" font-family="Arial, sans-serif" font-size="9" font-weight="600" fill="#5A6872" text-anchor="middle">Dihapus</text>
+      </g>
+      
+      <!-- Account cards -->
+      <g transform="translate(15, 105)">
+        <!-- Card 1 -->
+        <rect width="214" height="48" rx="8" fill="#FFFFFF" stroke="#DCE5EC" stroke-width="1"/>
+        <circle cx="16" cy="24" r="13" fill="#499FD1"/>
+        <text x="16" y="29" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">JD</text>
+        <text x="38" y="20" font-family="Arial, sans-serif" font-size="10" font-weight="600" fill="#162129">John Doe</text>
+        <text x="38" y="32" font-family="Arial, sans-serif" font-size="8" fill="#5A6872">john.doe@uni.ac.id</text>
+        <rect x="160" y="14" width="45" height="16" rx="4" fill="#E8F7F0"/>
+        <text x="182" y="25" font-family="Arial, sans-serif" font-size="8" font-weight="600" fill="#186A45" text-anchor="middle">Director</text>
+        
+        <!-- Card 2 -->
+        <rect y="54" width="214" height="48" rx="8" fill="#FFFFFF" stroke="#DCE5EC" stroke-width="1"/>
+        <circle cx="16" cy="78" r="13" fill="#0C7C98"/>
+        <text x="16" y="83" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">AS</text>
+        <text x="38" y="74" font-family="Arial, sans-serif" font-size="10" font-weight="600" fill="#162129">Alice Smith</text>
+        <text x="38" y="86" font-family="Arial, sans-serif" font-size="8" fill="#5A6872">alice.s@uni.ac.id</text>
+        <rect x="170" y="68" width="35" height="16" rx="4" fill="#EAF3F8"/>
+        <text x="187" y="79" font-family="Arial, sans-serif" font-size="8" font-weight="600" fill="#0C7C98" text-anchor="middle">Admin</text>
+        
+        <!-- Card 3 -->
+        <rect y="108" width="214" height="48" rx="8" fill="#FFFFFF" stroke="#DCE5EC" stroke-width="1"/>
+        <circle cx="16" cy="132" r="13" fill="#A86420"/>
+        <text x="16" y="137" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">BJ</text>
+        <text x="38" y="128" font-family="Arial, sans-serif" font-size="10" font-weight="600" fill="#162129">Bob Johnson</text>
+        <text x="38" y="140" font-family="Arial, sans-serif" font-size="8" fill="#5A6872">bob.j@uni.ac.id</text>
+        <rect x="155" y="122" width="52" height="16" rx="4" fill="#F8FBFD"/>
+        <text x="181" y="133" font-family="Arial, sans-serif" font-size="8" font-weight="600" fill="#5A6872" text-anchor="middle">Verificator</text>
+        
+        <!-- Card 4 -->
+        <rect y="162" width="214" height="48" rx="8" fill="#FFFFFF" stroke="#DCE5EC" stroke-width="1"/>
+        <circle cx="16" cy="186" r="13" fill="#D9534F"/>
+        <text x="16" y="191" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">CD</text>
+        <text x="38" y="182" font-family="Arial, sans-serif" font-size="10" font-weight="600" fill="#162129">Carol Davis</text>
+        <text x="38" y="194" font-family="Arial, sans-serif" font-size="8" fill="#5A6872">carol.d@uni.ac.id</text>
+        <rect x="165" y="176" width="40" height="16" rx="4" fill="#E8F7F0"/>
+        <text x="185" y="187" font-family="Arial, sans-serif" font-size="8" font-weight="600" fill="#186A45" text-anchor="middle">Lecturer</text>
+      </g>
+      
+      <!-- Action buttons -->
+      <g transform="translate(15, 280)">
+        <rect width="214" height="28" rx="6" fill="url(#brandGrad)"/>
+        <text x="107" y="19" font-family="Arial, sans-serif" font-size="10" font-weight="600" fill="#FFFFFF" text-anchor="middle">+ Buat Akun Baru</text>
+      </g>
+    </g>
+  </g>
+  
+  <!-- Floating info cards -->
+  <g transform="translate(50, 520)" filter="url(#deviceShadow)">
+    <rect width="180" height="52" rx="8" fill="#FFFFFF" stroke="#A7E0C5" stroke-width="2"/>
+    <circle cx="20" cy="26" r="10" fill="#186A45"/>
+    <text x="20" y="31" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="#FFFFFF" text-anchor="middle">✓</text>
+    <text x="40" y="22" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#162129">40+ Tests Passing</text>
+    <text x="40" y="38" font-family="Arial, sans-serif" font-size="9" fill="#5A6872">0 TypeScript errors</text>
+  </g>
+  
+  <g transform="translate(250, 530)" filter="url(#deviceShadow)">
+    <rect width="150" height="52" rx="8" fill="#FFFFFF" stroke="#C2DDEC" stroke-width="2"/>
+    <text x="20" y="26" font-family="Arial, sans-serif" font-size="22" fill="#499FD1">📱</text>
+    <text x="50" y="22" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#162129">Responsive</text>
+    <text x="50" y="38" font-family="Arial, sans-serif" font-size="9" fill="#5A6872">Mobile-ready</text>
+  </g>
+  
+  <!-- Branding -->
+  <g transform="translate(50, 40)">
+    <rect width="8" height="50" rx="4" fill="url(#brandGrad)"/>
+    <text x="20" y="32" font-family="Arial, sans-serif" font-size="38" font-weight="bold" fill="#064E73">SIMUTU</text>
+    <text x="20" y="50" font-family="Arial, sans-serif" font-size="13" fill="#5A6872">Sistem Penjaminan Mutu Prodi</text>
+  </g>
+  
+  <!-- Tech stack badges -->
+  <g transform="translate(850, 540)">
+    <rect width="70" height="22" rx="11" fill="#FFFFFF" stroke="#DCE5EC" stroke-width="1"/>
+    <text x="35" y="15" font-family="monospace" font-size="9" fill="#0C7C98" text-anchor="middle" font-weight="600">React</text>
+  </g>
+  
+  <g transform="translate(930, 545)">
+    <rect width="85" height="22" rx="11" fill="#FFFFFF" stroke="#DCE5EC" stroke-width="1"/>
+    <text x="42" y="15" font-family="monospace" font-size="9" fill="#064E73" text-anchor="middle" font-weight="600">TypeScript</text>
+  </g>
+  
+  <g transform="translate(1025, 550)">
+    <rect width="60" height="22" rx="11" fill="#FFFFFF" stroke="#DCE5EC" stroke-width="1"/>
+    <text x="30" y="15" font-family="monospace" font-size="9" fill="#499FD1" text-anchor="middle" font-weight="600">Zod</text>
+  </g>
+  
+  <g transform="translate(1095, 548)">
+    <rect width="60" height="22" rx="11" fill="#FFFFFF" stroke="#DCE5EC" stroke-width="1"/>
+    <text x="30" y="15" font-family="monospace" font-size="9" fill="#186A45" text-anchor="middle" font-weight="600">Vite</text>
+  </g>
+</svg>

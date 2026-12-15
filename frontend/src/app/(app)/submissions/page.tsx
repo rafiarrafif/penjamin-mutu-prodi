@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Lock } from 'lucide-react'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -14,6 +14,7 @@ import {
   usePeriodsQuery,
   useRequirementsQuery,
 } from '@/features/documents/use-documents'
+import { useProgramsQuery } from '@/features/programs/use-programs'
 import { formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
 import { useSubmissionsQuery } from '@/features/submissions/use-submissions'
@@ -30,15 +31,26 @@ function formatTimestamp(iso?: string | null): string {
 
 export default function SubmissionsPage() {
   const { role } = useSession()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [filterReqId, setFilterReqId] = useState('')
   const [filterPeriodId, setFilterPeriodId] = useState('')
   const [filterStatus, setFilterStatus] = useState<SubmissionStatus | ''>('')
+  const filterProgramId = searchParams.get('program_id') ?? ''
+
+  const setFilterProgramId = (val: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (val) next.set('program_id', val)
+    else next.delete('program_id')
+    setSearchParams(next, { replace: true })
+  }
 
   const requirementsQuery = useRequirementsQuery()
   const periodsQuery = usePeriodsQuery()
+  const programsQuery = useProgramsQuery()
   const submissionsQuery = useSubmissionsQuery({
     ...(filterReqId ? { data_requirement_id: filterReqId } : {}),
     ...(filterPeriodId ? { period_id: filterPeriodId } : {}),
+    ...(filterProgramId ? { program_id: filterProgramId } : {}),
     ...(filterStatus ? { status: filterStatus } : {}),
   })
 
@@ -68,6 +80,14 @@ export default function SubmissionsPage() {
     () => new Map(periods.map((p) => [p.id, p])),
     [periods],
   )
+  const programs = useMemo(
+    () => programsQuery.data ?? [],
+    [programsQuery.data],
+  )
+  const programMap = useMemo(
+    () => new Map(programs.map((p) => [p.id, p])),
+    [programs],
+  )
 
   const columns: DataTableColumn<Submission>[] = [
     {
@@ -87,6 +107,13 @@ export default function SubmissionsPage() {
               {req?.name ?? row.data_requirement_id}
             </Link>
             <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-subtle">
+              {(row.program_code || row.program_id) && (
+                <span className="rounded-[4px] bg-[#E6F2F8] px-1.5 py-0.5 font-mono text-[10px] font-bold text-brand-teal">
+                  {row.program_code ||
+                    programMap.get(row.program_id || '')?.code ||
+                    'PRODI'}
+                </span>
+              )}
               <span>{row.entry?.file_name ?? 'Tanpa berkas'}</span>
               {row.entry && (
                 <span>({formatFileSize(row.entry.file_size_bytes)})</span>
@@ -242,6 +269,20 @@ export default function SubmissionsPage() {
           }}
           toolbarExtra={
             <div className="flex flex-wrap items-center gap-2.5">
+              <select
+                aria-label="Filter program studi"
+                value={filterProgramId}
+                onChange={(e) => setFilterProgramId(e.target.value)}
+                className="h-[40px] max-w-[200px] rounded-[6px] border border-border-default bg-surface px-3 text-[12px] font-semibold text-[#3A4752] outline-none focus:border-brand-teal"
+              >
+                <option value="">Semua Prodi</option>
+                {programs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} — {p.name}
+                  </option>
+                ))}
+              </select>
+
               <select
                 aria-label="Filter kebutuhan data"
                 value={filterReqId}

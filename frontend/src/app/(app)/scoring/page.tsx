@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense, lazy, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -9,16 +9,23 @@ import { PageHeaderAction } from '@/components/shared/PageHeaderAction'
 import { SegmentedTabs } from '@/components/shared/SegmentedTabs'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { DangerBanner } from '@/components/ui/alert-banner'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
 import { useRequirementsQuery } from '@/features/documents/use-documents'
+import { useProgramsQuery } from '@/features/programs/use-programs'
 import {
   useAbortScoringMutation,
   useDeleteScoringMethodMutation,
   useScoringMethodsQuery,
   useScoringResultsQuery,
+  useScoringResultsV2Query,
 } from '@/features/scoring/use-scoring'
-import { canCrudMasterData, formatRoleLabel } from '@/features/session/rbac'
+import {
+  canCrudMasterData,
+  canInputManualScore,
+  formatRoleLabel,
+} from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
 import { ApiError } from '@/lib/api/errors'
 import type { ScoringMethod, ScoringResult } from '@/lib/api/schemas/scoring'
@@ -29,12 +36,28 @@ const LazyScoringMethodModal = lazy(
 const LazyCalculateScoringModal = lazy(
   () => import('@/components/scoring/CalculateScoringModal'),
 )
+const LazyManualScoringModal = lazy(
+  () => import('@/components/scoring/ManualScoringModal'),
+)
+const LazyScoringThreadPanel = lazy(
+  () => import('@/components/scoring/ScoringThreadPanel'),
+)
 
 type ScoringTab = 'methods' | 'results'
 
 export default function ScoringPage() {
   const { role } = useSession()
   const canManage = canCrudMasterData(role)
+  const canManual = canInputManualScore(role)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const filterProgramId = searchParams.get('program_id') ?? ''
+
+  const setFilterProgramId = (val: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (val) next.set('program_id', val)
+    else next.delete('program_id')
+    setSearchParams(next, { replace: true })
+  }
 
   const [tab, setTab] = useState<ScoringTab>('methods')
   const [filterReqId, setFilterReqId] = useState('')
@@ -42,10 +65,61 @@ export default function ScoringPage() {
   const [editingMethod, setEditingMethod] = useState<ScoringMethod | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ScoringMethod | null>(null)
   const [calcModalOpen, setCalcModalOpen] = useState(false)
+  const [manualTarget, setManualTarget] = useState<ScoringResult | null>(null)
+  const [threadResultId, setThreadResultId] = useState<string | null>(null)
 
   const reqsQuery = useRequirementsQuery()
+  const programsQuery = useProgramsQuery()
   const methodsQuery = useScoringMethodsQuery(filterReqId || undefined)
   const resultsQuery = useScoringResultsQuery()
+  const v2ResultsQuery = useScoringResultsV2Query({
+    ...(filterProgramId ? { program_id: filterProgramId } : {}),
+  })
+
+  const programs = useMemo(() => programsQuery.data ?? [], [programsQuery.data])
+  const programMap = useMemo(
+    () => new Map(programs.map((p) => [p.id, p])),
+    [programs],
+  )
+  const mergedResults = useMemo(() => {
+    const base = resultsQuery.data ?? []
+    const v2 = v2ResultsQuery.data ?? []
+    const byId = new Map<string, ScoringResult>()
+    for (const r of base) {
+      if (filterProgramId && r.program_id && r.program_id !== filterProgramId) {
+        continue
+      }
+      const key =
+        r.id ||
+        `${r.scoring_method_id || r.scoringMethodId}-${r.submission_id || r.submissionId}`
+      byId.set(key, r)
+    }
+    for (const r of v2) {
+      const key =
+        r.id ||
+        `${r.scoring_method_id || r.scoringMethodId}-${r.submission_id || r.submissionId}`
+      byId.set(key, r)
+    }
+    return Array.from(byId.values())
+  }, [resultsQuery.data, v2ResultsQuery.data, filterProgramId])
+
+  const lv2Aggregate = useMemo(() => {
+    const byMethod = new Map<string, { sum: number; count: number }>()
+    for (const r of mergedResults) {
+      const mId = r.scoring_method_id || r.scoringMethodId || ''
+      const val = r.final_score ?? r.score
+      if (!mId || typeof val !== 'number') continue
+      const entry = byMethod.get(mId) ?? { sum: 0, count: 0 }
+      entry.sum += val
+      entry.count += 1
+      byMethod.set(mId, entry)
+    }
+    return Array.from(byMethod.entries()).map(([methodId, { sum, count }]) => ({
+      methodId,
+      avg: count > 0 ? sum / count : 0,
+      count,
+    }))
+  }, [mergedResults])
 
   const deleteMut = useDeleteScoringMethodMutation()
   const abortMut = useAbortScoringMutation()
@@ -175,15 +249,54 @@ export default function ScoringPage() {
     {
       key: 'score',
       header: 'Hasil / Skor',
-      render: (r) => (
-        <span className="font-bold tabular-nums text-ink-primary">
-          {r.score !== null && r.score !== undefined
-            ? r.score
-            : r.result !== undefined
-              ? String(r.result)
-              : '—'}
-        </span>
-      ),
+      render: (r) => {
+        const finalVal = r.final_score ?? r.score
+        const autoVal = r.auto_score
+        return (
+          <div className="flex flex-col gap-0.5">
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold tabular-nums text-ink-primary">
+                {finalVal !== null && finalVal !== undefined
+                  ? finalVal
+                  : r.result !== undefined
+                    ? String(r.result)
+                    : '—'}
+              </span>
+              {r.source && (
+                <Badge variant="outline" className="text-[10px]">
+                  {r.source}
+                </Badge>
+              )}
+              {r.is_provisional && (
+                <Badge variant="secondary" className="text-[10px]">
+                  Provisional
+                </Badge>
+              )}
+            </div>
+            {autoVal !== null &&
+              autoVal !== undefined &&
+              autoVal !== finalVal && (
+                <span className="text-[11px] text-ink-muted">
+                  Skor Otomatis: {autoVal}
+                </span>
+              )}
+            {(r.description || r.manual_reason) && (
+              <span className="text-[11px] text-[#3A4752]">
+                {r.description || r.manual_reason}
+              </span>
+            )}
+            {(r.program_study_id || r.program_id) && (
+              <span className="font-mono text-[10.5px] text-brand-teal">
+                {r.program_code ||
+                  programMap.get(r.program_study_id || r.program_id || '')
+                    ?.code ||
+                  r.program_study_id ||
+                  r.program_id}
+              </span>
+            )}
+          </div>
+        )
+      },
     },
     {
       key: 'actions',
@@ -192,21 +305,41 @@ export default function ScoringPage() {
       render: (r) => {
         const methodId = r.scoring_method_id || r.scoringMethodId || ''
         const subId = r.submission_id || r.submissionId || ''
-        if (r.status !== 'loading' || !methodId || !subId) return null
+        const rowId = r.id || `${methodId}-${subId}`
         return (
-          <Button
-            size="sm"
-            variant="danger-outline"
-            isLoading={abortMut.isPending}
-            onClick={() =>
-              void abortMut.mutateAsync({
-                scoring_method_id: methodId,
-                submission_id: subId,
-              })
-            }
-          >
-            Batalkan
-          </Button>
+          <div className="inline-flex items-center gap-1.5">
+            {canManual && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setManualTarget(r)}
+              >
+                Skor Manual
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setThreadResultId(rowId)}
+            >
+              Komentar &amp; Riwayat
+            </Button>
+            {r.status === 'loading' && methodId && subId && (
+              <Button
+                size="sm"
+                variant="danger-outline"
+                isLoading={abortMut.isPending}
+                onClick={() =>
+                  void abortMut.mutateAsync({
+                    scoring_method_id: methodId,
+                    submission_id: subId,
+                  })
+                }
+              >
+                Batalkan
+              </Button>
+            )}
+          </div>
         )
       },
     },
@@ -297,16 +430,47 @@ export default function ScoringPage() {
       ) : resultsQuery.isLoading ? (
         <TableSkeleton rows={5} />
       ) : (
-        <DataTable
-          columns={resultColumns}
-          data={resultsQuery.data ?? []}
-          getRowKey={(r) =>
-            r.id ||
-            `${r.scoring_method_id || r.scoringMethodId || 'm'}-${r.submission_id || r.submissionId || 's'}`
-          }
-          emptyTitle="Belum ada hasil kalkulasi"
-          emptyDescription="Klik tombol + Hitung Skor di pojok kanan atas untuk memulai kalkulasi."
-        />
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#DCE7EF] bg-[#F8FBFD] px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <span className="text-[12px] font-semibold text-[#1E252B]">
+                Filter Program Studi:
+              </span>
+              <select
+                aria-label="Filter Program Studi Skor"
+                className="h-8 rounded-[6px] border border-input bg-white px-2.5 text-[12px]"
+                value={filterProgramId}
+                onChange={(e) => setFilterProgramId(e.target.value)}
+              >
+                <option value="">Semua Prodi (Agregat Lv2)</option>
+                {programs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} — {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {lv2Aggregate.length > 0 && (
+              <div className="text-[12px] text-ink-muted">
+                Agregat Lv2 aktif:{' '}
+                <strong className="text-[#1E252B]">
+                  {lv2Aggregate.length} indikator
+                </strong>
+              </div>
+            )}
+          </div>
+
+          <DataTable
+            columns={resultColumns}
+            data={mergedResults}
+            getRowKey={(r) =>
+              r.id ||
+              `${r.scoring_method_id || r.scoringMethodId || 'm'}-${r.submission_id || r.submissionId || 's'}`
+            }
+            emptyTitle="Belum ada hasil kalkulasi"
+            emptyDescription="Klik tombol + Hitung Skor di pojok kanan atas untuk memulai kalkulasi."
+          />
+        </div>
       )}
 
       <ConfirmDialog
@@ -343,6 +507,43 @@ export default function ScoringPage() {
           <LazyCalculateScoringModal
             isOpen={calcModalOpen}
             onClose={() => setCalcModalOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {manualTarget && (
+        <Suspense fallback={null}>
+          <LazyManualScoringModal
+            open={Boolean(manualTarget)}
+            onClose={() => setManualTarget(null)}
+            resultId={manualTarget.id}
+            programId={
+              manualTarget.program_id ||
+              filterProgramId ||
+              programs[0]?.id ||
+              '11111111-1111-4111-8111-111111111101'
+            }
+            scoringMethodId={
+              manualTarget.scoring_method_id ||
+              manualTarget.scoringMethodId ||
+              ''
+            }
+            periodId={manualTarget.period_id ?? undefined}
+            dataSubmissionId={
+              manualTarget.submission_id || manualTarget.submissionId
+            }
+            currentAutoScore={manualTarget.auto_score ?? manualTarget.score}
+            currentFinalScore={manualTarget.final_score ?? manualTarget.score}
+            isProvisional={manualTarget.is_provisional}
+          />
+        </Suspense>
+      )}
+
+      {threadResultId && (
+        <Suspense fallback={null}>
+          <LazyScoringThreadPanel
+            resultId={threadResultId}
+            onClose={() => setThreadResultId(null)}
           />
         </Suspense>
       )}

@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { call, callMultipart } from '@/lib/api/client'
 import {
   SubmissionSchema,
+  SubmissionStatusHistoryItemSchema,
   type SubmissionStatus,
+  type SubmissionStatusHistoryItem,
 } from '@/lib/api/schemas/submission'
 
 export const SUBMISSIONS_KEY = ['submissions'] as const
@@ -16,6 +18,7 @@ export const submissionHistoryKey = (reqId: string, periodId: string) =>
 export interface SubmissionFilter {
   data_requirement_id?: string
   period_id?: string
+  program_id?: string
   status?: SubmissionStatus
 }
 
@@ -29,6 +32,10 @@ export function useSubmissionsQuery(filter?: SubmissionFilter) {
       }
       if (filter?.period_id) {
         body.period_id = filter.period_id
+      }
+      if (filter?.program_id) {
+        body.program_id = filter.program_id
+        body.program_study_id = filter.program_id
       }
       if (filter?.status) {
         body.status = filter.status
@@ -104,6 +111,7 @@ export function useSubmissionHistoryQuery(
 export interface UploadSubmissionVars {
   data_requirement_id: string
   period_id: string
+  program_id?: string
   file: File
   is_secret: boolean
   onProgress?: (percent: number) => void
@@ -118,6 +126,10 @@ export function useUploadSubmissionMutation() {
       formData.append('operationType', 'CREATE')
       formData.append('data_requirement_id', vars.data_requirement_id)
       formData.append('period_id', vars.period_id)
+      if (vars.program_id) {
+        formData.append('program_id', vars.program_id)
+        formData.append('program_study_id', vars.program_id)
+      }
       formData.append('file', vars.file)
       formData.append('is_secret', String(vars.is_secret))
 
@@ -184,6 +196,27 @@ export function useReviewSubmissionMutation() {
           ),
         })
       }
+    },
+  })
+}
+
+export function useSubmissionStatusHistoryQuery(filters?: {
+  submission_id?: string
+  requirement_id?: string
+  period_id?: string
+  program_id?: string
+}) {
+  return useQuery<SubmissionStatusHistoryItem[]>({
+    queryKey: ['submissions', 'status-history', filters ?? {}],
+    enabled: Boolean(
+      filters?.submission_id ||
+        (filters?.requirement_id && filters?.period_id),
+    ),
+    queryFn: async () => {
+      const res = await call('/submissions/history', 'READ', filters ?? {}, {
+        schema: SubmissionStatusHistoryItemSchema,
+      })
+      return res.data
     },
   })
 }

@@ -1,0 +1,210 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <!-- Definitions -->
+  <defs>
+    <!-- Clean white to light gray gradient -->
+    <linearGradient id="bgClean" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#ffffff;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#f1f5f9;stop-opacity:1" />
+    </linearGradient>
+    
+    <!-- Navy to teal accent -->
+    <linearGradient id="navyTeal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1e3a8a;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0891b2;stop-opacity:1" />
+    </linearGradient>
+    
+    <!-- Device shadow with blur -->
+    <filter id="mobileShadow">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="10"/>
+      <feOffset dx="0" dy="10" result="offsetblur"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.2"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    
+    <!-- Soft geometric grid -->
+    <pattern id="softGrid" width="50" height="50" patternUnits="userSpaceOnUse">
+      <circle cx="25" cy="25" r="1" fill="#cbd5e1" opacity="0.2"/>
+    </pattern>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="1200" height="630" fill="url(#bgClean)"/>
+  <rect width="1200" height="630" fill="url(#softGrid)"/>
+  
+  <!-- Soft accent circles -->
+  <circle cx="1050" cy="150" r="180" fill="#0891b2" opacity="0.04"/>
+  <circle cx="1050" cy="150" r="120" fill="#0891b2" opacity="0.06"/>
+  <circle cx="200" cy="500" r="140" fill="#1e3a8a" opacity="0.04"/>
+  
+  <!-- Main content area -->
+  <g transform="translate(150, 80)">
+    
+    <!-- Left side - 3 mobile phones in cascade -->
+    <!-- Phone 1 - Dashboard view -->
+    <g transform="translate(50, 30) rotate(-8)" filter="url(#mobileShadow)">
+      <!-- Device frame -->
+      <rect x="0" y="0" width="180" height="360" rx="20" fill="#0f172a"/>
+      <!-- Screen -->
+      <rect x="6" y="6" width="168" height="348" rx="16" fill="#ffffff"/>
+      
+      <!-- Notch -->
+      <rect x="60" y="6" width="60" height="20" rx="10" fill="#0f172a"/>
+      
+      <!-- Screen content -->
+      <g transform="translate(6, 26)">
+        <!-- Header -->
+        <rect width="168" height="40" fill="url(#navyTeal)"/>
+        <text x="14" y="26" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#ffffff">Dashboard</text>
+        
+        <!-- Stats cards -->
+        <rect x="12" y="50" width="144" height="50" rx="6" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+        <text x="20" y="70" font-family="Arial, sans-serif" font-size="10" fill="#64748b">Total Documents</text>
+        <text x="20" y="90" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#0f172a">247</text>
+        
+        <rect x="12" y="110" width="144" height="50" rx="6" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+        <text x="20" y="130" font-family="Arial, sans-serif" font-size="10" fill="#64748b">Completed</text>
+        <text x="20" y="150" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#22c55e">198</text>
+        
+        <!-- Progress bar -->
+        <rect x="12" y="175" width="144" height="8" rx="4" fill="#e2e8f0"/>
+        <rect x="12" y="175" width="115" height="8" rx="4" fill="#06b6d4"/>
+        
+        <!-- Mini chart -->
+        <g transform="translate(12, 195)">
+          <rect x="0" y="30" width="12" height="40" rx="2" fill="#06b6d4" opacity="0.6"/>
+          <rect x="18" y="20" width="12" height="50" rx="2" fill="#06b6d4" opacity="0.6"/>
+          <rect x="36" y="15" width="12" height="55" rx="2" fill="#06b6d4" opacity="0.8"/>
+          <rect x="54" y="25" width="12" height="45" rx="2" fill="#06b6d4" opacity="0.6"/>
+          <rect x="72" y="10" width="12" height="60" rx="2" fill="#06b6d4"/>
+          <rect x="90" y="18" width="12" height="52" rx="2" fill="#06b6d4" opacity="0.7"/>
+          <rect x="108" y="22" width="12" height="48" rx="2" fill="#06b6d4" opacity="0.6"/>
+          <rect x="126" y="28" width="12" height="42" rx="2" fill="#06b6d4" opacity="0.6"/>
+        </g>
+      </g>
+    </g>
+    
+    <!-- Phone 2 - List view -->
+    <g transform="translate(140, 60) rotate(-2)" filter="url(#mobileShadow)">
+      <rect x="0" y="0" width="180" height="360" rx="20" fill="#0f172a"/>
+      <rect x="6" y="6" width="168" height="348" rx="16" fill="#ffffff"/>
+      <rect x="60" y="6" width="60" height="20" rx="10" fill="#0f172a"/>
+      
+      <g transform="translate(6, 26)">
+        <!-- Header -->
+        <rect width="168" height="40" fill="url(#navyTeal)"/>
+        <text x="14" y="26" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#ffffff">Submissions</text>
+        
+        <!-- List items -->
+        <g transform="translate(12, 50)">
+          <!-- Item 1 -->
+          <rect width="144" height="45" rx="6" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+          <circle cx="16" cy="22" r="6" fill="#22c55e"/>
+          <text x="30" y="18" font-family="Arial, sans-serif" font-size="10" font-weight="600" fill="#0f172a">Akreditasi 2024</text>
+          <text x="30" y="30" font-family="Arial, sans-serif" font-size="8" fill="#64748b">Status: Approved</text>
+          
+          <!-- Item 2 -->
+          <rect y="52" width="144" height="45" rx="6" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+          <circle cx="16" cy="74" r="6" fill="#06b6d4"/>
+          <text x="30" y="70" font-family="Arial, sans-serif" font-size="10" font-weight="600" fill="#0f172a">Evaluasi Diri</text>
+          <text x="30" y="82" font-family="Arial, sans-serif" font-size="8" fill="#64748b">Status: In Review</text>
+          
+          <!-- Item 3 -->
+          <rect y="104" width="144" height="45" rx="6" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+          <circle cx="16" cy="126" r="6" fill="#f59e0b"/>
+          <text x="30" y="122" font-family="Arial, sans-serif" font-size="10" font-weight="600" fill="#0f172a">Borang SPMI</text>
+          <text x="30" y="134" font-family="Arial, sans-serif" font-size="8" fill="#64748b">Status: Pending</text>
+          
+          <!-- Item 4 -->
+          <rect y="156" width="144" height="45" rx="6" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+          <circle cx="16" cy="178" r="6" fill="#8b5cf6"/>
+          <text x="30" y="174" font-family="Arial, sans-serif" font-size="10" font-weight="600" fill="#0f172a">Audit Internal</text>
+          <text x="30" y="186" font-family="Arial, sans-serif" font-size="8" fill="#64748b">Status: Scheduled</text>
+        </g>
+      </g>
+    </g>
+    
+    <!-- Phone 3 - Detail view -->
+    <g transform="translate(230, 90) rotate(4)" filter="url(#mobileShadow)">
+      <rect x="0" y="0" width="180" height="360" rx="20" fill="#0f172a"/>
+      <rect x="6" y="6" width="168" height="348" rx="16" fill="#ffffff"/>
+      <rect x="60" y="6" width="60" height="20" rx="10" fill="#0f172a"/>
+      
+      <g transform="translate(6, 26)">
+        <!-- Header -->
+        <rect width="168" height="40" fill="url(#navyTeal)"/>
+        <text x="14" y="26" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#ffffff">Account</text>
+        
+        <!-- Profile section -->
+        <g transform="translate(12, 55)">
+          <circle cx="30" cy="30" r="28" fill="#e2e8f0"/>
+          <text x="30" y="38" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#475569" text-anchor="middle">JD</text>
+          
+          <text x="70" y="25" font-family="Arial, sans-serif" font-size="12" font-weight="600" fill="#0f172a">John Doe</text>
+          <text x="70" y="40" font-family="Arial, sans-serif" font-size="9" fill="#64748b">Director</text>
+        </g>
+        
+        <!-- Menu items -->
+        <g transform="translate(12, 120)">
+          <rect width="144" height="35" rx="6" fill="#f8fafc"/>
+          <text x="12" y="22" font-family="Arial, sans-serif" font-size="10" fill="#334155">📊 Dashboard</text>
+          
+          <rect y="42" width="144" height="35" rx="6" fill="#f8fafc"/>
+          <text x="12" y="64" font-family="Arial, sans-serif" font-size="10" fill="#334155">📁 My Documents</text>
+          
+          <rect y="84" width="144" height="35" rx="6" fill="#f8fafc"/>
+          <text x="12" y="106" font-family="Arial, sans-serif" font-size="10" fill="#334155">👥 Team</text>
+          
+          <rect y="126" width="144" height="35" rx="6" fill="#f8fafc"/>
+          <text x="12" y="148" font-family="Arial, sans-serif" font-size="10" fill="#334155">⚙️ Settings</text>
+          
+          <rect y="168" width="144" height="35" rx="6" fill="#fef2f2"/>
+          <text x="12" y="190" font-family="Arial, sans-serif" font-size="10" fill="#dc2626">🚪 Logout</text>
+        </g>
+      </g>
+    </g>
+    
+    <!-- Right side - Text content -->
+    <g transform="translate(500, 80)">
+      <!-- Main title with accent bar -->
+      <rect x="0" y="0" width="8" height="80" rx="4" fill="url(#navyTeal)"/>
+      
+      <text x="25" y="30" font-family="Arial, sans-serif" font-size="42" font-weight="bold" fill="#0f172a">SIMUTU</text>
+      <text x="25" y="60" font-family="Arial, sans-serif" font-size="20" fill="#475569">Quality Assurance</text>
+      <text x="25" y="85" font-family="Arial, sans-serif" font-size="20" fill="#475569">Management Platform</text>
+      
+      <!-- Feature list -->
+      <g transform="translate(25, 130)">
+        <circle cx="8" cy="8" r="6" fill="#06b6d4"/>
+        <text x="25" y="13" font-family="Arial, sans-serif" font-size="16" fill="#334155">Role-Based Access Control</text>
+        
+        <circle cx="8" cy="48" r="6" fill="#06b6d4"/>
+        <text x="25" y="53" font-family="Arial, sans-serif" font-size="16" fill="#334155">Real-time Dashboard Analytics</text>
+        
+        <circle cx="8" cy="88" r="6" fill="#06b6d4"/>
+        <text x="25" y="93" font-family="Arial, sans-serif" font-size="16" fill="#334155">Approval Workflow System</text>
+        
+        <circle cx="8" cy="128" r="6" fill="#06b6d4"/>
+        <text x="25" y="133" font-family="Arial, sans-serif" font-size="16" fill="#334155">Document Management</text>
+        
+        <circle cx="8" cy="168" r="6" fill="#06b6d4"/>
+        <text x="25" y="173" font-family="Arial, sans-serif" font-size="16" fill="#334155">Automated Scoring Engine</text>
+      </g>
+      
+      <!-- Tech stack badge -->
+      <g transform="translate(0, 340)">
+        <rect width="380" height="45" rx="22" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+        <text x="190" y="30" font-family="monospace" font-size="13" fill="#64748b" text-anchor="middle">React • TypeScript • TanStack • Zod</text>
+      </g>
+    </g>
+    
+  </g>
+  
+  <!-- Bottom accent line -->
+  <rect x="0" y="615" width="1200" height="15" fill="url(#navyTeal)" opacity="0.1"/>
+  
+</svg>

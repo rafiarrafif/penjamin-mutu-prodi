@@ -1,0 +1,73 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background gradient -->
+  <defs>
+    <linearGradient id="bg-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0f172a;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#1e293b;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="accent-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#06b6d4;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0891b2;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="1200" height="630" fill="url(#bg-gradient)"/>
+  
+  <!-- Decorative elements -->
+  <circle cx="1050" cy="150" r="200" fill="#0891b2" opacity="0.1"/>
+  <circle cx="150" cy="500" r="150" fill="#06b6d4" opacity="0.08"/>
+  
+  <!-- Main content container -->
+  <rect x="80" y="80" width="1040" height="470" fill="#1e293b" rx="20" opacity="0.5"/>
+  
+  <!-- Logo/Icon area -->
+  <rect x="120" y="120" width="80" height="80" fill="url(#accent-gradient)" rx="12"/>
+  <text x="160" y="175" font-family="Arial, sans-serif" font-size="48" font-weight="bold" fill="#ffffff" text-anchor="middle">S</text>
+  
+  <!-- Title -->
+  <text x="230" y="160" font-family="Arial, sans-serif" font-size="56" font-weight="bold" fill="#ffffff">
+    SIMUTU
+  </text>
+  
+  <!-- Subtitle -->
+  <text x="230" y="200" font-family="Arial, sans-serif" font-size="28" fill="#94a3b8">
+    Sistem Informasi Manajemen Mutu
+  </text>
+  
+  <!-- Feature highlights -->
+  <g transform="translate(120, 260)">
+    <!-- Feature 1 -->
+    <circle cx="20" cy="20" r="8" fill="#06b6d4"/>
+    <text x="45" y="28" font-family="Arial, sans-serif" font-size="22" fill="#e2e8f0">
+      Manajemen Akun &amp; RBAC (Director, Admin, Dosen, Verifikator)
+    </text>
+    
+    <!-- Feature 2 -->
+    <circle cx="20" cy="70" r="8" fill="#06b6d4"/>
+    <text x="45" y="78" font-family="Arial, sans-serif" font-size="22" fill="#e2e8f0">
+      Dashboard Interaktif dengan Widget Real-time
+    </text>
+    
+    <!-- Feature 3 -->
+    <circle cx="20" cy="120" r="8" fill="#06b6d4"/>
+    <text x="45" y="128" font-family="Arial, sans-serif" font-size="22" fill="#e2e8f0">
+      Submission Management dengan Approval Workflow
+    </text>
+    
+    <!-- Feature 4 -->
+    <circle cx="20" cy="170" r="8" fill="#06b6d4"/>
+    <text x="45" y="178" font-family="Arial, sans-serif" font-size="22" fill="#e2e8f0">
+      Penilaian Otomatis dengan Formula Scoring
+    </text>
+  </g>
+  
+  <!-- Tech stack badge -->
+  <rect x="120" y="490" width="960" height="40" fill="#334155" rx="8"/>
+  <text x="140" y="516" font-family="Arial, sans-serif" font-size="18" font-weight="600" fill="#06b6d4">
+    Tech Stack:
+  </text>
+  <text x="250" y="516" font-family="monospace" font-size="16" fill="#cbd5e1">
+    React • TypeScript • TanStack Query • Zod • Tailwind CSS • Vite
+  </text>
+</svg>

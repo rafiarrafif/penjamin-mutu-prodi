@@ -62,6 +62,26 @@ export function CardTitle({
   )
 }
 
+export function CardHeader({
+  className,
+  children,
+}: {
+  className?: string
+  children: ReactNode
+}) {
+  return <div className={cn('mb-3', className)}>{children}</div>
+}
+
+export function CardContent({
+  className,
+  children,
+}: {
+  className?: string
+  children: ReactNode
+}) {
+  return <div className={cn(className)}>{children}</div>
+}
+
 export function CardDescription({
   className,
   children,

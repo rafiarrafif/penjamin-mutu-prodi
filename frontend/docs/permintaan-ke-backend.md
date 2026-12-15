@@ -45,7 +45,7 @@ Mengacu pada perubahan skema database backend terbaru (10 poin perubahan: rename
 | 4 | Callback Google mengembalikan JSON | Ditangani BFF handler (`/accounts/auth/callback/google` & `/api/auth/callback`) atau reverse proxy path callback. | Tergantung `callbackUri` | Redirect resmi ke frontend setelah callback atau pertahankan dukungan `callbackUri` multi-origin |
 | 5 | Skema respons banyak yang kosong & `components.schemas` kosong di `/openapi/json` | Skema Zod dibuat toleran (`.nullable().optional()`, `.passthrough()`) di `src/lib/api/schemas/*`. | Tertangani | Lengkapi response schemas & `components.schemas` di OpenAPI |
 | 6 | Tidak ada paginasi, search, atau sort server-side | Filter server (`requirement`, `period`, `status`) dipakai untuk mempersempit data, lalu pencarian & pengurutan di klien (`DataTable`). | Tertangani | `limit`, `offset`, `search`, `sort` |
-| 7 | Tidak ada notifikasi untuk review / revisi | Polling otomatis `useReviewQueueQuery` tiap 60 detik dan refetch saat tab aktif. | Tertangani | Notifikasi atau webhook |
+| 7 | Tidak ada notifikasi untuk review / revisi | Polling otomabtis `useReviewQueueQuery` tiap 60 detik dan refetch saat tab aktif. | Tertangani | Notifikasi atau webhook |
 | 8 | Tidak ada endpoint dashboard analitik / matriks kepatuhan | Dihitung di klien dari data `submissions/getalllist`, `periods/getalllist`, dan `requirements/getalllist` dengan catatan submission rahasia milik orang lain tidak terlihat. | Tertangani | Endpoint agregasi dashboard |
 | 9 | Ekstensi file yang diizinkan belum didokumentasikan di OpenAPI | Frontend tidak meng-hardcode daftar ekstensi; hanya validasi ukuran 10.485.760 byte di `FileDropzone` dan menampilkan pesan `400` backend apa adanya. | Tertangani | Dokumentasikan daftar ekstensi yang diizinkan di OpenAPI |
 | 10 | Tidak ada cara mengetahui status PIC pengguna sebelum upload | Tombol upload ditampilkan untuk pengguna login dan `403` ditangani dengan pesan jelas. | Tertangani sebagian | Endpoint "requirement saya" atau flag PIC di sesi |
@@ -55,3 +55,14 @@ Mengacu pada perubahan skema database backend terbaru (10 poin perubahan: rename
 | 14 | Deskripsi callback Google tidak konsisten | Perilaku aktual token direspons diamati langsung di BFF handler. | Tertangani | Perbaiki deskripsi OpenAPI |
 | 15 | `POST /entries/download` mengembalikan base64 dalam JSON (`~13,4 MB` untuk file 10 MB) | Dekode bertahap (`base64ToBlob`), timeout BFF 60 detik, tanpa cache TanStack Query (`gcTime: 0`), pratinjau aman hanya PDF & gambar via Blob URL. | Tertangani | Endpoint unduh biner / streaming (`application/octet-stream`) |
 | 16 | Tidak ada endpoint `/tasks` untuk widget Tasklist Dashboard | Frontend menggabungkan kewajiban mutu aktif (`requirements` + `periods` + `submissions`) dengan task personal di penyimpanan lokal klien (`idb-keyval`). | Tertangani | Endpoint CRUD `/tasks` untuk sinkronisasi lintas perangkat |
+
+---
+
+## 4. Rencana Ekstensi Multi-Prodi, Skoring AMI, Skoring Manual & Miniworld (v3)
+
+Seluruh spesifikasi perubahan database (`simutu_sys` & `simutu_miniworld`), migrasi aman, aturan RBAC baru (`kaprodi`, `dekan`, `verificator` dengan hak tulis skor manual `DRAFT`), serta kontrak OpenAPI 3.1.0 draf telah didokumentasikan secara terpisah agar tidak mengubah kode backend dari sisi frontend (Keputusan K8):
+
+- **Spesifikasi Skema, RBAC, Skoring & ETL:** [BACKEND-MULTIPRODI-SPEC.md](./BACKEND-MULTIPRODI-SPEC.md)
+- **Kontrak OpenAPI 3.1.0 Draf:** [openapi-backend-v3-multiprodi.json](./openapi-backend-v3-multiprodi.json)
+
+Selama endpoint di atas belum tersedia di server backend (`404`/`405`/`501`), BFF frontend (`/api/proxy/*`) menyediakan *fallback* lokal persisten (`.data/multiprodi-store.json`) yang mematuhi kontrak OpenAPI draf tersebut.

@@ -28,6 +28,13 @@ export const SubmissionSchema = z
     id: z.string(),
     data_requirement_id: z.string(),
     period_id: z.string(),
+    program_study_id: z.string().nullable().optional(),
+    program_id: z.string().nullable().optional(),
+    program_code: z.string().nullable().optional(),
+    program_name: z.string().nullable().optional(),
+    version: z.coerce.number().int().min(1).default(1),
+    is_late: z.boolean().default(false),
+    is_public: z.boolean().optional(),
     account_id_submitter: z.string().nullable().optional(),
     account_id_reviewer: z.string().nullable().optional(),
     status: SubmissionStatusSchema,
@@ -36,6 +43,29 @@ export const SubmissionSchema = z
     created_at: z.string(),
     updated_at: z.string().optional(),
     entry: DataEntrySchema.nullable().optional(),
+  })
+  .passthrough()
+
+export const SubmissionStatusHistoryItemSchema = z
+  .object({
+    id: z.string(),
+    submission_id: z.string().optional(),
+    table_id_related: z.string().optional(),
+    table_name: z.string().optional(),
+    action: z.string().optional(),
+    description: z.string().nullable().optional(),
+    program_study_id: z.string().nullable().optional(),
+    program_id: z.string().nullable().optional(),
+    version: z.coerce.number().int().optional(),
+    is_late: z.boolean().optional(),
+    from_status: z.string().nullable().optional(),
+    to_status: SubmissionStatusSchema.or(z.string()).optional(),
+    actor_id: z.string().optional(),
+    account_id_related: z.string().optional(),
+    actor_name: z.string().nullable().optional(),
+    note: z.string().nullable().optional(),
+    is_backfill: z.boolean().default(false),
+    created_at: z.string(),
   })
   .passthrough()
 
@@ -79,11 +109,16 @@ export const ReviewSubmissionFormSchema = z
 export const CreateSubmissionFormSchema = z.object({
   data_requirement_id: z.string().min(1, 'Kebutuhan data wajib dipilih'),
   period_id: z.string().min(1, 'Periode pelaporan wajib dipilih'),
+  program_study_id: z.string().optional(),
+  program_id: z.string().optional(),
   is_secret: z.boolean().default(false),
 })
 
 export type DataEntry = z.infer<typeof DataEntrySchema>
 export type Submission = z.infer<typeof SubmissionSchema>
+export type SubmissionStatusHistoryItem = z.infer<
+  typeof SubmissionStatusHistoryItemSchema
+>
 export type DownloadEntryResponse = z.infer<typeof DownloadEntryResponseSchema>
 export type SetEntrySecretResponse = z.infer<
   typeof SetEntrySecretResponseSchema

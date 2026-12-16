@@ -35,7 +35,9 @@ export abstract class GetAllSubmissionsRepository {
           select: {
             id: true,
             name: true,
-            description: true,
+            slug: true,
+            sortname: true,
+            level: true,
           },
         },
       },
@@ -64,7 +66,9 @@ export abstract class GetAllSubmissionsRepository {
         ? {
             id: submission.programStudy.id,
             name: submission.programStudy.name,
-            description: submission.programStudy.description,
+            slug: submission.programStudy.slug,
+            sortname: submission.programStudy.sortname,
+            level: submission.programStudy.level,
           }
         : null,
     }));

@@ -23,6 +23,16 @@ export const DataEntrySchema = z
   })
   .passthrough()
 
+const StudyInfoSchema = z
+  .object({
+    id: z.string().optional(),
+    name: z.string().optional(),
+    slug: z.string().optional(),
+    sortname: z.string().nullable().optional(),
+    level: z.string().nullable().optional(),
+  })
+  .passthrough()
+
 export const SubmissionSchema = z
   .object({
     id: z.string(),
@@ -32,6 +42,8 @@ export const SubmissionSchema = z
     program_id: z.string().nullable().optional(),
     program_code: z.string().nullable().optional(),
     program_name: z.string().nullable().optional(),
+    study: StudyInfoSchema.nullable().optional(),
+    program_study: StudyInfoSchema.nullable().optional(),
     version: z.coerce.number().int().min(1).default(1),
     is_late: z.boolean().default(false),
     is_public: z.boolean().optional(),
@@ -46,6 +58,22 @@ export const SubmissionSchema = z
     entry: DataEntrySchema.nullable().optional(),
   })
   .passthrough()
+  .transform((d) => {
+    const studyObj = d.study ?? d.program_study
+    const resolvedProgramId =
+      d.program_study_id ?? d.program_id ?? studyObj?.id ?? null
+    const resolvedProgramCode =
+      d.program_code ?? studyObj?.sortname ?? studyObj?.slug ?? null
+    const resolvedProgramName = d.program_name ?? studyObj?.name ?? null
+    return {
+      ...d,
+      program_study_id: resolvedProgramId,
+      program_id: d.program_id ?? resolvedProgramId,
+      program_code: resolvedProgramCode,
+      program_name: resolvedProgramName,
+      program_study: d.program_study ?? d.study ?? null,
+    }
+  })
 
 export const SubmissionStatusHistoryItemSchema = z
   .object({

@@ -1,10 +1,13 @@
 'use client'
 
 import { Suspense, lazy, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
+import { ActionModal } from '@/components/shared/ActionModal'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EntryList } from '@/components/shared/EntryList'
+import { FileDropzone } from '@/components/shared/FileDropzone'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Skeleton } from '@/components/shared/Skeleton'
 import { StatusBadge } from '@/components/shared/StatusBadge'
@@ -15,17 +18,31 @@ import { SelectField, TextareaField } from '@/components/ui/form-field'
 import { useToast } from '@/components/ui/toast'
 import {
   usePeriodsQuery,
+  useRequirementColumnsQuery,
   useRequirementsQuery,
 } from '@/features/documents/use-documents'
+import { useProgramsQuery } from '@/features/programs/use-programs'
+import {
+  useScoringFailureLogsQuery,
+  useScoringMethodsQuery,
+  useScoringResultsQuery,
+} from '@/features/scoring/use-scoring'
+import { Badge } from '@/components/ui/badge'
 import { isSubmissionLate } from '@/features/derived/use-derived'
 import { canReviewSubmissions, canUploadSubmissions, formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
 import {
+  useDeleteSubmissionMutation,
+  useEditSubmissionMutation,
   useReviewSubmissionMutation,
   useSubmissionDetailQuery,
   useSubmissionHistoryQuery,
   useSubmissionStatusHistoryQuery,
+  useSubmissionsQuery,
 } from '@/features/submissions/use-submissions'
+import { getRequirementColumnName } from '@/lib/api/schemas/document'
+import { isCsvFile, normalizeSubmissionCsvFile } from '@/lib/csv/csv-parser'
+import { FormField } from '@/components/ui/form-field'
 import { ApiError } from '@/lib/api/errors'
 import {
   ReviewSubmissionFormSchema,
@@ -43,12 +60,20 @@ function formatTimestamp(iso?: string | null): string {
 
 export default function SubmissionDetailPage() {
   const params = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const submissionId = typeof params?.id === 'string' ? params.id : ''
   const { role } = useSession()
   const { showToast } = useToast()
 
   const [reviewFormExpanded, setReviewFormExpanded] = useState(false)
   const [dataModalOpen, setDataModalOpen] = useState(false)
+  const [editModalOpen, setEditModalOpen] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [editFile, setEditFile] = useState<File | null>(null)
+  const [editFileError, setEditFileError] = useState<string | null>(null)
+  const [editProofLink, setEditProofLink] = useState('')
+  const [editIsSecret, setEditIsSecret] = useState(false)
+  const [editIsPublic, setEditIsPublic] = useState(false)
 
   const detailQuery = useSubmissionDetailQuery(submissionId)
   const submission = detailQuery.data
@@ -63,10 +88,22 @@ export default function SubmissionDetailPage() {
     period_id: submission?.period_id,
     program_id: submission?.program_id ?? undefined,
   })
+  const scoringResultsQuery = useScoringResultsQuery(
+    submissionId ? { submission_id: submissionId } : undefined,
+  )
+  const scoringMethodsQuery = useScoringMethodsQuery()
+  const failureLogsQuery = useScoringFailureLogsQuery(Boolean(submissionId))
   const requirementsQuery = useRequirementsQuery()
   const periodsQuery = usePeriodsQuery()
+  const programsQuery = useProgramsQuery()
+  const allSubmissionsQuery = useSubmissionsQuery()
+  const reqColumnsQuery = useRequirementColumnsQuery(
+    submission?.data_requirement_id ?? '',
+  )
 
   const reviewMut = useReviewSubmissionMutation()
+  const editMut = useEditSubmissionMutation()
+  const deleteMut = useDeleteSubmissionMutation()
 
   const reviewForm = useForm<ReviewSubmissionFormValues>({
     resolver: zodResolver(ReviewSubmissionFormSchema),
@@ -151,6 +188,93 @@ export default function SubmissionDetailPage() {
     (r) => r.id === activeSub.data_requirement_id,
   )
   const period = periodsQuery.data?.find((p) => p.id === activeSub.period_id)
+  const listFallbackSub = (allSubmissionsQuery.data ?? []).find(
+    (s) => s.id === activeSub.id,
+  )
+  const progId =
+    activeSub.program_study_id ||
+    activeSub.program_id ||
+    listFallbackSub?.program_study_id ||
+    listFallbackSub?.program_id ||
+    ''
+  const studyFallback = activeSub.program_study ?? listFallbackSub?.program_study
+  const program = (programsQuery.data ?? []).find((p) => p.id === progId)
+  const programLabel =
+    program
+      ? `${program.code} — ${program.name}`
+      : studyFallback?.name
+        ? `${studyFallback.sortname ? `${studyFallback.sortname} — ` : ''}${studyFallback.name}`
+        : activeSub.program_name ||
+          listFallbackSub?.program_name ||
+          activeSub.program_code ||
+          listFallbackSub?.program_code ||
+          progId ||
+          '—'
+
+  const canEditOrDelete =
+    canUploadSubmissions(role) || canReviewSubmissions(role)
+
+  function openEditModal() {
+    setEditFile(null)
+    setEditFileError(null)
+    setEditProofLink(activeSub.proof_link ?? '')
+    setEditIsSecret(Boolean(activeSub.entry?.is_secret))
+    setEditIsPublic(Boolean(activeSub.is_public))
+    setEditModalOpen(true)
+  }
+
+  async function handleEditSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (editFileError) return
+    try {
+      const expectedColumns = (reqColumnsQuery.data ?? []).map(
+        getRequirementColumnName,
+      )
+      const fileToUpload =
+        editFile && isCsvFile(editFile)
+          ? await normalizeSubmissionCsvFile(editFile, expectedColumns)
+          : editFile
+      await editMut.mutateAsync({
+        submission_id: activeSub.id,
+        file: fileToUpload,
+        proof_link: editProofLink.trim() || null,
+        is_secret: editIsSecret,
+        is_public: editIsPublic,
+      })
+      showToast({
+        variant: 'success',
+        title: 'Submission diperbarui',
+        description: fileToUpload
+          ? 'Berkas & metadata submission berhasil diperbarui.'
+          : 'Metadata submission berhasil diperbarui.',
+      })
+      setEditModalOpen(false)
+    } catch (editErr) {
+      const msg =
+        editErr instanceof ApiError
+          ? editErr.description || editErr.title
+          : 'Gagal memperbarui submission.'
+      showToast({ variant: 'error', title: 'Gagal memperbarui', description: msg })
+    }
+  }
+
+  async function handleDeleteConfirm() {
+    try {
+      await deleteMut.mutateAsync(activeSub.id)
+      showToast({
+        variant: 'success',
+        title: 'Submission dihapus',
+        description: 'Data submission berhasil dihapus.',
+      })
+      navigate('/submissions', { replace: true })
+    } catch (delErr) {
+      const msg =
+        delErr instanceof ApiError
+          ? delErr.description || delErr.title
+          : 'Gagal menghapus submission.'
+      showToast({ variant: 'error', title: 'Gagal menghapus', description: msg })
+    }
+  }
 
   const historyList = historyQuery.data ?? []
   const latestVersionId = historyList[0]?.id ?? activeSub.id
@@ -223,6 +347,19 @@ export default function SubmissionDetailPage() {
                 Lihat Isi Data
               </Button>
             )}
+            {canEditOrDelete && (
+              <>
+                <Button variant="outline" onClick={openEditModal}>
+                  Edit Submission
+                </Button>
+                <Button
+                  variant="danger-outline"
+                  onClick={() => setDeleteDialogOpen(true)}
+                >
+                  Hapus
+                </Button>
+              </>
+            )}
             {canUploadRevision && (
               <Link
                 to={`/submissions/new?requirement_id=${encodeURIComponent(
@@ -288,6 +425,14 @@ export default function SubmissionDetailPage() {
                   {period
                     ? `${period.label} (${period.year})`
                     : activeSub.period_id}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[10.5px] font-bold uppercase tracking-[0.04em] text-ink-subtle">
+                  Program Studi
+                </dt>
+                <dd className="mt-1 text-[13px] font-semibold text-brand-teal">
+                  {programLabel}
                 </dd>
               </div>
               <div>
@@ -545,6 +690,104 @@ export default function SubmissionDetailPage() {
           </InfoBanner>
 
           <Card padding="lg">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <CardTitle>Hasil Penilaian (Scoring)</CardTitle>
+                <CardDescription className="mt-0.5">
+                  Ringkasan hasil kalkulasi &amp; skor manual dokumen ini.
+                </CardDescription>
+              </div>
+              <Link
+                to={`/scoring?tab=results&submission_id=${encodeURIComponent(activeSub.id)}`}
+                className="shrink-0 text-[11.5px] font-semibold text-brand-teal hover:underline"
+              >
+                Kelola &rarr;
+              </Link>
+            </div>
+            {scoringResultsQuery.isLoading ? (
+              <div className="mt-3 text-[12px] text-ink-muted">
+                Memuat hasil scoring...
+              </div>
+            ) : (scoringResultsQuery.data ?? []).length === 0 ? (
+              <div className="mt-3 rounded-[6px] border border-[#E8EEF3] bg-[#FAFBFD] p-3 text-[12px] text-ink-muted">
+                Belum ada hasil kalkulasi untuk submission ini.{' '}
+                <Link
+                  to={`/scoring?tab=results&submission_id=${encodeURIComponent(activeSub.id)}`}
+                  className="font-semibold text-brand-teal hover:underline"
+                >
+                  Buka Halaman Scoring &rarr;
+                </Link>
+              </div>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {(scoringResultsQuery.data ?? []).map((sr) => {
+                  const mId = sr.scoring_method_id || sr.scoringMethodId || ''
+                  const methodObj = (scoringMethodsQuery.data ?? []).find(
+                    (m) => m.id === mId,
+                  )
+                  const finalVal = sr.final_score ?? sr.score
+                  const displayVal =
+                    finalVal !== null && finalVal !== undefined
+                      ? String(finalVal)
+                      : sr.result !== undefined && sr.result !== null
+                        ? String(sr.result)
+                        : '—'
+                  const statusLower = String(sr.status || '').toLowerCase()
+                  const errMsg =
+                    statusLower === 'failed'
+                      ? sr.error_message ||
+                        (failureLogsQuery.data ?? {})[`${activeSub.id}:${mId}`] ||
+                        'Kalkulasi gagal.'
+                      : null
+                  return (
+                    <div
+                      key={sr.id || `${mId}-${activeSub.id}`}
+                      className="rounded-[6px] border border-[#E8EEF3] bg-[#FAFBFD] p-2.5 text-[12px]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#1E252B]">
+                          {methodObj?.name ?? mId}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            statusLower === 'failed'
+                              ? 'bg-danger-soft text-danger-text'
+                              : statusLower === 'loading'
+                                ? 'bg-amber-50 text-amber-800'
+                                : 'bg-surface-tinted text-brand-teal'
+                          }`}
+                        >
+                          {sr.status}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <span className="text-[15px] font-extrabold tabular-nums text-brand-deep">
+                          {displayVal}
+                        </span>
+                        {sr.source && (
+                          <Badge variant="outline" className="text-[10px]">
+                            {sr.source}
+                          </Badge>
+                        )}
+                      </div>
+                      {(sr.description || sr.manual_reason) && (
+                        <div className="mt-1 text-[11px] text-[#3A4752]">
+                          {sr.description || sr.manual_reason}
+                        </div>
+                      )}
+                      {errMsg && (
+                        <div className="mt-1 text-[11px] text-danger-text">
+                          {errMsg}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </Card>
+
+          <Card padding="lg">
             <CardTitle>Changelog Submission (action_logs)</CardTitle>
             <CardDescription className="mt-0.5">
               Riwayat aktivitas &amp; perubahan status dari action_logs.
@@ -602,6 +845,85 @@ export default function SubmissionDetailPage() {
           />
         </Suspense>
       )}
+
+      <ActionModal
+        isOpen={editModalOpen}
+        onClose={() => setEditModalOpen(false)}
+        isSubmitting={editMut.isPending}
+        title="Edit Submission"
+        description="Ganti berkas (CSV otomatis dikonversi ke format server) atau perbarui tautan bukti & visibilitas."
+      >
+        <form onSubmit={(e) => void handleEditSubmit(e)} className="flex flex-col gap-3.5">
+          <div>
+            <label className="mb-1 block text-[11.5px] font-bold text-ink-secondary">
+              Ganti Berkas (Opsional)
+            </label>
+            <FileDropzone
+              file={editFile}
+              error={editFileError ?? undefined}
+              onClientError={(msg) => setEditFileError(msg)}
+              onFileSelect={(f) => {
+                setEditFile(f)
+                if (f) setEditFileError(null)
+              }}
+            />
+          </div>
+          <FormField
+            label="Tautan Bukti (Opsional)"
+            type="url"
+            placeholder="https://drive.google.com/..."
+            value={editProofLink}
+            onChange={(e) => setEditProofLink(e.target.value)}
+          />
+          <div className="flex flex-wrap gap-4 text-[12.5px]">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editIsSecret}
+                onChange={(e) => setEditIsSecret(e.target.checked)}
+              />
+              <span>Dokumen Rahasia</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editIsPublic}
+                onChange={(e) => setEditIsPublic(e.target.checked)}
+              />
+              <span>Publik</span>
+            </label>
+          </div>
+          <div className="mt-2 flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={editMut.isPending}
+              onClick={() => setEditModalOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              variant="action"
+              isLoading={editMut.isPending}
+              disabled={Boolean(editFileError)}
+            >
+              Simpan Perubahan
+            </Button>
+          </div>
+        </form>
+      </ActionModal>
+
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        title="Hapus submission ini?"
+        description="Submission beserta berkas terkait akan dihapus dari sistem."
+        confirmLabel="Ya, Hapus"
+        confirmVariant="danger"
+        isLoading={deleteMut.isPending}
+        onCancel={() => setDeleteDialogOpen(false)}
+        onConfirm={() => void handleDeleteConfirm()}
+      />
     </>
   )
 }

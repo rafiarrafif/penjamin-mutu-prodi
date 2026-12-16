@@ -221,6 +221,66 @@ export function useReviewSubmissionMutation() {
   })
 }
 
+export interface EditSubmissionVars {
+  submission_id: string
+  file?: File | null
+  is_secret?: boolean
+  is_public?: boolean
+  proof_link?: string | null
+  onProgress?: (percent: number) => void
+  signal?: AbortSignal
+}
+
+export function useEditSubmissionMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (vars: EditSubmissionVars) => {
+      const formData = new FormData()
+      formData.append('operationType', 'UPDATE')
+      formData.append('submission_id', vars.submission_id)
+      if (vars.file) {
+        formData.append('file', vars.file)
+      }
+      if (typeof vars.is_secret === 'boolean') {
+        formData.append('is_secret', String(vars.is_secret))
+      }
+      if (typeof vars.is_public === 'boolean') {
+        formData.append('is_public', String(vars.is_public))
+      }
+      if (vars.proof_link !== undefined) {
+        formData.append('proof_link', vars.proof_link?.trim() ?? '')
+      }
+      return callMultipart('/submissions/edit', formData, {
+        schema: SubmissionSchema,
+        onProgress: vars.onProgress,
+        signal: vars.signal,
+      })
+    },
+    onSuccess: (_res, vars) => {
+      void queryClient.invalidateQueries({ queryKey: SUBMISSIONS_KEY })
+      void queryClient.invalidateQueries({ queryKey: REVIEW_QUEUE_KEY })
+      void queryClient.invalidateQueries({
+        queryKey: submissionKey(vars.submission_id),
+      })
+    },
+  })
+}
+
+export function useDeleteSubmissionMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (submissionId: string) =>
+      call('/submissions/delete', 'DELETE', { submission_id: submissionId }),
+    onSuccess: (_res, submissionId) => {
+      void queryClient.invalidateQueries({ queryKey: SUBMISSIONS_KEY })
+      void queryClient.invalidateQueries({ queryKey: REVIEW_QUEUE_KEY })
+      void queryClient.invalidateQueries({
+        queryKey: submissionKey(submissionId),
+      })
+    },
+  })
+}
+
 export function useSubmissionStatusHistoryQuery(filters?: {
   submission_id?: string
   requirement_id?: string

@@ -19,6 +19,7 @@ import {
   usePeriodsQuery,
   useRequirementsQuery,
 } from '@/features/documents/use-documents'
+import { useProgramsQuery } from '@/features/programs/use-programs'
 import { canReviewSubmissions, formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
 import {
@@ -40,6 +41,7 @@ export default function ReviewQueuePage() {
   const queueQuery = useReviewQueueQuery(canReview)
   const requirementsQuery = useRequirementsQuery()
   const periodsQuery = usePeriodsQuery()
+  const programsQuery = useProgramsQuery()
   const reviewMut = useReviewSubmissionMutation()
 
   const [target, setTarget] = useState<Submission | null>(null)
@@ -59,6 +61,10 @@ export default function ReviewQueuePage() {
   const periodMap = useMemo(
     () => new Map((periodsQuery.data ?? []).map((p) => [p.id, p])),
     [periodsQuery.data],
+  )
+  const programMap = useMemo(
+    () => new Map((programsQuery.data ?? []).map((p) => [p.id, p])),
+    [programsQuery.data],
   )
 
   const queueItems = useMemo(() => queueQuery.data ?? [], [queueQuery.data])
@@ -144,6 +150,23 @@ export default function ReviewQueuePage() {
           </span>
         </div>
       ),
+    },
+    {
+      key: 'program',
+      header: 'Prodi',
+      render: (row) => {
+        const pid = row.program_study_id || row.program_id || ''
+        const p = programMap.get(pid)
+        return (
+          <span className="font-mono text-[11.5px] text-brand-teal">
+            {p?.code ||
+              row.program_study?.sortname ||
+              row.program_study?.name ||
+              row.program_code ||
+              (pid ? pid.slice(0, 8) : '—')}
+          </span>
+        )
+      },
     },
     {
       key: 'period',

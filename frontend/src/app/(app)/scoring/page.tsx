@@ -15,10 +15,12 @@ import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
 import { useRequirementsQuery } from '@/features/documents/use-documents'
 import { useProgramsQuery } from '@/features/programs/use-programs'
+import { useSubmissionsQuery } from '@/features/submissions/use-submissions'
 import {
   useAbortScoringMutation,
   useCalculateScoringMutation,
   useDeleteScoringMethodMutation,
+  useDeleteScoringResultMutation,
   useScoringFailureLogsQuery,
   useScoringMethodsQuery,
   useScoringResultsQuery,
@@ -49,6 +51,9 @@ const LazyManualScoringModal = lazy(
 const LazyScoringThreadPanel = lazy(
   () => import('@/components/scoring/ScoringThreadPanel'),
 )
+const LazyScoringResultDetailModal = lazy(
+  () => import('@/components/scoring/ScoringResultDetailModal'),
+)
 
 type ScoringTab = 'methods' | 'results'
 
@@ -58,6 +63,8 @@ export default function ScoringPage() {
   const canManual = canInputManualScore(role)
   const [searchParams, setSearchParams] = useSearchParams()
   const filterProgramId = searchParams.get('program_id') ?? ''
+  const filterSubmissionId = searchParams.get('submission_id') ?? ''
+  const urlTab = searchParams.get('tab')
 
   const setFilterProgramId = (val: string) => {
     const next = new URLSearchParams(searchParams)
@@ -66,17 +73,29 @@ export default function ScoringPage() {
     setSearchParams(next, { replace: true })
   }
 
-  const [tab, setTab] = useState<ScoringTab>('methods')
+  const clearSubmissionFilter = () => {
+    const next = new URLSearchParams(searchParams)
+    next.delete('submission_id')
+    setSearchParams(next, { replace: true })
+  }
+
+  const [tab, setTab] = useState<ScoringTab>(
+    urlTab === 'results' || Boolean(filterSubmissionId) ? 'results' : 'methods',
+  )
   const [filterReqId, setFilterReqId] = useState('')
   const [methodModalOpen, setMethodModalOpen] = useState(false)
   const [editingMethod, setEditingMethod] = useState<ScoringMethod | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ScoringMethod | null>(null)
+  const [deleteResultTarget, setDeleteResultTarget] =
+    useState<ScoringResult | null>(null)
   const [calcModalOpen, setCalcModalOpen] = useState(false)
   const [manualTarget, setManualTarget] = useState<ScoringResult | null>(null)
+  const [detailTarget, setDetailTarget] = useState<ScoringResult | null>(null)
   const [threadResultId, setThreadResultId] = useState<string | null>(null)
 
   const reqsQuery = useRequirementsQuery()
   const programsQuery = useProgramsQuery()
+  const submissionsQuery = useSubmissionsQuery()
   const methodsQuery = useScoringMethodsQuery(filterReqId || undefined)
   const resultsQuery = useScoringResultsQuery()
   const v2ResultsQuery = useScoringResultsV2Query({
@@ -89,11 +108,30 @@ export default function ScoringPage() {
     () => new Map(programs.map((p) => [p.id, p])),
     [programs],
   )
+  const submissionMap = useMemo(
+    () => new Map((submissionsQuery.data ?? []).map((s) => [s.id, s])),
+    [submissionsQuery.data],
+  )
   const mergedResults = useMemo(() => {
     const base = resultsQuery.data ?? []
     const v2 = v2ResultsQuery.data ?? []
     const byId = new Map<string, ScoringResult>()
-    for (const r of base) {
+    const enrich = (r: ScoringResult): ScoringResult => {
+      const subId = r.submission_id || r.submissionId || ''
+      const sub = subId ? submissionMap.get(subId) : undefined
+      if (!sub) return r
+      return {
+        ...r,
+        program_study_id:
+          r.program_study_id ?? r.program_id ?? sub.program_study_id ?? null,
+        program_id:
+          r.program_id ?? r.program_study_id ?? sub.program_id ?? null,
+        program_code: r.program_code ?? sub.program_code ?? null,
+        program_name: r.program_name ?? sub.program_name ?? null,
+      }
+    }
+    for (const raw of base) {
+      const r = enrich(raw)
       if (filterProgramId && r.program_id && r.program_id !== filterProgramId) {
         continue
       }
@@ -102,14 +140,25 @@ export default function ScoringPage() {
         `${r.scoring_method_id || r.scoringMethodId}-${r.submission_id || r.submissionId}`
       byId.set(key, r)
     }
-    for (const r of v2) {
+    for (const raw of v2) {
+      const r = enrich(raw)
       const key =
         r.id ||
         `${r.scoring_method_id || r.scoringMethodId}-${r.submission_id || r.submissionId}`
       byId.set(key, r)
     }
-    return Array.from(byId.values())
-  }, [resultsQuery.data, v2ResultsQuery.data, filterProgramId])
+    const all = Array.from(byId.values())
+    if (!filterSubmissionId) return all
+    return all.filter(
+      (r) => (r.submission_id || r.submissionId || '') === filterSubmissionId,
+    )
+  }, [
+    resultsQuery.data,
+    v2ResultsQuery.data,
+    submissionMap,
+    filterProgramId,
+    filterSubmissionId,
+  ])
 
   const lv2Aggregate = useMemo(() => {
     const byMethod = new Map<string, { sum: number; count: number }>()
@@ -130,6 +179,7 @@ export default function ScoringPage() {
   }, [mergedResults])
 
   const deleteMut = useDeleteScoringMethodMutation()
+  const deleteResultMut = useDeleteScoringResultMutation()
   const abortMut = useAbortScoringMutation()
   const calculateMut = useCalculateScoringMutation()
   const failureLogMap = failureLogsQuery.data ?? {}
@@ -355,6 +405,13 @@ export default function ScoringPage() {
         const rowId = r.id || `${methodId}-${subId}`
         return (
           <div className="inline-flex items-center gap-1.5">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setDetailTarget(r)}
+            >
+              Detail
+            </Button>
             {canManual && (
               <Button
                 size="sm"
@@ -392,6 +449,15 @@ export default function ScoringPage() {
                   </Button>
                 </Link>
               </>
+            )}
+            {canManage && methodId && subId && r.period_id && (
+              <Button
+                size="sm"
+                variant="danger-outline"
+                onClick={() => setDeleteResultTarget(r)}
+              >
+                Hapus
+              </Button>
             )}
             {r.status === 'loading' && methodId && subId && (
               <Button
@@ -541,6 +607,23 @@ export default function ScoringPage() {
                 ))}
               </select>
             </div>
+            {filterSubmissionId && (
+              <div className="flex items-center gap-2 rounded-[6px] border border-[#BEE0F0] bg-[#EEF8FD] px-2.5 py-1 text-[11.5px] text-[#0E5A7A]">
+                <span>
+                  Submission:{' '}
+                  <code className="font-mono font-bold">
+                    {filterSubmissionId.slice(0, 8)}…
+                  </code>
+                </span>
+                <button
+                  type="button"
+                  onClick={clearSubmissionFilter}
+                  className="font-semibold underline hover:no-underline cursor-pointer"
+                >
+                  Reset
+                </button>
+              </div>
+            )}
             {lv2Aggregate.length > 0 && (
               <div className="text-[12px] text-ink-muted">
                 Agregat Lv2 aktif:{' '}
@@ -577,6 +660,36 @@ export default function ScoringPage() {
           void deleteMut
             .mutateAsync({ scoring_method_id: deleteTarget.id })
             .then(() => setDeleteTarget(null))
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteResultTarget)}
+        title="Hapus hasil scoring?"
+        description="Hasil kalkulasi / skor untuk submission ini akan dihapus."
+        confirmLabel="Ya, Hapus"
+        confirmVariant="danger"
+        isLoading={deleteResultMut.isPending}
+        onCancel={() => setDeleteResultTarget(null)}
+        onConfirm={() => {
+          if (!deleteResultTarget) return
+          const mId =
+            deleteResultTarget.scoring_method_id ||
+            deleteResultTarget.scoringMethodId ||
+            ''
+          const sId =
+            deleteResultTarget.submission_id ||
+            deleteResultTarget.submissionId ||
+            ''
+          const pId = deleteResultTarget.period_id || ''
+          if (!mId || !sId || !pId) return
+          void deleteResultMut
+            .mutateAsync({
+              data_submission_id: sId,
+              scoring_method_id: mId,
+              period_id: pId,
+            })
+            .then(() => setDeleteResultTarget(null))
         }}
       />
 
@@ -642,6 +755,74 @@ export default function ScoringPage() {
             resultId={threadResultId}
             onClose={() => setThreadResultId(null)}
           />
+        </Suspense>
+      )}
+
+      {detailTarget && (
+        <Suspense fallback={null}>
+          {(() => {
+            const mId =
+              detailTarget.scoring_method_id ||
+              detailTarget.scoringMethodId ||
+              ''
+            const subId =
+              detailTarget.submission_id || detailTarget.submissionId || ''
+            const rowId = detailTarget.id || `${mId}-${subId}`
+            const methodObj = (methodsQuery.data ?? []).find(
+              (m) => m.id === mId,
+            )
+            const reqId =
+              methodObj?.data_requirements_objective ||
+              methodObj?.dataRequirementsObjective ||
+              detailTarget.data_requirement_id ||
+              ''
+            const progId =
+              detailTarget.program_study_id || detailTarget.program_id || ''
+            const prog = programMap.get(progId)
+            const reason =
+              detailTarget.status === 'failed'
+                ? detailTarget.error_message ||
+                  failureLogMap[`${subId}:${mId}`] ||
+                  'Kalkulasi gagal: pastikan file submission berformat CSV valid, template kolom requirement sudah terisi, dan nama kolom cocok dengan formula.'
+                : null
+            return (
+              <LazyScoringResultDetailModal
+                result={detailTarget}
+                method={methodObj}
+                requirementName={reqId ? reqNameMap.get(reqId) : undefined}
+                programLabel={
+                  prog
+                    ? `${prog.code} — ${prog.name}`
+                    : detailTarget.program_code || undefined
+                }
+                failureReason={reason}
+                canManual={canManual}
+                isRecalculating={calculateMut.isPending}
+                onClose={() => setDetailTarget(null)}
+                onOpenManual={() => {
+                  const target = detailTarget
+                  setDetailTarget(null)
+                  setManualTarget(target)
+                }}
+                onOpenThread={() => {
+                  setDetailTarget(null)
+                  setThreadResultId(rowId)
+                }}
+                onRecalculate={
+                  mId && subId
+                    ? () => {
+                        void calculateMut
+                          .mutateAsync({
+                            scoring_method_id: mId,
+                            submission_id: subId,
+                          })
+                          .then(() => setDetailTarget(null))
+                      }
+                    : undefined
+                }
+              />
+            )
+          })()}
         </Suspense>
       )}
     </>

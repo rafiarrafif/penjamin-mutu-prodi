@@ -126,6 +126,20 @@ export function useAbortScoringMutation() {
   })
 }
 
+export function useDeleteScoringResultMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: {
+      data_submission_id: string
+      scoring_method_id: string
+      period_id: string
+    }) => call('/scoring/results/delete', 'DELETE', body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: SCORING_KEYS.results })
+    },
+  })
+}
+
 export function useScoringResultsV2Query(filters?: {
   program_id?: string
   period_id?: string

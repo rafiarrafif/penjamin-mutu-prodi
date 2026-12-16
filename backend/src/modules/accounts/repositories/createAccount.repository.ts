@@ -12,7 +12,12 @@ export interface CreateAccountRecord {
 }
 
 export interface CreateAccountRepositoryPort {
-  create(input: CreateAccountRecord): Promise<unknown>;
+  create(input: CreateAccountRecord): Promise<{
+    email: string;
+    fullname: string;
+    isVerified: boolean;
+    deletedAt: Date | null;
+  }>;
 }
 
 export class CreateAccountRepository implements CreateAccountRepositoryPort {

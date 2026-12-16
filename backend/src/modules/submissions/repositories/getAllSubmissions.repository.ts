@@ -31,6 +31,13 @@ export abstract class GetAllSubmissionsRepository {
             isSecret: true,
           },
         },
+        programStudy: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
+          },
+        },
       },
     });
 
@@ -51,6 +58,13 @@ export abstract class GetAllSubmissionsRepository {
             file_type: submission.dataEntry.fileType,
             file_size_bytes: Number(submission.dataEntry.fileSizeBytes),
             is_secret: submission.dataEntry.isSecret,
+          }
+        : null,
+      study: submission.programStudy
+        ? {
+            id: submission.programStudy.id,
+            name: submission.programStudy.name,
+            description: submission.programStudy.description,
           }
         : null,
     }));

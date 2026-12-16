@@ -79,6 +79,8 @@ describe('SIMUTU v2 Submissions, Entries & Derived Helpers', () => {
         period_id: 'p1',
         account_id_submitter: 'u1',
         status: 'hold',
+        version: 1,
+        is_late: false,
         created_at: '2026-12-01T00:00:00Z',
       },
       {
@@ -87,6 +89,8 @@ describe('SIMUTU v2 Submissions, Entries & Derived Helpers', () => {
         period_id: 'p1',
         account_id_submitter: 'u1',
         status: 'accept',
+        version: 1,
+        is_late: false,
         created_at: '2026-12-01T00:00:00Z',
       },
       {
@@ -95,6 +99,8 @@ describe('SIMUTU v2 Submissions, Entries & Derived Helpers', () => {
         period_id: 'p1',
         account_id_submitter: 'u1',
         status: 'revision',
+        version: 1,
+        is_late: false,
         created_at: '2026-12-01T00:00:00Z',
       },
     ]

@@ -42,6 +42,11 @@ import {
   evaluateScoringFormula,
   validateScoringFormula,
 } from '@/lib/scoring/formula-engine'
+import {
+  TARGET_UNIT_PRESETS,
+  getSavedTargetUnit,
+  saveTargetUnit,
+} from '@/lib/scoring/target-unit'
 
 export interface ScoringMethodModalProps {
   isOpen: boolean
@@ -233,6 +238,8 @@ export default function ScoringMethodModal({
   }, [dictSearch])
 
   const [sampleInputs, setSampleInputs] = useState<Record<string, string>>({})
+  const [targetUnitPreset, setTargetUnitPreset] = useState<string>('angka')
+  const [customUnit, setCustomUnit] = useState<string>('')
 
   useEffect(() => {
     setSampleInputs((prev) => {
@@ -255,6 +262,28 @@ export default function ScoringMethodModal({
     if (!isOpen) return
     setSubmitError(null)
     if (editing) {
+      const savedUnit =
+        editing.target_unit ??
+        getSavedTargetUnit(
+          editing.id,
+          `${editing.data_requirements_objective || ''}::${editing.name}`,
+        )
+      const presetValues = new Set(['angka', '%', 'skor', 'rasio'])
+      if (!savedUnit) {
+        const rate = editing.success_rate ?? editing.successRate
+        setTargetUnitPreset(
+          rate !== null && rate !== undefined && Number(rate) > 4 && Number(rate) <= 100
+            ? '%'
+            : 'angka',
+        )
+        setCustomUnit('')
+      } else if (presetValues.has(savedUnit)) {
+        setTargetUnitPreset(savedUnit)
+        setCustomUnit('')
+      } else {
+        setTargetUnitPreset('custom')
+        setCustomUnit(savedUnit)
+      }
       form.reset({
         data_requirements_objective:
           editing.data_requirements_objective || '',
@@ -266,6 +295,8 @@ export default function ScoringMethodModal({
         description: editing.description ?? '',
       })
     } else {
+      setTargetUnitPreset('angka')
+      setCustomUnit('')
       form.reset({
         data_requirements_objective:
           defaultRequirementId ?? requirements[0]?.id ?? '',
@@ -389,6 +420,15 @@ export default function ScoringMethodModal({
             ),
           )
 
+      const effectiveUnit =
+        targetUnitPreset === 'custom'
+          ? customUnit.trim() || 'angka'
+          : targetUnitPreset
+      const createdOrEditedId =
+        res.data?.[0]?.id ?? editing?.id ?? undefined
+      const fallbackKey = `${values.data_requirements_objective}::${values.name}`
+      saveTargetUnit(effectiveUnit, createdOrEditedId, fallbackKey)
+
       showToast({
         variant: 'success',
         title:
@@ -416,7 +456,16 @@ export default function ScoringMethodModal({
                 .join(' · ') || err.description
             : err.description
         setSubmitError(detail || err.title)
-        showToast({
+        const effectiveUnit =
+        targetUnitPreset === 'custom'
+          ? customUnit.trim() || 'angka'
+          : targetUnitPreset
+      const createdOrEditedId =
+        res.data?.[0]?.id ?? editing?.id ?? undefined
+      const fallbackKey = `${values.data_requirements_objective}::${values.name}`
+      saveTargetUnit(effectiveUnit, createdOrEditedId, fallbackKey)
+
+      showToast({
           variant: 'error',
           title: err.title,
           description: detail || err.description,
@@ -425,7 +474,16 @@ export default function ScoringMethodModal({
         const message =
           err instanceof Error ? err.message : 'Gagal menyimpan metode scoring.'
         setSubmitError(message)
-        showToast({
+        const effectiveUnit =
+        targetUnitPreset === 'custom'
+          ? customUnit.trim() || 'angka'
+          : targetUnitPreset
+      const createdOrEditedId =
+        res.data?.[0]?.id ?? editing?.id ?? undefined
+      const fallbackKey = `${values.data_requirements_objective}::${values.name}`
+      saveTargetUnit(effectiveUnit, createdOrEditedId, fallbackKey)
+
+      showToast({
           variant: 'error',
           title: 'Gagal menyimpan metode scoring',
           description: message,
@@ -610,15 +668,36 @@ export default function ScoringMethodModal({
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <FormField
-                label="Target Success Rate (Opsional)"
+                label="Target / Ambang Batas (Opsional)"
                 type="number"
-                step="0.01"
-                placeholder="Contoh: 80"
+                min="0"
+                step="any"
+                placeholder="Contoh: 80, 3.5, atau 12"
                 error={form.formState.errors.success_rate?.message}
                 {...form.register('success_rate')}
               />
+              <div className="flex flex-col gap-1.5">
+                <SelectField
+                  label="Satuan Target"
+                  value={targetUnitPreset}
+                  onChange={(e) => setTargetUnitPreset(e.target.value)}
+                  options={TARGET_UNIT_PRESETS.map((p) => ({
+                    value: p.value,
+                    label: p.label,
+                  }))}
+                />
+                {targetUnitPreset === 'custom' && (
+                  <input
+                    type="text"
+                    value={customUnit}
+                    onChange={(e) => setCustomUnit(e.target.value)}
+                    placeholder="Contoh: orang, dokumen, juta"
+                    className="h-9 rounded-[6px] border border-border-default bg-surface px-2.5 text-[12px] text-ink-primary outline-none focus:border-brand-teal"
+                  />
+                )}
+              </div>
               <FormField
                 label="Deskripsi Singkat (Opsional)"
                 placeholder="Keterangan metode..."

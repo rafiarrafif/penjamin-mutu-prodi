@@ -24,6 +24,7 @@ import {
   useReviewSubmissionMutation,
   useSubmissionDetailQuery,
   useSubmissionHistoryQuery,
+  useSubmissionStatusHistoryQuery,
 } from '@/features/submissions/use-submissions'
 import { ApiError } from '@/lib/api/errors'
 import {
@@ -56,6 +57,12 @@ export default function SubmissionDetailPage() {
     submission?.data_requirement_id,
     submission?.period_id,
   )
+  const statusHistoryQuery = useSubmissionStatusHistoryQuery({
+    submission_id: submission?.id,
+    requirement_id: submission?.data_requirement_id,
+    period_id: submission?.period_id,
+    program_id: submission?.program_id ?? undefined,
+  })
   const requirementsQuery = useRequirementsQuery()
   const periodsQuery = usePeriodsQuery()
 
@@ -536,6 +543,49 @@ export default function SubmissionDetailPage() {
             Admin, dan Direktur. Mengunggah ulang akan membuat versi baru tanpa
             menghapus riwayat sebelumnya.
           </InfoBanner>
+
+          <Card padding="lg">
+            <CardTitle>Changelog Submission (action_logs)</CardTitle>
+            <CardDescription className="mt-0.5">
+              Riwayat aktivitas &amp; perubahan status dari action_logs.
+            </CardDescription>
+            <div className="mt-3 space-y-2">
+              {(statusHistoryQuery.data ?? []).map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-[6px] border border-[#E8EEF3] bg-[#FAFBFD] p-2.5 text-[12px]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[#1E252B]">
+                      {item.action ||
+                        `${item.from_status ? `${item.from_status} → ` : ''}${item.to_status ?? ''}`}
+                    </span>
+                    <span className="text-[10.5px] text-ink-muted">
+                      {formatTimestamp(item.created_at)}
+                    </span>
+                  </div>
+                  {(item.description || item.note) && (
+                    <div className="mt-1 text-[#3A4752]">
+                      {item.description || item.note}
+                    </div>
+                  )}
+                  <div className="mt-0.5 text-[10.5px] text-ink-muted">
+                    Oleh:{' '}
+                    {item.actor_name ||
+                      item.account_id_related ||
+                      item.actor_id ||
+                      '-'}
+                    {item.is_backfill ? ' (Backfill)' : ''}
+                  </div>
+                </div>
+              ))}
+              {(statusHistoryQuery.data ?? []).length === 0 && (
+                <div className="text-[12px] text-ink-muted">
+                  Belum ada catatan riwayat status tambahan.
+                </div>
+              )}
+            </div>
+          </Card>
         </aside>
       </div>
 

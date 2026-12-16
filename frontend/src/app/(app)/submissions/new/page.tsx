@@ -23,6 +23,10 @@ import {
   useRequirementColumnsQuery,
   useRequirementsQuery,
 } from '@/features/documents/use-documents'
+import {
+  useProgramMembersQuery,
+  useProgramsQuery,
+} from '@/features/programs/use-programs'
 import { canUploadSubmissions, formatRoleLabel } from '@/features/session/rbac'
 import { isForbiddenError } from '@/features/session/use-capabilities'
 import { useSession } from '@/features/session/session-context'
@@ -64,9 +68,12 @@ function UploadSubmissionForm() {
 
   const prefillReqId = searchParams.get('requirement_id') ?? ''
   const prefillPeriodId = searchParams.get('period_id') ?? ''
+  const prefillProgramId = searchParams.get('program_id') ?? ''
 
   const requirementsQuery = useRequirementsQuery()
   const periodsQuery = usePeriodsQuery()
+  const programsQuery = useProgramsQuery()
+  const membersQuery = useProgramMembersQuery(undefined, account?.id)
   const uploadMut = useUploadSubmissionMutation()
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -87,11 +94,24 @@ function UploadSubmissionForm() {
     defaultValues: {
       data_requirement_id: prefillReqId,
       period_id: prefillPeriodId,
+      program_id: prefillProgramId,
       proof_link: '',
       is_secret: false,
       is_public: false,
     },
   })
+
+  const availablePrograms = useMemo(() => {
+    const all = (programsQuery.data ?? []).filter((p) => p.is_active)
+    const memberIds = new Set((membersQuery.data ?? []).map((m) => m.program_id))
+    if (memberIds.size > 0) {
+      const filtered = all.filter((p) => memberIds.has(p.id))
+      if (filtered.length > 0) return filtered
+    }
+    return all
+  }, [programsQuery.data, membersQuery.data])
+
+  const isSingleProgramLocked = availablePrograms.length === 1
 
   useEffect(() => {
     if (prefillReqId) {
@@ -100,7 +120,14 @@ function UploadSubmissionForm() {
     if (prefillPeriodId) {
       form.setValue('period_id', prefillPeriodId)
     }
-  }, [prefillReqId, prefillPeriodId, form])
+    if (prefillProgramId) {
+      form.setValue('program_id', prefillProgramId)
+    } else if (availablePrograms.length === 1 && availablePrograms[0]) {
+      form.setValue('program_id', availablePrograms[0].id)
+    } else if (!form.getValues('program_id') && availablePrograms[0]) {
+      form.setValue('program_id', availablePrograms[0].id)
+    }
+  }, [prefillReqId, prefillPeriodId, prefillProgramId, availablePrograms, form])
 
   const requirementsBlocked = isForbiddenError(requirementsQuery.error)
   const periodsBlocked = isForbiddenError(periodsQuery.error)
@@ -190,6 +217,7 @@ function UploadSubmissionForm() {
       const res = await uploadMut.mutateAsync({
         data_requirement_id: values.data_requirement_id,
         period_id: values.period_id,
+        program_id: values.program_id || undefined,
         file: fileToUpload,
         proof_link: values.proof_link || null,
         is_secret: values.is_secret,
@@ -302,6 +330,25 @@ function UploadSubmissionForm() {
               onSubmit={form.handleSubmit(onSubmit)}
               className="mt-4 flex flex-col gap-4"
             >
+              {availablePrograms.length > 0 && (
+                <SelectField
+                  label="Program Studi"
+                  disabled={uploadMut.isPending || isSingleProgramLocked}
+                  placeholder="Pilih program studi..."
+                  options={availablePrograms.map((p) => ({
+                    value: p.id,
+                    label: `${p.sortname || p.code || p.slug || p.level} — ${p.name}`,
+                  }))}
+                  helperText={
+                    isSingleProgramLocked
+                      ? 'Otomatis terkunci karena akun Anda terdaftar pada 1 program studi.'
+                      : undefined
+                  }
+                  error={form.formState.errors.program_id?.message}
+                  {...form.register('program_id')}
+                />
+              )}
+
               <SelectField
                 label="Kebutuhan Data"
                 required
@@ -368,6 +415,16 @@ function UploadSubmissionForm() {
                   ditandai <strong>Terlambat</strong>.
                 </InfoBanner>
               )}
+
+              {selectedRequirement &&
+                !reqColumnsQuery.isLoading &&
+                (reqColumnsQuery.data ?? []).length === 0 && (
+                  <InfoBanner title="Belum ada template kolom CSV">
+                    Kebutuhan data ini belum memiliki definisi kolom template.
+                    Anda tetap dapat mengunggah dokumen bukti (PDF, DOCX, XLSX,
+                    gambar, atau CSV bebas) dan menyertakan tautan bukti.
+                  </InfoBanner>
+                )}
 
               <div className="flex flex-col gap-1.5">
                 <span className="text-[11.5px] font-bold text-ink-secondary">

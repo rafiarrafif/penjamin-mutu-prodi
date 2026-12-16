@@ -1,10 +1,15 @@
 'use client'
 
 import { Suspense, lazy, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ExternalLink, Globe, Lock } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Lock } from 'lucide-react'
+
+const LazySubmissionDataModal = lazy(
+  () => import('@/components/scoring/SubmissionDataModal'),
+)
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { RefreshButton } from '@/components/shared/RefreshButton'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { DangerBanner } from '@/components/ui/alert-banner'
@@ -14,21 +19,15 @@ import {
   usePeriodsQuery,
   useRequirementsQuery,
 } from '@/features/documents/use-documents'
-import { canUploadSubmissions, formatRoleLabel } from '@/features/session/rbac'
+import { useProgramsQuery } from '@/features/programs/use-programs'
+import { formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
-import { isForbiddenError } from '@/features/session/use-capabilities'
-import { useMyDepartmentScopeQuery } from '@/features/session/use-my-scope'
-import { FeatureUnavailable } from '@/components/shared/FeatureUnavailable'
 import { useSubmissionsQuery } from '@/features/submissions/use-submissions'
 import { formatFileSize } from '@/lib/api/download'
 import type {
   Submission,
   SubmissionStatus,
 } from '@/lib/api/schemas/submission'
-
-const LazySubmissionDataModal = lazy(
-  () => import('@/components/scoring/SubmissionDataModal'),
-)
 
 function formatTimestamp(iso?: string | null): string {
   if (!iso) return '-'
@@ -37,18 +36,27 @@ function formatTimestamp(iso?: string | null): string {
 
 export default function SubmissionsPage() {
   const { role } = useSession()
-  const isLecturer = (role ?? '').toLowerCase() === 'lecturer'
-  const scopeQuery = useMyDepartmentScopeQuery()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [filterReqId, setFilterReqId] = useState('')
   const [filterPeriodId, setFilterPeriodId] = useState('')
   const [filterStatus, setFilterStatus] = useState<SubmissionStatus | ''>('')
-  const [inspectTarget, setInspectTarget] = useState<Submission | null>(null)
+  const [inspectRow, setInspectRow] = useState<Submission | null>(null)
+  const filterProgramId = searchParams.get('program_id') ?? ''
+
+  const setFilterProgramId = (val: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (val) next.set('program_id', val)
+    else next.delete('program_id')
+    setSearchParams(next, { replace: true })
+  }
 
   const requirementsQuery = useRequirementsQuery()
   const periodsQuery = usePeriodsQuery()
+  const programsQuery = useProgramsQuery()
   const submissionsQuery = useSubmissionsQuery({
     ...(filterReqId ? { data_requirement_id: filterReqId } : {}),
     ...(filterPeriodId ? { period_id: filterPeriodId } : {}),
+    ...(filterProgramId ? { program_id: filterProgramId } : {}),
     ...(filterStatus ? { status: filterStatus } : {}),
   })
 
@@ -60,10 +68,13 @@ export default function SubmissionsPage() {
     () => periodsQuery.data ?? [],
     [periodsQuery.data],
   )
-  const submissions = useMemo(
-    () => submissionsQuery.data ?? [],
-    [submissionsQuery.data],
-  )
+  const submissions = useMemo(() => {
+    const raw = submissionsQuery.data ?? []
+    if (!filterProgramId) return raw
+    return raw.filter(
+      (s) => (s.program_study_id || s.program_id) === filterProgramId,
+    )
+  }, [submissionsQuery.data, filterProgramId])
 
   const counts = useMemo(
     () => countSubmissionsByStatus(submissions),
@@ -77,6 +88,14 @@ export default function SubmissionsPage() {
   const periodMap = useMemo(
     () => new Map(periods.map((p) => [p.id, p])),
     [periods],
+  )
+  const programs = useMemo(
+    () => programsQuery.data ?? [],
+    [programsQuery.data],
+  )
+  const programMap = useMemo(
+    () => new Map(programs.map((p) => [p.id, p])),
+    [programs],
   )
 
   const columns: DataTableColumn<Submission>[] = [
@@ -101,32 +120,50 @@ export default function SubmissionsPage() {
               {row.entry && (
                 <span>({formatFileSize(row.entry.file_size_bytes)})</span>
               )}
-              {row.is_public && (
-                <span className="inline-flex items-center gap-0.5 rounded-[4px] border border-[#C4E6D3] bg-[#F2FBF6] px-1.5 py-0.5 text-[10px] font-bold text-[#157F4A]">
-                  <Globe className="h-2.5 w-2.5" aria-hidden="true" />
-                  Publik
-                </span>
-              )}
               {row.entry?.is_secret && (
                 <span className="inline-flex items-center gap-0.5 rounded-[4px] border border-danger-border bg-danger-soft px-1.5 py-0.5 text-[10px] font-bold text-danger-text">
                   <Lock className="h-2.5 w-2.5" aria-hidden="true" />
                   Rahasia
                 </span>
               )}
-              {row.proof_link && (
-                <a
-                  href={row.proof_link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-0.5 rounded-[4px] border border-border-default bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-brand-deep hover:border-brand-teal hover:text-brand-teal"
-                  title={row.proof_link}
-                >
-                  <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
-                  Bukti Asli
-                </a>
-              )}
             </div>
+          </div>
+        )
+      },
+    },
+    {
+      key: 'program',
+      header: 'Prodi',
+      sortValue: (row) => {
+        const pid = row.program_study_id || row.program_id || ''
+        const p = pid ? programMap.get(pid) : undefined
+        return (
+          p?.name ||
+          row.program_name ||
+          row.program_code ||
+          p?.sortname ||
+          p?.code ||
+          ''
+        ).toLowerCase()
+      },
+      render: (row) => {
+        const pid = row.program_study_id || row.program_id || ''
+        const p = pid ? programMap.get(pid) : undefined
+        const code = row.program_code || p?.sortname || p?.code || p?.slug
+        const name = row.program_name || p?.name
+        if (!code && !name && !pid) {
+          return <span className="text-[12px] text-ink-muted">—</span>
+        }
+        return (
+          <div className="flex flex-col gap-0.5">
+            {code && (
+              <span className="inline-flex w-fit rounded-[4px] bg-[#E6F2F8] px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-brand-teal">
+                {code}
+              </span>
+            )}
+            <span className="text-[12px] text-ink-secondary">
+              {name || pid}
+            </span>
           </div>
         )
       },
@@ -161,24 +198,33 @@ export default function SubmissionsPage() {
       key: 'actions',
       header: 'Aksi',
       align: 'right',
-      render: (row) => (
-        <div className="inline-flex items-center gap-1.5">
-          {row.entry && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setInspectTarget(row)}
-            >
-              Lihat Data
-            </Button>
-          )}
-          <Link to={`/submissions/${row.id}`}>
-            <Button variant="outline" size="sm">
-              Detail &amp; Berkas
-            </Button>
-          </Link>
-        </div>
-      ),
+      render: (row) => {
+        const ft = (row.entry?.file_type ?? '').toLowerCase()
+        const fn = (row.entry?.file_name ?? '').toLowerCase()
+        const isPdfOrImage =
+          ft.includes('pdf') ||
+          ft.startsWith('image/') ||
+          /\.(pdf|png|jpe?g|gif|webp)$/i.test(fn)
+        return (
+          <div className="inline-flex items-center gap-1.5">
+            {row.entry && !isPdfOrImage && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setInspectRow(row)}
+              >
+                Cek Data
+              </Button>
+            )}
+            <Link to={`/submissions/${row.id}`}>
+              <Button variant="outline" size="sm">
+                Detail &amp; Berkas
+              </Button>
+            </Link>
+          </div>
+        )
+      },
     },
   ]
 
@@ -187,21 +233,18 @@ export default function SubmissionsPage() {
       <PageHeader
         eyebrow={formatRoleLabel(role).toUpperCase()}
         title="Daftar submissions"
-        description={
-          isLecturer
-            ? `Submission Anda beserta PIC departemen aktif${
-                scopeQuery.data?.activeDepartments.length
-                  ? ` (${scopeQuery.data.activeDepartments.map((d) => d.name).join(', ')})`
-                  : ''
-              }.`
-            : 'Versi terbaru pengumpulan bukti mutu sesuai penugasan dan hak akses Anda.'
-        }
+        description="Versi terbaru pengumpulan bukti mutu sesuai penugasan dan hak akses Anda."
         actions={
-          canUploadSubmissions(role) ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <RefreshButton
+              label="Muat Ulang Daftar"
+              isRefreshing={submissionsQuery.isFetching}
+              onRefresh={() => submissionsQuery.refetch()}
+            />
             <Link to="/submissions/new">
               <Button variant="deep">+ Unggah Dokumen</Button>
             </Link>
-          ) : undefined
+          </div>
         }
       />
 
@@ -257,11 +300,6 @@ export default function SubmissionsPage() {
 
       {submissionsQuery.isLoading ? (
         <TableSkeleton rows={6} />
-      ) : isForbiddenError(submissionsQuery.error) ? (
-        <FeatureUnavailable
-          title="Daftar submission tidak tersedia"
-          description="Daftar submission tidak dapat diakses dengan kewenangan peran Anda saat ini."
-        />
       ) : submissionsQuery.isError ? (
         <DangerBanner title="Gagal memuat daftar submission">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -284,19 +322,37 @@ export default function SubmissionsPage() {
           data={submissions}
           columns={columns}
           getRowKey={(row) => row.id}
-          searchPlaceholder="Cari nama kebutuhan data atau nama berkas"
+          searchPlaceholder="Cari kebutuhan data, prodi, atau nama berkas"
           searchFilter={(row, q) => {
             const reqName = reqMap.get(row.data_requirement_id)?.name ?? ''
             const periodLabel = periodMap.get(row.period_id)?.label ?? ''
             const fileName = row.entry?.file_name ?? ''
+            const pid = row.program_study_id || row.program_id || ''
+            const p = pid ? programMap.get(pid) : undefined
+            const progText = `${row.program_code ?? ''} ${row.program_name ?? ''} ${p?.name ?? ''} ${p?.sortname ?? ''} ${p?.code ?? ''}`
             return (
               reqName.toLowerCase().includes(q) ||
               periodLabel.toLowerCase().includes(q) ||
-              fileName.toLowerCase().includes(q)
+              fileName.toLowerCase().includes(q) ||
+              progText.toLowerCase().includes(q)
             )
           }}
           toolbarExtra={
             <div className="flex flex-wrap items-center gap-2.5">
+              <select
+                aria-label="Filter program studi"
+                value={filterProgramId}
+                onChange={(e) => setFilterProgramId(e.target.value)}
+                className="h-[40px] max-w-[200px] rounded-[6px] border border-border-default bg-surface px-3 text-[12px] font-semibold text-[#3A4752] outline-none focus:border-brand-teal"
+              >
+                <option value="">Semua Prodi</option>
+                {programs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.sortname || p.code || p.slug || p.level} — {p.name}
+                  </option>
+                ))}
+              </select>
+
               <select
                 aria-label="Filter kebutuhan data"
                 value={filterReqId}
@@ -356,20 +412,18 @@ export default function SubmissionsPage() {
         Direktur.
       </div>
 
-      {inspectTarget && (
+      {inspectRow && (
         <Suspense fallback={null}>
           <LazySubmissionDataModal
-            isOpen={Boolean(inspectTarget)}
-            submissionId={inspectTarget.id}
-            requirementName={
-              reqMap.get(inspectTarget.data_requirement_id)?.name ??
-              inspectTarget.data_requirement_id
+            isOpen={Boolean(inspectRow)}
+            submissionId={inspectRow.id}
+            requirementName={reqMap.get(inspectRow.data_requirement_id)?.name}
+            periodLabel={
+              periodMap.get(inspectRow.period_id)
+                ? `${periodMap.get(inspectRow.period_id)?.label} (${periodMap.get(inspectRow.period_id)?.year})`
+                : inspectRow.period_id
             }
-            periodLabel={(() => {
-              const p = periodMap.get(inspectTarget.period_id)
-              return p ? `${p.label} (${p.year})` : inspectTarget.period_id
-            })()}
-            onClose={() => setInspectTarget(null)}
+            onClose={() => setInspectRow(null)}
           />
         </Suspense>
       )}

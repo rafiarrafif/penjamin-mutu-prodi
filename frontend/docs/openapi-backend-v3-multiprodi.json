@@ -1,0 +1,326 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SIMUTU Backend API — Multi-Prodi, Skoring AMI & Riwayat (Draft)",
+    "version": "2.1.0",
+    "description": "Kontrak OpenAPI 3.1.0 draf untuk ekstensi Multi-Prodi, Coverage, Skoring Manual, Komentar Skor, dan Riwayat Submission/Skor."
+  },
+  "servers": [
+    {
+      "url": "https://server0.simutu.my.id",
+      "description": "Production / Staging Backend"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Program": {
+        "type": "object",
+        "required": ["id", "code", "name", "level", "kind", "is_active"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "code": { "type": "string", "example": "SD-S1" },
+          "name": { "type": "string", "example": "S1 Sains Data" },
+          "level": { "type": "string", "enum": ["S1", "D3", "D4", "S2", "FAKULTAS"] },
+          "kind": { "type": "string", "enum": ["PRODI", "FAKULTAS"] },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "CoverageItem": {
+        "type": "object",
+        "required": ["program_id", "program_name", "requirement_id", "requirement_name", "period_id", "coverage_status"],
+        "properties": {
+          "program_id": { "type": "string", "format": "uuid" },
+          "program_code": { "type": "string" },
+          "program_name": { "type": "string" },
+          "requirement_id": { "type": "string", "format": "uuid" },
+          "requirement_name": { "type": "string" },
+          "period_id": { "type": "string", "format": "uuid" },
+          "period_label": { "type": "string" },
+          "end_date": { "type": "string", "format": "date" },
+          "submission_id": { "type": ["string", "null"], "format": "uuid" },
+          "version": { "type": ["integer", "null"] },
+          "is_late": { "type": "boolean" },
+          "coverage_status": {
+            "type": "string",
+            "enum": ["belum", "menunggu_review", "accept", "revision", "reject"]
+          }
+        }
+      },
+      "ScoringResultV2": {
+        "type": "object",
+        "required": ["id", "program_id", "scoring_method_id", "source", "final_score", "status"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "data_submission_id": { "type": ["string", "null"], "format": "uuid" },
+          "scoring_method_id": { "type": "string", "format": "uuid" },
+          "program_id": { "type": "string", "format": "uuid" },
+          "period_id": { "type": ["string", "null"], "format": "uuid" },
+          "source": { "type": "string", "enum": ["AUTO", "MANUAL", "OVERRIDE"] },
+          "auto_score": { "type": ["number", "null"], "minimum": 0, "maximum": 4 },
+          "manual_score": { "type": ["number", "null"], "minimum": 0, "maximum": 4 },
+          "final_score": { "type": "number", "minimum": 0, "maximum": 4 },
+          "manual_reason": { "type": ["string", "null"] },
+          "scored_by_id": { "type": ["string", "null"], "format": "uuid" },
+          "scored_at": { "type": ["string", "null"], "format": "date-time" },
+          "status": { "type": "string", "enum": ["DRAFT", "FINAL"] },
+          "is_provisional": { "type": "boolean" }
+        }
+      },
+      "ScoringComment": {
+        "type": "object",
+        "required": ["id", "result_id", "author_id", "kind", "body", "created_at"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "result_id": { "type": "string", "format": "uuid" },
+          "parent_id": { "type": ["string", "null"], "format": "uuid" },
+          "author_id": { "type": "string", "format": "uuid" },
+          "author_name": { "type": "string" },
+          "kind": { "type": "string", "enum": ["CATATAN", "PERTANYAAN", "KEPUTUSAN"] },
+          "body": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "edited_at": { "type": ["string", "null"], "format": "date-time" },
+          "deleted_at": { "type": ["string", "null"], "format": "date-time" }
+        }
+      }
+    }
+  },
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/programs": {
+      "post": {
+        "summary": "CRUD Master Program Studi",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["operationType"],
+                "properties": {
+                  "operationType": { "type": "string", "enum": ["CREATE", "READ", "UPDATE", "DELETE"] },
+                  "id": { "type": "string", "format": "uuid" },
+                  "code": { "type": "string" },
+                  "name": { "type": "string" },
+                  "level": { "type": "string", "enum": ["S1", "D3", "D4", "S2", "FAKULTAS"] },
+                  "kind": { "type": "string", "enum": ["PRODI", "FAKULTAS"] },
+                  "is_active": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Daftar / detail program studi" } }
+      }
+    },
+    "/programs/members": {
+      "post": {
+        "summary": "Kelola keanggotaan akun <-> prodi (satuan atau bulk CSV)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["operationType"],
+                "properties": {
+                  "operationType": { "type": "string", "enum": ["CREATE", "READ", "DELETE"] },
+                  "program_id": { "type": "string", "format": "uuid" },
+                  "account_id": { "type": "string", "format": "uuid" },
+                  "members": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "email": { "type": "string" },
+                        "account_id": { "type": "string" },
+                        "program_code": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Daftar anggota prodi" } }
+      }
+    },
+    "/programs/requirements": {
+      "post": {
+        "summary": "Kelola matriks kewajiban prodi per kebutuhan data",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["operationType"],
+                "properties": {
+                  "operationType": { "type": "string", "enum": ["READ", "UPDATE"] },
+                  "program_id": { "type": "string", "format": "uuid" },
+                  "requirement_id": { "type": "string", "format": "uuid" },
+                  "is_active": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Matriks program_requirements" } }
+      }
+    },
+    "/coverage": {
+      "post": {
+        "summary": "Laporan kepatuhan pengumpulan (vw_program_coverage)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["operationType"],
+                "properties": {
+                  "operationType": { "type": "string", "enum": ["READ"] },
+                  "period_id": { "type": "string", "format": "uuid" },
+                  "program_id": { "type": "string", "format": "uuid" },
+                  "requirement_id": { "type": "string", "format": "uuid" },
+                  "coverage_status": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Daftar status coverage per prodi x requirement x periode" } }
+      }
+    },
+    "/submissions/history": {
+      "post": {
+        "summary": "Timeline versi dan perubahan status submission",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["operationType"],
+                "properties": {
+                  "operationType": { "type": "string", "enum": ["READ"] },
+                  "submission_id": { "type": "string", "format": "uuid" },
+                  "requirement_id": { "type": "string", "format": "uuid" },
+                  "period_id": { "type": "string", "format": "uuid" },
+                  "program_id": { "type": "string", "format": "uuid" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Daftar riwayat status dan versi submission" } }
+      }
+    },
+    "/scoring/results": {
+      "post": {
+        "summary": "Baca hasil skor per prodi atau agregat Lv2",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["operationType"],
+                "properties": {
+                  "operationType": { "type": "string", "enum": ["READ"] },
+                  "program_id": { "type": "string", "format": "uuid" },
+                  "period_id": { "type": "string", "format": "uuid" },
+                  "scoring_method_id": { "type": "string", "format": "uuid" },
+                  "aggregate_lv2": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Hasil skor Lv1 / Lv2" } }
+      }
+    },
+    "/scoring/manual": {
+      "post": {
+        "summary": "Input skor manual (Verifikator DRAFT) dan finalisasi/override (Admin/Dekan FINAL)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["operationType"],
+                "properties": {
+                  "operationType": { "type": "string", "enum": ["CREATE", "UPDATE", "READ"] },
+                  "result_id": { "type": "string", "format": "uuid" },
+                  "program_id": { "type": "string", "format": "uuid" },
+                  "scoring_method_id": { "type": "string", "format": "uuid" },
+                  "period_id": { "type": "string", "format": "uuid" },
+                  "manual_score": { "type": "number", "minimum": 0, "maximum": 4 },
+                  "manual_reason": { "type": "string", "minLength": 3 },
+                  "source": { "type": "string", "enum": ["MANUAL", "OVERRIDE"] },
+                  "status": { "type": "string", "enum": ["DRAFT", "FINAL"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Hasil skor yang diperbarui" } }
+      }
+    },
+    "/scoring/comments": {
+      "post": {
+        "summary": "Utas komentar per hasil skor (soft delete)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["operationType"],
+                "properties": {
+                  "operationType": { "type": "string", "enum": ["CREATE", "READ", "UPDATE", "DELETE"] },
+                  "id": { "type": "string", "format": "uuid" },
+                  "result_id": { "type": "string", "format": "uuid" },
+                  "parent_id": { "type": "string", "format": "uuid" },
+                  "kind": { "type": "string", "enum": ["CATATAN", "PERTANYAAN", "KEPUTUSAN"] },
+                  "body": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Daftar komentar skor" } }
+      }
+    },
+    "/scoring/history": {
+      "post": {
+        "summary": "Timeline riwayat kalkulasi, skor manual, override, dan finalisasi",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["operationType"],
+                "properties": {
+                  "operationType": { "type": "string", "enum": ["READ"] },
+                  "result_id": { "type": "string", "format": "uuid" },
+                  "program_id": { "type": "string", "format": "uuid" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Daftar riwayat skor append-only" } }
+      }
+    }
+  }
+}

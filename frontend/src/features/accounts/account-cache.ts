@@ -11,11 +11,76 @@ import type { Account } from '@/lib/api/schemas/session'
 
 const listeners = new Set<() => void>()
 let cachedAccounts: Account[] = []
+let softDeletedAccounts: Account[] = []
 
 function emit() {
   for (const listener of listeners) {
     listener()
   }
+}
+
+export function getCachedAccounts(): Account[] {
+  return cachedAccounts
+}
+
+export function getSoftDeletedAccounts(): Account[] {
+  return softDeletedAccounts
+}
+
+export function markAccountSoftDeleted(account: Account) {
+  cachedAccounts = cachedAccounts.filter(
+    (item) => item.email.toLowerCase() !== account.email.toLowerCase(),
+  )
+  if (
+    !softDeletedAccounts.some(
+      (item) => item.email.toLowerCase() === account.email.toLowerCase(),
+    )
+  ) {
+    softDeletedAccounts = [
+      { ...account, deleted_at: new Date().toISOString() },
+      ...softDeletedAccounts,
+    ]
+  }
+  emit()
+  void removeDirectoryAccountByEmail(account.email)
+}
+
+export function restoreSoftDeletedAccount(email: string): Account | null {
+  const target = softDeletedAccounts.find(
+    (item) => item.email.toLowerCase() === email.toLowerCase(),
+  )
+  softDeletedAccounts = softDeletedAccounts.filter(
+    (item) => item.email.toLowerCase() !== email.toLowerCase(),
+  )
+  if (target) {
+    const restored = { ...target, deleted_at: null }
+    upsertCachedAccount(restored)
+    return restored
+  }
+  emit()
+  return null
+}
+
+export function removeSoftDeletedAccountPermanently(email: string) {
+  softDeletedAccounts = softDeletedAccounts.filter(
+    (item) => item.email.toLowerCase() !== email.toLowerCase(),
+  )
+  cachedAccounts = cachedAccounts.filter(
+    (item) => item.email.toLowerCase() !== email.toLowerCase(),
+  )
+  emit()
+  void removeDirectoryAccountByEmail(email)
+}
+
+export function useSoftDeletedAccounts(): Account[] {
+  return useSyncExternalStore(
+    (callback) => {
+      listeners.add(callback)
+      return () => listeners.delete(callback)
+    },
+    () => softDeletedAccounts,
+    () => [],
+  )
 }
 
 export function upsertCachedAccount(account: Account) {

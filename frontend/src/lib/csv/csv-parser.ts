@@ -157,6 +157,10 @@ export function parseCsvText(
   }
 }
 
+function normalizeCompactKey(raw: string): string {
+  return raw.toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
 export function validateCsvColumns(
   csvHeaders: string[],
   expectedColumns: string[],
@@ -169,6 +173,9 @@ export function validateCsvColumns(
     toValidColumnSymbol(raw).trim().toLowerCase()
 
   const normalizedCsv = new Map(csvHeaders.map((h) => [normalizeKey(h), h]))
+  const compactCsv = new Map(
+    csvHeaders.map((h) => [normalizeCompactKey(h), h]),
+  )
   const normalizedExpected = new Map(
     expectedColumns.map((e) => [normalizeKey(e), e]),
   )
@@ -178,15 +185,19 @@ export function validateCsvColumns(
   const extra: string[] = []
 
   for (const [key, orig] of normalizedExpected.entries()) {
-    if (normalizedCsv.has(key)) {
+    if (normalizedCsv.has(key) || compactCsv.has(normalizeCompactKey(orig))) {
       matched.push(orig)
     } else {
       missing.push(orig)
     }
   }
 
+  const expectedCompact = new Set(expectedColumns.map(normalizeCompactKey))
   for (const [key, orig] of normalizedCsv.entries()) {
-    if (!normalizedExpected.has(key)) {
+    if (
+      !normalizedExpected.has(key) &&
+      !expectedCompact.has(normalizeCompactKey(orig))
+    ) {
       extra.push(orig)
     }
   }
@@ -211,11 +222,23 @@ export function isCsvFile(file: File | null): boolean {
   )
 }
 
+export async function readFileAsText(file: File): Promise<string> {
+  if (typeof file.text === 'function') {
+    return file.text()
+  }
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result ?? ''))
+    reader.onerror = () => reject(reader.error ?? new Error('Gagal membaca file'))
+    reader.readAsText(file)
+  })
+}
+
 export async function parseCsvFile(
   file: File,
   explicitDelimiter?: CsvDelimiter,
 ): Promise<ParsedCsvResult> {
-  const text = await file.text()
+  const text = await readFileAsText(file)
   return parseCsvText(text, explicitDelimiter)
 }
 
@@ -274,31 +297,92 @@ export function buildColumnsCsvFile(
   })
 }
 
+export interface CsvConversionSummary {
+  needsDelimiterConversion: boolean
+  detectedDelimiter: CsvDelimiter
+  headerRenames: Array<{ from: string; to: string }>
+  needsConversion: boolean
+}
+
+export function analyzeCsvConversionNeeds(
+  parsed: ParsedCsvResult,
+  expectedColumns: string[],
+): CsvConversionSummary {
+  const expectedBySymbol = new Map(
+    expectedColumns.map((e) => [toValidColumnSymbol(e).toLowerCase(), e]),
+  )
+  const expectedByCompact = new Map(
+    expectedColumns.map((e) => [normalizeCompactKey(e), e]),
+  )
+  const headerRenames: Array<{ from: string; to: string }> = []
+  for (const h of parsed.headers) {
+    if (!h.trim()) continue
+    const target =
+      expectedBySymbol.get(toValidColumnSymbol(h).toLowerCase()) ??
+      expectedByCompact.get(normalizeCompactKey(h)) ??
+      toValidColumnSymbol(h)
+    if (target !== h) {
+      headerRenames.push({ from: h, to: target })
+    }
+  }
+  const needsDelimiterConversion = parsed.delimiter !== ','
+  return {
+    needsDelimiterConversion,
+    detectedDelimiter: parsed.delimiter,
+    headerRenames,
+    needsConversion: needsDelimiterConversion || headerRenames.length > 0,
+  }
+}
+
 export async function normalizeSubmissionCsvFile(
   file: File,
   expectedColumns: string[],
+  explicitDelimiter?: CsvDelimiter,
 ): Promise<File> {
-  if (!isCsvFile(file) || expectedColumns.length === 0) return file
-  const parsed = await parseCsvFile(file)
+  if (!isCsvFile(file)) return file
+  const parsed = await parseCsvFile(file, explicitDelimiter)
   if (parsed.headers.length === 0) return file
 
-  const expectedByKey = new Map(
+  // Strip trailing empty headers that Excel sometimes adds (e.g. col1;col2;;)
+  let activeLen = parsed.headers.length
+  while (activeLen > 0 && !parsed.headers[activeLen - 1]?.trim()) {
+    activeLen--
+  }
+  if (activeLen === 0) return file
+  const trimmedHeaders = parsed.headers.slice(0, activeLen)
+
+  const expectedBySymbol = new Map(
     expectedColumns.map((e) => [toValidColumnSymbol(e).toLowerCase(), e]),
   )
-  const normalizedHeaders = parsed.headers.map(
+  const expectedByCompact = new Map(
+    expectedColumns.map((e) => [normalizeCompactKey(e), e]),
+  )
+  const normalizedHeaders = trimmedHeaders.map(
     (h) =>
-      expectedByKey.get(toValidColumnSymbol(h).toLowerCase()) ??
+      expectedBySymbol.get(toValidColumnSymbol(h).toLowerCase()) ??
+      expectedByCompact.get(normalizeCompactKey(h)) ??
       toValidColumnSymbol(h),
   )
+
+  const normalizeCell = (val: string) => {
+    const trimmed = val ?? ''
+    if (parsed.delimiter === ';' && /^-?\d+,\d+$/.test(trimmed)) {
+      return trimmed.replace(',', '.')
+    }
+    return trimmed
+  }
 
   const lines = [
     normalizedHeaders.map((h) => escapeCsvCell(h)).join(','),
     ...parsed.rows.map((row) =>
-      parsed.headers.map((_, idx) => escapeCsvCell(row[idx] ?? '')).join(','),
+      trimmedHeaders
+        .map((_, idx) => escapeCsvCell(normalizeCell(row[idx] ?? '')))
+        .join(','),
     ),
   ]
   const csvText = `${lines.join('\n')}\n`
-  return new File([csvText], file.name, {
+  const outName = file.name.replace(/\.(tsv|txt)$/i, '.csv')
+  return new File([csvText], outName, {
     type: 'text/csv;charset=utf-8',
   })
 }

@@ -1,0 +1,292 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <!-- Defs -->
+  <defs>
+    <!-- Dynamic gradient background -->
+    <linearGradient id="dynamicBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0c4a6e;stop-opacity:1" />
+      <stop offset="50%" style="stop-color:#0891b2;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#1e3a8a;stop-opacity:1" />
+    </linearGradient>
+    
+    <!-- Vibrant accents -->
+    <linearGradient id="accent1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#06b6d4;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#8b5cf6;stop-opacity:1" />
+    </linearGradient>
+    
+    <linearGradient id="accent2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#22c55e;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#06b6d4;stop-opacity:1" />
+    </linearGradient>
+    
+    <!-- Device shadows -->
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="8"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.5"/>
+      </feComponentTransfer>
+    </filter>
+    
+    <filter id="cardShadow">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="6"/>
+      <feOffset dx="0" dy="4"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.3"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="1200" height="630" fill="url(#dynamicBg)"/>
+  
+  <!-- Animated circles -->
+  <circle cx="1100" cy="100" r="150" fill="#06b6d4" opacity="0.1">
+    <animate attributeName="r" values="150;170;150" dur="4s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="150" cy="550" r="120" fill="#8b5cf6" opacity="0.1">
+    <animate attributeName="r" values="120;140;120" dur="5s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="600" cy="80" r="80" fill="#22c55e" opacity="0.08">
+    <animate attributeName="r" values="80;100;80" dur="6s" repeatCount="indefinite"/>
+  </circle>
+  
+  <!-- Main laptop screen - larger and tilted -->
+  <g transform="translate(80, 100) rotate(-5)">
+    <!-- Laptop bezel with glow -->
+    <rect x="0" y="0" width="750" height="420" rx="12" fill="#1e293b" filter="url(#glow)"/>
+    <rect x="10" y="10" width="730" height="400" rx="8" fill="#ffffff"/>
+    
+    <!-- Dashboard content -->
+    <g transform="translate(10, 10)">
+      <!-- Top nav bar -->
+      <rect width="730" height="50" fill="url(#accent1)"/>
+      <text x="20" y="32" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#ffffff">🎓 SIMUTU Dashboard</text>
+      
+      <!-- User info -->
+      <circle cx="660" cy="25" r="15" fill="#ffffff" opacity="0.3"/>
+      <text x="660" y="30" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#ffffff" text-anchor="middle">JD</text>
+      <text x="690" y="30" font-family="Arial, sans-serif" font-size="11" fill="#e0f2fe">Director</text>
+      
+      <!-- Stats cards row - colorful -->
+      <g transform="translate(15, 65)">
+        <!-- Card 1 -->
+        <rect width="165" height="90" rx="8" fill="#0891b2" opacity="0.9" filter="url(#cardShadow)"/>
+        <text x="15" y="30" font-family="Arial, sans-serif" font-size="12" font-weight="600" fill="#e0f2fe">📊 Total Submissions</text>
+        <text x="15" y="60" font-family="Arial, sans-serif" font-size="36" font-weight="bold" fill="#ffffff">247</text>
+        <text x="15" y="78" font-family="Arial, sans-serif" font-size="10" fill="#bae6fd">↑ 12% from last month</text>
+        
+        <!-- Card 2 -->
+        <rect x="185" width="165" height="90" rx="8" fill="#22c55e" opacity="0.9" filter="url(#cardShadow)"/>
+        <text x="200" y="30" font-family="Arial, sans-serif" font-size="12" font-weight="600" fill="#f0fdf4">✅ Approved</text>
+        <text x="200" y="60" font-family="Arial, sans-serif" font-size="36" font-weight="bold" fill="#ffffff">198</text>
+        <text x="200" y="78" font-family="Arial, sans-serif" font-size="10" fill="#dcfce7">80% approval rate</text>
+        
+        <!-- Card 3 -->
+        <rect x="370" width="165" height="90" rx="8" fill="#f59e0b" opacity="0.9" filter="url(#cardShadow)"/>
+        <text x="385" y="30" font-family="Arial, sans-serif" font-size="12" font-weight="600" fill="#fffbeb">⏳ Pending Review</text>
+        <text x="385" y="60" font-family="Arial, sans-serif" font-size="36" font-weight="bold" fill="#ffffff">32</text>
+        <text x="385" y="78" font-family="Arial, sans-serif" font-size="10" fill="#fef3c7">Needs attention</text>
+        
+        <!-- Card 4 -->
+        <rect x="555" width="165" height="90" rx="8" fill="#8b5cf6" opacity="0.9" filter="url(#cardShadow)"/>
+        <text x="570" y="30" font-family="Arial, sans-serif" font-size="12" font-weight="600" fill="#f5f3ff">🎯 Quality Score</text>
+        <text x="570" y="60" font-family="Arial, sans-serif" font-size="36" font-weight="bold" fill="#ffffff">92%</text>
+        <text x="570" y="78" font-family="Arial, sans-serif" font-size="10" fill="#ede9fe">Excellent rating</text>
+      </g>
+      
+      <!-- Activity chart area -->
+      <g transform="translate(15, 175)">
+        <rect width="470" height="195" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <text x="15" y="25" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a">📈 Submission Activity (Last 6 Months)</text>
+        
+        <!-- Line chart with points -->
+        <g transform="translate(30, 50)">
+          <!-- Grid lines -->
+          <line x1="0" y1="20" x2="430" y2="20" stroke="#e2e8f0" stroke-width="1" opacity="0.5"/>
+          <line x1="0" y1="50" x2="430" y2="50" stroke="#e2e8f0" stroke-width="1" opacity="0.5"/>
+          <line x1="0" y1="80" x2="430" y2="80" stroke="#e2e8f0" stroke-width="1" opacity="0.5"/>
+          <line x1="0" y1="110" x2="430" y2="110" stroke="#e2e8f0" stroke-width="1" opacity="0.5"/>
+          
+          <!-- Line path -->
+          <polyline points="0,100 60,80 120,70 180,85 240,45 300,50 360,35 420,40" 
+                    fill="none" stroke="#06b6d4" stroke-width="3" opacity="0.8"/>
+          
+          <!-- Data points -->
+          <circle cx="0" cy="100" r="5" fill="#06b6d4"/>
+          <circle cx="60" cy="80" r="5" fill="#06b6d4"/>
+          <circle cx="120" cy="70" r="5" fill="#06b6d4"/>
+          <circle cx="180" cy="85" r="5" fill="#06b6d4"/>
+          <circle cx="240" cy="45" r="6" fill="#22c55e" stroke="#ffffff" stroke-width="2"/>
+          <circle cx="300" cy="50" r="5" fill="#06b6d4"/>
+          <circle cx="360" cy="35" r="5" fill="#06b6d4"/>
+          <circle cx="420" cy="40" r="5" fill="#06b6d4"/>
+          
+          <!-- Month labels -->
+          <text x="0" y="135" font-family="Arial, sans-serif" font-size="9" fill="#64748b" text-anchor="middle">Sep</text>
+          <text x="70" y="135" font-family="Arial, sans-serif" font-size="9" fill="#64748b" text-anchor="middle">Oct</text>
+          <text x="140" y="135" font-family="Arial, sans-serif" font-size="9" fill="#64748b" text-anchor="middle">Nov</text>
+          <text x="210" y="135" font-family="Arial, sans-serif" font-size="9" fill="#64748b" text-anchor="middle">Dec</text>
+          <text x="280" y="135" font-family="Arial, sans-serif" font-size="9" fill="#64748b" text-anchor="middle">Jan</text>
+          <text x="350" y="135" font-family="Arial, sans-serif" font-size="9" fill="#64748b" text-anchor="middle">Feb</text>
+          <text x="420" y="135" font-family="Arial, sans-serif" font-size="9" fill="#64748b" text-anchor="middle">Mar</text>
+        </g>
+      </g>
+      
+      <!-- Recent activity list -->
+      <g transform="translate(505, 175)">
+        <rect width="215" height="195" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <text x="15" y="25" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a">🔔 Recent Activity</text>
+        
+        <!-- Activity items -->
+        <g transform="translate(15, 40)">
+          <rect width="185" height="28" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+          <circle cx="10" cy="14" r="4" fill="#22c55e"/>
+          <text x="22" y="12" font-family="Arial, sans-serif" font-size="9" fill="#0f172a">Akreditasi approved</text>
+          <text x="22" y="22" font-family="Arial, sans-serif" font-size="7" fill="#64748b">2 hours ago</text>
+          
+          <rect y="33" width="185" height="28" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+          <circle cx="10" cy="47" r="4" fill="#06b6d4"/>
+          <text x="22" y="45" font-family="Arial, sans-serif" font-size="9" fill="#0f172a">New user registered</text>
+          <text x="22" y="55" font-family="Arial, sans-serif" font-size="7" fill="#64748b">5 hours ago</text>
+          
+          <rect y="66" width="185" height="28" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+          <circle cx="10" cy="80" r="4" fill="#f59e0b"/>
+          <text x="22" y="78" font-family="Arial, sans-serif" font-size="9" fill="#0f172a">Borang SPMI pending</text>
+          <text x="22" y="88" font-family="Arial, sans-serif" font-size="7" fill="#64748b">1 day ago</text>
+          
+          <rect y="99" width="185" height="28" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+          <circle cx="10" cy="113" r="4" fill="#8b5cf6"/>
+          <text x="22" y="111" font-family="Arial, sans-serif" font-size="9" fill="#0f172a">Audit scheduled</text>
+          <text x="22" y="121" font-family="Arial, sans-serif" font-size="7" fill="#64748b">2 days ago</text>
+          
+          <rect y="132" width="185" height="28" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+          <circle cx="10" cy="146" r="4" fill="#ec4899"/>
+          <text x="22" y="144" font-family="Arial, sans-serif" font-size="9" fill="#0f172a">Report generated</text>
+          <text x="22" y="154" font-family="Arial, sans-serif" font-size="7" fill="#64748b">3 days ago</text>
+        </g>
+      </g>
+    </g>
+  </g>
+  
+  <!-- Floating tablet on right - Accounts page -->
+  <g transform="translate(820, 50) rotate(8)" filter="url(#cardShadow)">
+    <rect width="300" height="400" rx="16" fill="#1e293b"/>
+    <rect x="8" y="8" width="284" height="384" rx="12" fill="#ffffff"/>
+    
+    <!-- Accounts page content -->
+    <g transform="translate(8, 8)">
+      <!-- Header -->
+      <rect width="284" height="45" fill="url(#accent2)"/>
+      <text x="15" y="28" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="#ffffff">👥 Account Management</text>
+      
+      <!-- Tabs -->
+      <g transform="translate(15, 55)">
+        <rect width="60" height="26" rx="6" fill="#06b6d4"/>
+        <text x="30" y="18" font-family="Arial, sans-serif" font-size="10" font-weight="600" fill="#ffffff" text-anchor="middle">All</text>
+        
+        <rect x="68" width="60" height="26" rx="6" fill="#e2e8f0"/>
+        <text x="98" y="18" font-family="Arial, sans-serif" font-size="10" font-weight="600" fill="#64748b" text-anchor="middle">Active</text>
+        
+        <rect x="136" width="60" height="26" rx="6" fill="#e2e8f0"/>
+        <text x="166" y="18" font-family="Arial, sans-serif" font-size="10" font-weight="600" fill="#64748b" text-anchor="middle">Deleted</text>
+      </g>
+      
+      <!-- Account cards -->
+      <g transform="translate(15, 95)">
+        <!-- Card 1 -->
+        <rect width="254" height="55" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <circle cx="20" cy="27" r="16" fill="#06b6d4"/>
+        <text x="20" y="32" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#ffffff" text-anchor="middle">JD</text>
+        <text x="45" y="22" font-family="Arial, sans-serif" font-size="11" font-weight="600" fill="#0f172a">John Doe</text>
+        <text x="45" y="35" font-family="Arial, sans-serif" font-size="9" fill="#64748b">john.doe@university.ac.id</text>
+        <rect x="200" y="15" width="45" height="18" rx="4" fill="#22c55e" opacity="0.2"/>
+        <text x="222" y="27" font-family="Arial, sans-serif" font-size="8" font-weight="600" fill="#22c55e" text-anchor="middle">Director</text>
+        
+        <!-- Card 2 -->
+        <rect y="62" width="254" height="55" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <circle cx="20" cy="89" r="16" fill="#8b5cf6"/>
+        <text x="20" y="94" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#ffffff" text-anchor="middle">AS</text>
+        <text x="45" y="84" font-family="Arial, sans-serif" font-size="11" font-weight="600" fill="#0f172a">Alice Smith</text>
+        <text x="45" y="97" font-family="Arial, sans-serif" font-size="9" fill="#64748b">alice.s@university.ac.id</text>
+        <rect x="200" y="77" width="45" height="18" rx="4" fill="#06b6d4" opacity="0.2"/>
+        <text x="222" y="89" font-family="Arial, sans-serif" font-size="8" font-weight="600" fill="#06b6d4" text-anchor="middle">Admin</text>
+        
+        <!-- Card 3 -->
+        <rect y="124" width="254" height="55" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <circle cx="20" cy="151" r="16" fill="#f59e0b"/>
+        <text x="20" y="156" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#ffffff" text-anchor="middle">BJ</text>
+        <text x="45" y="146" font-family="Arial, sans-serif" font-size="11" font-weight="600" fill="#0f172a">Bob Johnson</text>
+        <text x="45" y="159" font-family="Arial, sans-serif" font-size="9" fill="#64748b">bob.j@university.ac.id</text>
+        <rect x="195" y="139" width="52" height="18" rx="4" fill="#8b5cf6" opacity="0.2"/>
+        <text x="221" y="151" font-family="Arial, sans-serif" font-size="8" font-weight="600" fill="#8b5cf6" text-anchor="middle">Verificator</text>
+        
+        <!-- Card 4 -->
+        <rect y="186" width="254" height="55" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <circle cx="20" cy="213" r="16" fill="#ec4899"/>
+        <text x="20" y="218" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#ffffff" text-anchor="middle">CD</text>
+        <text x="45" y="208" font-family="Arial, sans-serif" font-size="11" font-weight="600" fill="#0f172a">Carol Davis</text>
+        <text x="45" y="221" font-family="Arial, sans-serif" font-size="9" fill="#64748b">carol.d@university.ac.id</text>
+        <rect x="200" y="201" width="45" height="18" rx="4" fill="#22c55e" opacity="0.2"/>
+        <text x="222" y="213" font-family="Arial, sans-serif" font-size="8" font-weight="600" fill="#22c55e" text-anchor="middle">Lecturer</text>
+      </g>
+      
+      <!-- Action buttons -->
+      <g transform="translate(15, 345)">
+        <rect width="122" height="30" rx="6" fill="#06b6d4"/>
+        <text x="61" y="20" font-family="Arial, sans-serif" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">+ Create Account</text>
+        
+        <rect x="132" width="122" height="30" rx="6" fill="#8b5cf6"/>
+        <text x="193" y="20" font-family="Arial, sans-serif" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">📥 Bulk Import</text>
+      </g>
+    </g>
+  </g>
+  
+  <!-- Floating notification cards -->
+  <g transform="translate(50, 500)" filter="url(#cardShadow)">
+    <rect width="200" height="60" rx="10" fill="#ffffff"/>
+    <rect x="8" y="8" width="4" height="44" rx="2" fill="#22c55e"/>
+    <text x="20" y="25" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#0f172a">✓ Tests Passing</text>
+    <text x="20" y="42" font-family="Arial, sans-serif" font-size="9" fill="#64748b">40 tests • 0 errors</text>
+    <text x="180" y="52" font-family="Arial, sans-serif" font-size="20" fill="#22c55e">✓</text>
+  </g>
+  
+  <g transform="translate(270, 510)" filter="url(#cardShadow)">
+    <rect width="180" height="60" rx="10" fill="#ffffff"/>
+    <rect x="8" y="8" width="4" height="44" rx="2" fill="#06b6d4"/>
+    <text x="20" y="25" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#0f172a">📱 Responsive</text>
+    <text x="20" y="42" font-family="Arial, sans-serif" font-size="9" fill="#64748b">Mobile-ready UI</text>
+    <text x="150" y="35" font-family="Arial, sans-serif" font-size="24" fill="#06b6d4">📱</text>
+  </g>
+  
+  <!-- Branding -->
+  <g transform="translate(50, 30)">
+    <rect width="10" height="60" rx="5" fill="url(#accent1)"/>
+    <text x="25" y="35" font-family="Arial, sans-serif" font-size="36" font-weight="bold" fill="#ffffff">SIMUTU</text>
+    <text x="25" y="55" font-family="Arial, sans-serif" font-size="14" fill="#e0f2fe">Quality Assurance • Real-time Analytics • RBAC</text>
+  </g>
+  
+  <!-- Tech badges floating -->
+  <g transform="translate(850, 480)">
+    <rect width="70" height="24" rx="12" fill="#ffffff" opacity="0.9"/>
+    <text x="35" y="16" font-family="monospace" font-size="10" fill="#0891b2" text-anchor="middle" font-weight="600">React</text>
+  </g>
+  
+  <g transform="translate(930, 490)">
+    <rect width="90" height="24" rx="12" fill="#ffffff" opacity="0.9"/>
+    <text x="45" y="16" font-family="monospace" font-size="10" fill="#1e3a8a" text-anchor="middle" font-weight="600">TypeScript</text>
+  </g>
+  
+  <g transform="translate(1030, 485)">
+    <rect width="60" height="24" rx="12" fill="#ffffff" opacity="0.9"/>
+    <text x="30" y="16" font-family="monospace" font-size="10" fill="#8b5cf6" text-anchor="middle" font-weight="600">Zod</text>
+  </g>
+  
+  <g transform="translate(1100, 495)">
+    <rect width="70" height="24" rx="12" fill="#ffffff" opacity="0.9"/>
+    <text x="35" y="16" font-family="monospace" font-size="10" fill="#22c55e" text-anchor="middle" font-weight="600">Vite</text>
+  </g>
+</svg>

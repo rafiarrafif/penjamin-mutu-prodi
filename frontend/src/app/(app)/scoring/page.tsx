@@ -1,39 +1,41 @@
 'use client'
 
 import { Suspense, lazy, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Download } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { ScoringTrendChart } from '@/components/scoring/ScoringTrendChart'
-import { exportCsvRows } from '@/lib/api/download'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { PageHeaderAction } from '@/components/shared/PageHeaderAction'
+import { RefreshButton } from '@/components/shared/RefreshButton'
 import { SegmentedTabs } from '@/components/shared/SegmentedTabs'
 import { TableSkeleton } from '@/components/shared/Skeleton'
-import { StatusBadge } from '@/components/shared/StatusBadge'
 import { DangerBanner } from '@/components/ui/alert-banner'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
-import {
-  usePeriodsQuery,
-  useRequirementsQuery,
-} from '@/features/documents/use-documents'
+import { useRequirementsQuery } from '@/features/documents/use-documents'
+import { useProgramsQuery } from '@/features/programs/use-programs'
 import {
   useAbortScoringMutation,
+  useCalculateScoringMutation,
   useDeleteScoringMethodMutation,
+  useScoringFailureLogsQuery,
   useScoringMethodsQuery,
   useScoringResultsQuery,
+  useScoringResultsV2Query,
 } from '@/features/scoring/use-scoring'
 import {
-  canManageScoringMethods,
-  canTriggerScoring,
+  canCrudMasterData,
+  canInputManualScore,
   formatRoleLabel,
 } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
-import { useMyDepartmentScopeQuery } from '@/features/session/use-my-scope'
 import { ApiError } from '@/lib/api/errors'
 import type { ScoringMethod, ScoringResult } from '@/lib/api/schemas/scoring'
+import {
+  formatScoringTarget,
+  getSavedTargetUnit,
+} from '@/lib/scoring/target-unit'
 
 const LazyScoringMethodModal = lazy(
   () => import('@/components/scoring/ScoringMethodModal'),
@@ -41,31 +43,28 @@ const LazyScoringMethodModal = lazy(
 const LazyCalculateScoringModal = lazy(
   () => import('@/components/scoring/CalculateScoringModal'),
 )
-const LazySubmissionDataModal = lazy(
-  () => import('@/components/scoring/SubmissionDataModal'),
+const LazyManualScoringModal = lazy(
+  () => import('@/components/scoring/ManualScoringModal'),
+)
+const LazyScoringThreadPanel = lazy(
+  () => import('@/components/scoring/ScoringThreadPanel'),
 )
 
 type ScoringTab = 'methods' | 'results'
 
-function statusLabel(status: string): string {
-  if (status === 'complete') return 'Selesai'
-  if (status === 'loading') return 'Berjalan'
-  if (status === 'failed') return 'Gagal'
-  return status
-}
-
-function statusClass(status: string): string {
-  if (status === 'complete') return 'bg-success-soft border-success-border text-success-text'
-  if (status === 'failed') return 'bg-danger-soft border-danger-border text-danger-text'
-  return 'bg-surface-tinted border-border-tinted text-brand-teal'
-}
-
 export default function ScoringPage() {
   const { role } = useSession()
-  const canManage = canManageScoringMethods(role)
-  const canTrigger = canTriggerScoring(role)
-  const isLecturer = (role ?? '').toLowerCase() === 'lecturer'
-  const scopeQuery = useMyDepartmentScopeQuery()
+  const canManage = canCrudMasterData(role)
+  const canManual = canInputManualScore(role)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const filterProgramId = searchParams.get('program_id') ?? ''
+
+  const setFilterProgramId = (val: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (val) next.set('program_id', val)
+    else next.delete('program_id')
+    setSearchParams(next, { replace: true })
+  }
 
   const [tab, setTab] = useState<ScoringTab>('methods')
   const [filterReqId, setFilterReqId] = useState('')
@@ -73,64 +72,89 @@ export default function ScoringPage() {
   const [editingMethod, setEditingMethod] = useState<ScoringMethod | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ScoringMethod | null>(null)
   const [calcModalOpen, setCalcModalOpen] = useState(false)
-  const [filterResultReqId, setFilterResultReqId] = useState('')
-  const [filterResultMethodId, setFilterResultMethodId] = useState('')
-  const [filterResultPeriodId, setFilterResultPeriodId] = useState('')
-  const [inspectTarget, setInspectTarget] = useState<ScoringResult | null>(null)
+  const [manualTarget, setManualTarget] = useState<ScoringResult | null>(null)
+  const [threadResultId, setThreadResultId] = useState<string | null>(null)
 
   const reqsQuery = useRequirementsQuery()
-  const periodsQuery = usePeriodsQuery()
+  const programsQuery = useProgramsQuery()
   const methodsQuery = useScoringMethodsQuery(filterReqId || undefined)
   const resultsQuery = useScoringResultsQuery()
+  const v2ResultsQuery = useScoringResultsV2Query({
+    ...(filterProgramId ? { program_id: filterProgramId } : {}),
+  })
+  const failureLogsQuery = useScoringFailureLogsQuery(tab === 'results')
+
+  const programs = useMemo(() => programsQuery.data ?? [], [programsQuery.data])
+  const programMap = useMemo(
+    () => new Map(programs.map((p) => [p.id, p])),
+    [programs],
+  )
+  const mergedResults = useMemo(() => {
+    const base = resultsQuery.data ?? []
+    const v2 = v2ResultsQuery.data ?? []
+    const byId = new Map<string, ScoringResult>()
+    for (const r of base) {
+      if (filterProgramId && r.program_id && r.program_id !== filterProgramId) {
+        continue
+      }
+      const key =
+        r.id ||
+        `${r.scoring_method_id || r.scoringMethodId}-${r.submission_id || r.submissionId}`
+      byId.set(key, r)
+    }
+    for (const r of v2) {
+      const key =
+        r.id ||
+        `${r.scoring_method_id || r.scoringMethodId}-${r.submission_id || r.submissionId}`
+      byId.set(key, r)
+    }
+    return Array.from(byId.values())
+  }, [resultsQuery.data, v2ResultsQuery.data, filterProgramId])
+
+  const lv2Aggregate = useMemo(() => {
+    const byMethod = new Map<string, { sum: number; count: number }>()
+    for (const r of mergedResults) {
+      const mId = r.scoring_method_id || r.scoringMethodId || ''
+      const val = r.final_score ?? r.score
+      if (!mId || typeof val !== 'number') continue
+      const entry = byMethod.get(mId) ?? { sum: 0, count: 0 }
+      entry.sum += val
+      entry.count += 1
+      byMethod.set(mId, entry)
+    }
+    return Array.from(byMethod.entries()).map(([methodId, { sum, count }]) => ({
+      methodId,
+      avg: count > 0 ? sum / count : 0,
+      count,
+    }))
+  }, [mergedResults])
 
   const deleteMut = useDeleteScoringMethodMutation()
   const abortMut = useAbortScoringMutation()
+  const calculateMut = useCalculateScoringMutation()
+  const failureLogMap = failureLogsQuery.data ?? {}
 
   const requirements = reqsQuery.data ?? []
-  const periods = periodsQuery.data ?? []
-  const periodMap = useMemo(
-    () => new Map(periods.map((p) => [p.id, `${p.label} (${p.year})`])),
-    [periods],
-  )
-  const reqMap = useMemo(
+  const reqNameMap = useMemo(
     () => new Map(requirements.map((r) => [r.id, r.name])),
     [requirements],
   )
-
-  const filteredResults = useMemo(() => {
-    return (resultsQuery.data ?? []).filter((r) => {
-      if (
-        filterResultReqId &&
-        r.submission?.data_requirement_id !== filterResultReqId
-      ) {
-        return false
-      }
-      if (filterResultMethodId && r.scoring_method_id !== filterResultMethodId) {
-        return false
-      }
-      const pId = r.period_id || r.submission?.period_id || ''
-      if (filterResultPeriodId && pId !== filterResultPeriodId) {
-        return false
-      }
-      return true
-    })
-  }, [
-    resultsQuery.data,
-    filterResultReqId,
-    filterResultMethodId,
-    filterResultPeriodId,
-  ])
+  const methodNameMap = useMemo(
+    () => new Map((methodsQuery.data ?? []).map((m) => [m.id, m.name])),
+    [methodsQuery.data],
+  )
 
   const methodColumns: DataTableColumn<ScoringMethod>[] = [
     {
       key: 'name',
       header: 'Nama Metode',
-      sortValue: (m) => m.name.toLowerCase(),
       render: (m) => (
         <div>
           <div className="font-bold text-ink-primary">{m.name}</div>
           {m.description && (
-            <div className="mt-0.5 text-[11px] text-ink-muted">{m.description}</div>
+            <div className="mt-0.5 text-[11px] text-ink-muted">
+              {m.description}
+            </div>
           )}
         </div>
       ),
@@ -138,18 +162,15 @@ export default function ScoringPage() {
     {
       key: 'objective',
       header: 'Kebutuhan Data',
-      render: (m) => (
-        <span className="text-[12px] text-ink-secondary">
-          {/* T02: pakai objective_requirement_name langsung dari respons */}
-          {m.objective_requirement_name ||
-            requirements.find(
-              (r) =>
-                r.id === (m.data_requirements_objective),
-            )?.name ||
-            m.data_requirements_objective ||
-            '—'}
-        </span>
-      ),
+      render: (m) => {
+        const reqId =
+          m.data_requirements_objective || m.dataRequirementsObjective || ''
+        return (
+          <span className="text-[12px] text-ink-secondary">
+            {reqNameMap.get(reqId) ?? reqId}
+          </span>
+        )
+      },
     },
     {
       key: 'formula',
@@ -163,13 +184,18 @@ export default function ScoringPage() {
     {
       key: 'success_rate',
       header: 'Target',
-      render: (m) => (
-        <span className="tabular-nums text-[12px] text-ink-secondary">
-          {m.success_rate !== null && m.success_rate !== undefined
-            ? `${m.success_rate}%`
-            : '—'}
-        </span>
-      ),
+      render: (m) => {
+        const rate = m.success_rate ?? m.successRate
+        const reqId =
+          m.data_requirements_objective || m.dataRequirementsObjective || ''
+        const unit =
+          m.target_unit ?? getSavedTargetUnit(m.id, `${reqId}::${m.name}`)
+        return (
+          <span className="tabular-nums text-[12px] text-ink-secondary">
+            {formatScoringTarget(rate, unit)}
+          </span>
+        )
+      },
     },
     ...(canManage
       ? [
@@ -207,95 +233,167 @@ export default function ScoringPage() {
     {
       key: 'method',
       header: 'Metode Scoring',
-      render: (r) => (
-        <div>
-          <div className="font-semibold text-ink-primary">
-            {/* T07: pakai embed method.name dari respons */}
-            {r.method?.name ??
-              methodsQuery.data?.find((m) => m.id === r.scoring_method_id)?.name ??
-              r.scoring_method_id}
-          </div>
-          {r.method?.success_rate != null && (
-            <div className="text-[11px] text-ink-muted">
-              Target: {r.method.success_rate}%
-            </div>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: 'requirement',
-      header: 'Kebutuhan Data & Periode',
       render: (r) => {
-        const sub = r.submission
-        if (!sub) return <span className="text-ink-muted">—</span>
-        const req = requirements.find((x) => x.id === sub.data_requirement_id)
-        const pId =
-          (typeof r.period_id === 'string' && r.period_id) ||
-          sub.period_id ||
-          ''
-        const periodLabel = pId ? periodMap.get(pId) : undefined
+        const id = r.scoring_method_id || r.scoringMethodId || ''
         return (
-          <div>
-            <div className="text-[12px] font-semibold text-ink-secondary">
-              {req?.name ?? sub.data_requirement_id.slice(0, 8) + '…'}
-            </div>
-            <div className="text-[11px] text-ink-muted">
-              {periodLabel ? `Periode: ${periodLabel}` : `Submission: ${sub.id.slice(0, 8)}…`}
-            </div>
-          </div>
+          <span className="font-semibold text-ink-primary">
+            {methodNameMap.get(id) ?? id}
+          </span>
         )
       },
     },
     {
-      key: 'status',
-      header: 'Status',
+      key: 'submission',
+      header: 'Submission ID',
       render: (r) => (
-        <span
-          className={`inline-flex rounded-[4px] border px-2 py-0.5 text-[11px] font-bold ${statusClass(r.status)}`}
-        >
-          {statusLabel(r.status)}
+        <span className="font-mono text-[11.5px] text-ink-muted">
+          {r.submission_id || r.submissionId || '—'}
         </span>
       ),
     },
     {
-      key: 'result',
-      header: 'Hasil',
-      render: (r) => (
-        <span className="font-bold tabular-nums text-ink-primary">
-          {r.result != null ? r.result : '—'}
-        </span>
-      ),
+      key: 'status',
+      header: 'Status',
+      render: (r) => {
+        const status = String(r.status || '').toLowerCase()
+        const pillClass =
+          status === 'failed'
+            ? 'border border-danger-border bg-danger-soft text-danger-text'
+            : status === 'loading'
+              ? 'border border-amber-300 bg-amber-50 text-amber-800'
+              : 'bg-surface-tinted text-brand-teal'
+        return (
+          <span
+            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${pillClass}`}
+          >
+            {r.status}
+          </span>
+        )
+      },
+    },
+    {
+      key: 'score',
+      header: 'Hasil / Skor',
+      render: (r) => {
+        const finalVal = r.final_score ?? r.score
+        const autoVal = r.auto_score
+        const methodId = r.scoring_method_id || r.scoringMethodId || ''
+        const subId = r.submission_id || r.submissionId || ''
+        const logKey = `${subId}:${methodId}`
+        const failureReason =
+          r.status === 'failed'
+            ? r.error_message ||
+              failureLogMap[logKey] ||
+              'Kalkulasi gagal: pastikan file submission berformat CSV valid, template kolom requirement sudah terisi, dan nama kolom cocok dengan formula.'
+            : null
+        return (
+          <div className="flex flex-col gap-0.5">
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold tabular-nums text-ink-primary">
+                {finalVal !== null && finalVal !== undefined
+                  ? finalVal
+                  : r.result !== undefined && r.result !== null
+                    ? String(r.result)
+                    : '—'}
+              </span>
+              {r.source && (
+                <Badge variant="outline" className="text-[10px]">
+                  {r.source}
+                </Badge>
+              )}
+              {r.is_provisional && (
+                <Badge variant="secondary" className="text-[10px]">
+                  Provisional
+                </Badge>
+              )}
+            </div>
+            {failureReason && (
+              <div className="max-w-md space-y-0.5 text-[11px] leading-snug text-danger-text">
+                <div>{failureReason}</div>
+                {(failureReason.includes('header mismatch') ||
+                  failureReason.includes('cells, found 1')) && (
+                  <div className="text-[10.5px] text-ink-muted">
+                    Catatan: File yang sudah tersimpan di server masih memakai pemisah{' '}
+                    <code>;</code>. Gunakan tombol <strong>Unggah Ulang CSV</strong>{' '}
+                    untuk mengirim file baru (otomatis dikonversi ke <code>,</code>).
+                  </div>
+                )}
+              </div>
+            )}
+            {autoVal !== null &&
+              autoVal !== undefined &&
+              autoVal !== finalVal && (
+                <span className="text-[11px] text-ink-muted">
+                  Skor Otomatis: {autoVal}
+                </span>
+              )}
+            {(r.description || r.manual_reason) && (
+              <span className="text-[11px] text-[#3A4752]">
+                {r.description || r.manual_reason}
+              </span>
+            )}
+            {(r.program_study_id || r.program_id) && (
+              <span className="font-mono text-[10.5px] text-brand-teal">
+                {r.program_code ||
+                  programMap.get(r.program_study_id || r.program_id || '')
+                    ?.code ||
+                  r.program_study_id ||
+                  r.program_id}
+              </span>
+            )}
+          </div>
+        )
+      },
     },
     {
       key: 'actions',
       header: 'Aksi',
       align: 'right',
       render: (r) => {
-        const methodId = r.scoring_method_id
-        const subId = r.submission_id
-        const reqId = r.submission?.data_requirement_id ?? ''
-        const lecturerAllowed =
-          !isLecturer ||
-          (scopeQuery.data?.connectedRequirementIds ?? []).includes(reqId)
-        const showAbort =
-          canTrigger &&
-          lecturerAllowed &&
-          r.status === 'loading' &&
-          Boolean(methodId) &&
-          Boolean(subId)
+        const methodId = r.scoring_method_id || r.scoringMethodId || ''
+        const subId = r.submission_id || r.submissionId || ''
+        const rowId = r.id || `${methodId}-${subId}`
         return (
           <div className="inline-flex items-center gap-1.5">
-            {subId && (
+            {canManual && (
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => setInspectTarget(r)}
+                onClick={() => setManualTarget(r)}
               >
-                Lihat Data
+                Skor Manual
               </Button>
             )}
-            {showAbort && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setThreadResultId(rowId)}
+            >
+              Komentar &amp; Riwayat
+            </Button>
+            {r.status === 'failed' && methodId && subId && (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  isLoading={calculateMut.isPending}
+                  onClick={() =>
+                    void calculateMut.mutateAsync({
+                      scoring_method_id: methodId,
+                      submission_id: subId,
+                    })
+                  }
+                >
+                  Hitung Ulang
+                </Button>
+                <Link to="/submissions/new">
+                  <Button size="sm" variant="ghost">
+                    Unggah Ulang CSV
+                  </Button>
+                </Link>
+              </>
+            )}
+            {r.status === 'loading' && methodId && subId && (
               <Button
                 size="sm"
                 variant="danger-outline"
@@ -326,19 +424,17 @@ export default function ScoringPage() {
         description="Kelola formula metode penilaian dan pantau hasil kalkulasi skor submission."
         actions={
           tab === 'results' ? (
-            canTrigger ? (
-              <PageHeaderAction
-                label="Hitung Skor"
-                onClick={() => setCalcModalOpen(true)}
-              />
-            ) : undefined
-          ) : canManage ? (
+            <PageHeaderAction
+              label="Hitung Skor"
+              onClick={() => setCalcModalOpen(true)}
+            />
+          ) : (
             <Link to="/master/requirements">
               <Button variant="outline">
                 Tambah Metode via Kebutuhan Data &rarr;
               </Button>
             </Link>
-          ) : undefined
+          )
         }
       />
 
@@ -358,20 +454,42 @@ export default function ScoringPage() {
           ]}
         />
 
-        {tab === 'methods' && (
-          <div className="w-full sm:w-72">
-            <SelectField
-              label="Filter Kebutuhan Data"
-              placeholder="Semua Kebutuhan Data"
-              value={filterReqId}
-              onChange={(e) => setFilterReqId(e.target.value)}
-              options={requirements.map((r) => ({
-                value: r.id,
-                label: r.name,
-              }))}
-            />
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === 'methods' && (
+            <div className="w-full sm:w-72">
+              <SelectField
+                label="Filter Kebutuhan Data"
+                placeholder="Semua Kebutuhan Data"
+                value={filterReqId}
+                onChange={(e) => setFilterReqId(e.target.value)}
+                options={requirements.map((r) => ({
+                  value: r.id,
+                  label: r.name,
+                }))}
+              />
+            </div>
+          )}
+          <RefreshButton
+            label={tab === 'methods' ? 'Muat Ulang Metode' : 'Muat Ulang Hasil'}
+            isRefreshing={
+              tab === 'methods'
+                ? methodsQuery.isFetching
+                : resultsQuery.isFetching ||
+                  v2ResultsQuery.isFetching ||
+                  failureLogsQuery.isFetching
+            }
+            onRefresh={() => {
+              if (tab === 'methods') {
+                return methodsQuery.refetch()
+              }
+              return Promise.all([
+                resultsQuery.refetch(),
+                v2ResultsQuery.refetch(),
+                failureLogsQuery.refetch(),
+              ])
+            }}
+          />
+        </div>
       </div>
 
       {activeError && (
@@ -396,11 +514,6 @@ export default function ScoringPage() {
             columns={methodColumns}
             data={methodsQuery.data ?? []}
             getRowKey={(m) => m.id}
-            searchPlaceholder="Cari nama metode atau kebutuhan data"
-            searchFilter={(m, q) =>
-              m.name.toLowerCase().includes(q) ||
-              (m.objective_requirement_name ?? '').toLowerCase().includes(q)
-            }
             emptyTitle="Belum ada metode scoring"
             emptyDescription="Buka Detail Kebutuhan Data pada menu Master Kebutuhan Data untuk menambahkan metode scoring."
           />
@@ -408,201 +521,42 @@ export default function ScoringPage() {
       ) : resultsQuery.isLoading ? (
         <TableSkeleton rows={5} />
       ) : (
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <SelectField
-              label="Filter Kebutuhan Data"
-              placeholder="Semua Kebutuhan Data"
-              value={filterResultReqId}
-              onChange={(e) => setFilterResultReqId(e.target.value)}
-              options={requirements.map((r) => ({
-                value: r.id,
-                label: r.name,
-              }))}
-            />
-            <SelectField
-              label="Filter Metode Scoring"
-              placeholder="Semua Metode"
-              value={filterResultMethodId}
-              onChange={(e) => setFilterResultMethodId(e.target.value)}
-              options={(methodsQuery.data ?? []).map((m) => ({
-                value: m.id,
-                label: m.name,
-              }))}
-            />
-            <SelectField
-              label="Filter Periode / Angkatan"
-              placeholder="Semua Periode"
-              value={filterResultPeriodId}
-              onChange={(e) => setFilterResultPeriodId(e.target.value)}
-              options={periods.map((p) => ({
-                value: p.id,
-                label: `${p.label} (${p.year})`,
-              }))}
-            />
-          </div>
-
-          {filteredResults.length > 0 && (
-            <div className="rounded-[8px] border border-border-default bg-surface p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="text-[13px] font-bold text-ink-primary">
-                    Perbandingan Hasil Antar Periode ({filteredResults.length})
-                  </div>
-                  <div className="text-[11.5px] text-ink-muted">
-                    Bandingkan skor antar periode/angkatan dan klik &ldquo;Lihat Data&rdquo; untuk memeriksa isi tabel submission.
-                  </div>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    exportCsvRows(
-                      `hasil-scoring-${new Date().toISOString().slice(0, 10)}.csv`,
-                      [
-                        'Periode',
-                        'Kebutuhan Data',
-                        'Metode',
-                        'Target (%)',
-                        'Status',
-                        'Hasil',
-                        'Submission ID',
-                      ],
-                      filteredResults.map((r) => {
-                        const pId =
-                          (typeof r.period_id === 'string' && r.period_id) ||
-                          r.submission?.period_id ||
-                          ''
-                        const pLabel = pId ? periodMap.get(pId) ?? pId : '-'
-                        const mName =
-                          r.method?.name ??
-                          methodsQuery.data?.find(
-                            (m) => m.id === r.scoring_method_id,
-                          )?.name ??
-                          r.scoring_method_id
-                        const rName = r.submission?.data_requirement_id
-                          ? reqMap.get(r.submission.data_requirement_id) ??
-                            r.submission.data_requirement_id
-                          : '-'
-                        return [
-                          pLabel,
-                          rName,
-                          mName,
-                          r.method?.success_rate ?? '',
-                          statusLabel(r.status),
-                          r.result ?? '',
-                          r.submission_id,
-                        ]
-                      }),
-                    )
-                  }}
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Ekspor Hasil (CSV)</span>
-                </Button>
-              </div>
-              <ScoringTrendChart
-                points={filteredResults
-                  .map((r) => {
-                    const num =
-                      r.result !== null && r.result !== undefined
-                        ? Number(r.result)
-                        : Number.NaN
-                    if (!Number.isFinite(num)) return null
-                    const pId =
-                      (typeof r.period_id === 'string' && r.period_id) ||
-                      r.submission?.period_id ||
-                      ''
-                    const pLabel = pId ? periodMap.get(pId) : undefined
-                    const mName =
-                      r.method?.name ??
-                      methodsQuery.data?.find(
-                        (m) => m.id === r.scoring_method_id,
-                      )?.name ??
-                      'Metode'
-                    const targetNum =
-                      r.method?.success_rate != null
-                        ? Number(r.method.success_rate)
-                        : Number.NaN
-                    return {
-                      key: `${r.scoring_method_id}-${r.submission_id}`,
-                      label: pLabel ?? r.submission_id.slice(0, 8),
-                      subLabel: mName,
-                      value: num,
-                      target: Number.isFinite(targetNum) ? targetNum : null,
-                    }
-                  })
-                  .filter((pt): pt is NonNullable<typeof pt> => pt !== null)
-                  .slice(0, 12)}
-              />
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredResults.slice(0, 12).map((r) => {
-                  const pId =
-                    (typeof r.period_id === 'string' && r.period_id) ||
-                    r.submission?.period_id ||
-                    ''
-                  const pLabel = pId ? periodMap.get(pId) : undefined
-                  const mName =
-                    r.method?.name ??
-                    methodsQuery.data?.find((m) => m.id === r.scoring_method_id)
-                      ?.name ??
-                    'Metode'
-                  const rName = r.submission?.data_requirement_id
-                    ? reqMap.get(r.submission.data_requirement_id)
-                    : undefined
-                  return (
-                    <div
-                      key={`cmp-${r.scoring_method_id}-${r.submission_id}`}
-                      className="flex flex-col justify-between gap-2 rounded-[8px] border border-[#DCE7EF] bg-surface-tinted px-3.5 py-3"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="truncate text-[11px] font-bold uppercase tracking-[0.04em] text-brand-teal">
-                            {pLabel ?? 'Periode'}
-                          </div>
-                          <div className="truncate text-[13px] font-bold text-ink-primary">
-                            {mName}
-                          </div>
-                          {rName && (
-                            <div className="truncate text-[11px] text-ink-muted">
-                              {rName}
-                            </div>
-                          )}
-                        </div>
-                        <span
-                          className={`inline-flex shrink-0 rounded-[4px] border px-2 py-0.5 text-[10.5px] font-bold ${statusClass(r.status)}`}
-                        >
-                          {statusLabel(r.status)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 border-t border-[#DCE7EF] pt-2">
-                        <div className="text-[18px] font-extrabold tabular-nums text-brand-deep">
-                          {r.result != null ? r.result : '—'}
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setInspectTarget(r)}
-                        >
-                          Lihat Data
-                        </Button>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#DCE7EF] bg-[#F8FBFD] px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <span className="text-[12px] font-semibold text-[#1E252B]">
+                Filter Program Studi:
+              </span>
+              <select
+                aria-label="Filter Program Studi Skor"
+                className="h-8 rounded-[6px] border border-input bg-white px-2.5 text-[12px]"
+                value={filterProgramId}
+                onChange={(e) => setFilterProgramId(e.target.value)}
+              >
+                <option value="">Semua Prodi (Agregat Lv2)</option>
+                {programs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} — {p.name}
+                  </option>
+                ))}
+              </select>
             </div>
-          )}
+            {lv2Aggregate.length > 0 && (
+              <div className="text-[12px] text-ink-muted">
+                Agregat Lv2 aktif:{' '}
+                <strong className="text-[#1E252B]">
+                  {lv2Aggregate.length} indikator
+                </strong>
+              </div>
+            )}
+          </div>
 
           <DataTable
             columns={resultColumns}
-            data={filteredResults}
-            getRowKey={(r) => `${r.scoring_method_id}-${r.submission_id}`}
-            searchPlaceholder="Cari nama metode atau submission"
-            searchFilter={(r, q) =>
-              (r.method?.name ?? '').toLowerCase().includes(q) ||
-              r.submission_id.toLowerCase().includes(q) ||
-              r.status.toLowerCase().includes(q)
+            data={mergedResults}
+            getRowKey={(r) =>
+              r.id ||
+              `${r.scoring_method_id || r.scoringMethodId || 'm'}-${r.submission_id || r.submissionId || 's'}`
             }
             emptyTitle="Belum ada hasil kalkulasi"
             emptyDescription="Klik tombol + Hitung Skor di pojok kanan atas untuk memulai kalkulasi."
@@ -648,32 +602,45 @@ export default function ScoringPage() {
         </Suspense>
       )}
 
-      {inspectTarget && (
+      {manualTarget && (
         <Suspense fallback={null}>
-          <LazySubmissionDataModal
-            isOpen={Boolean(inspectTarget)}
-            submissionId={inspectTarget.submission_id}
-            methodName={
-              inspectTarget.method?.name ??
-              methodsQuery.data?.find(
-                (m) => m.id === inspectTarget.scoring_method_id,
-              )?.name
+          <LazyManualScoringModal
+            open={Boolean(manualTarget)}
+            onClose={() => setManualTarget(null)}
+            resultId={manualTarget.id}
+            programId={
+              manualTarget.program_id ||
+              filterProgramId ||
+              programs[0]?.id ||
+              '11111111-1111-4111-8111-111111111101'
             }
-            requirementName={
-              inspectTarget.submission?.data_requirement_id
-                ? reqMap.get(inspectTarget.submission.data_requirement_id)
-                : undefined
+            scoringMethodId={
+              manualTarget.scoring_method_id ||
+              manualTarget.scoringMethodId ||
+              ''
             }
-            periodLabel={(() => {
-              const pId =
-                (typeof inspectTarget.period_id === 'string' &&
-                  inspectTarget.period_id) ||
-                inspectTarget.submission?.period_id ||
-                ''
-              return pId ? periodMap.get(pId) : undefined
-            })()}
-            resultValue={inspectTarget.result}
-            onClose={() => setInspectTarget(null)}
+            periodId={manualTarget.period_id ?? undefined}
+            dataSubmissionId={
+              manualTarget.submission_id || manualTarget.submissionId
+            }
+            currentAutoScore={manualTarget.auto_score ?? manualTarget.score}
+            currentFinalScore={
+              manualTarget.final_score ??
+              manualTarget.score ??
+              (manualTarget.result !== undefined && manualTarget.result !== null
+                ? String(manualTarget.result)
+                : null)
+            }
+            isProvisional={manualTarget.is_provisional}
+          />
+        </Suspense>
+      )}
+
+      {threadResultId && (
+        <Suspense fallback={null}>
+          <LazyScoringThreadPanel
+            resultId={threadResultId}
+            onClose={() => setThreadResultId(null)}
           />
         </Suspense>
       )}

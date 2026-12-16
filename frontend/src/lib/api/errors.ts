@@ -88,6 +88,17 @@ export function formatApiFieldErrors(errors: ApiFieldError[]): string {
     .join(' | ')
 }
 
+export function formatApiError(error: unknown): string {
+  if (error instanceof ApiError) {
+    const fieldMsg = formatApiFieldErrors(error.errors)
+    return fieldMsg
+      ? `${error.description || error.title} (${fieldMsg})`
+      : error.description || error.title
+  }
+  if (error instanceof Error) return error.message
+  return 'Terjadi kesalahan pada server.'
+}
+
 export function mapFieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof ApiError)) return {}
   const map: Record<string, string> = {}

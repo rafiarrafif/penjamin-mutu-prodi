@@ -18,6 +18,7 @@ import {
   computePeriodEndDate,
   generatePeriodSeries,
   inferFrequencyMonths,
+  inferSemesterFromMonth,
 } from '@/lib/documents/frequency-presets'
 import {
   PeriodFormSchema,
@@ -115,6 +116,23 @@ export default function PeriodFormModal({
       })
     }
   }, [isOpen, autoEndDate, watchedStartDate, durationMonths, form])
+
+  useEffect(() => {
+    if (!isOpen || editing || !watchedStartDate) return
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(watchedStartDate.trim())
+    if (!m) return
+    const y = Number(m[1])
+    const monthNum = Number(m[2])
+    form.setValue('year', y, { shouldDirty: true })
+    if (durationMonths === 1) {
+      form.setValue('month', monthNum, { shouldDirty: true })
+    }
+    if (durationMonths === 6) {
+      form.setValue('semester', String(inferSemesterFromMonth(monthNum)) as '1' | '2', {
+        shouldDirty: true,
+      })
+    }
+  }, [isOpen, editing, watchedStartDate, durationMonths, form])
 
   useEffect(() => {
     if (!isOpen) return
@@ -274,6 +292,7 @@ export default function PeriodFormModal({
             label="Tahun"
             required
             type="number"
+            helperText="Otomatis dari Tanggal Mulai, bisa diubah"
             error={form.formState.errors.year?.message}
             {...form.register('year')}
           />
@@ -289,6 +308,7 @@ export default function PeriodFormModal({
           <SelectField
             label="Semester"
             placeholder="—"
+            helperText="Ganjil: Jul–Des, Genap: Jan–Jun"
             options={[
               { value: '1', label: 'Semester 1 (Ganjil)' },
               { value: '2', label: 'Semester 2 (Genap)' },

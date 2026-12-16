@@ -1,8 +1,10 @@
 export const ROLE_LEVEL: Record<string, number> = {
   lecturer: 0,
+  kaprodi: 1,
   verifier: 1,
   verificator: 1,
   admin: 2,
+  dekan: 3,
   director: 3,
 }
 
@@ -137,14 +139,58 @@ export function canEditOrDeleteAccountRow(
   actorRole?: string | null,
   targetRole?: string | null,
 ): boolean {
-  if (targetRole?.toLowerCase() === 'director') return false
+  const target = targetRole?.toLowerCase()
+  if (target === 'director' || target === 'dekan') return false
   return canManageAccounts(actorRole)
+}
+
+export function canCrudPrograms(role?: string | null): boolean {
+  return hasMinimumRole(role, 'admin')
+}
+
+export function canManageProgramMembers(role?: string | null): boolean {
+  return hasMinimumRole(role, 'admin')
+}
+
+export function canReviewInProgramScope(role?: string | null): boolean {
+  const r = role?.toLowerCase()
+  return r === 'kaprodi' || hasMinimumRole(role, 'admin')
+}
+
+export function canInputManualScore(
+  role?: string | null,
+  isPic = false,
+): boolean {
+  const r = role?.toLowerCase()
+  return (
+    isPic ||
+    r === 'verificator' ||
+    r === 'verifier' ||
+    hasMinimumRole(role, 'admin')
+  )
+}
+
+export function canFinalizeOrOverrideScore(role?: string | null): boolean {
+  return hasMinimumRole(role, 'admin')
+}
+
+export function canCommentOnScore(role?: string | null): boolean {
+  return getRoleLevel(role) >= 0
+}
+
+export function canSendCoverageReminder(role?: string | null): boolean {
+  const r = role?.toLowerCase()
+  return r === 'kaprodi' || hasMinimumRole(role, 'admin')
 }
 
 export function formatRoleLabel(role?: string | null): string {
   switch (role?.toLowerCase()) {
     case 'director':
       return 'Direktur'
+    case 'dekan':
+      return 'Dekan'
+    case 'kaprodi':
+      return 'Kaprodi'
     case 'admin':
       return 'Admin'
     case 'verificator':

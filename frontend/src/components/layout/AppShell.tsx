@@ -66,11 +66,13 @@ export function AppShell({
           badgeCount: holdCount > 0 ? holdCount : undefined,
         },
         { label: 'Departemen', href: '/departments', visible: isKnown },
+        { label: 'Monitoring Coverage', href: '/coverage', visible: isKnown },
       ],
     },
     {
       title: 'MASTER DOKUMEN',
       items: [
+        { label: 'Program Studi', href: '/programs', visible: isKnown },
         {
           label: 'Kategori Data',
           href: '/master/categories',

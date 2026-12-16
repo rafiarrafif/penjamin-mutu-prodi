@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { PageHeaderAction } from '@/components/shared/PageHeaderAction'
+import { RefreshButton } from '@/components/shared/RefreshButton'
 import { RoleGate } from '@/components/shared/RoleGate'
 import { Skeleton, TableSkeleton } from '@/components/shared/Skeleton'
 import { DangerBanner } from '@/components/ui/alert-banner'
@@ -33,6 +34,10 @@ import {
   getRequirementColumnType,
 } from '@/lib/api/schemas/document'
 import type { ScoringMethod } from '@/lib/api/schemas/scoring'
+import {
+  formatScoringTarget,
+  getSavedTargetUnit,
+} from '@/lib/scoring/target-unit'
 import { isValidMathSymbol, toValidColumnSymbol } from '@/lib/csv/csv-parser'
 
 const LazyRequirementColumnsModal = lazy(
@@ -321,16 +326,23 @@ export default function RequirementDetailPage() {
                   ini.
                 </CardDescription>
               </div>
-              {canManage && (
-                <PageHeaderAction
-                  label="Tambah Metode"
-                  size="sm"
-                  onClick={() => {
-                    setEditingMethod(null)
-                    setMethodModalOpen(true)
-                  }}
+              <div className="flex flex-wrap items-center gap-2">
+                <RefreshButton
+                  label="Muat Ulang Metode"
+                  isRefreshing={methodsQuery.isFetching}
+                  onRefresh={() => methodsQuery.refetch()}
                 />
-              )}
+                {canManage && (
+                  <PageHeaderAction
+                    label="Tambah Metode"
+                    size="sm"
+                    onClick={() => {
+                      setEditingMethod(null)
+                      setMethodModalOpen(true)
+                    }}
+                  />
+                )}
+              </div>
             </div>
 
             {methodsQuery.isLoading ? (
@@ -381,7 +393,14 @@ export default function RequirementDetailPage() {
                             </code>
                           </td>
                           <td className="px-4 py-2.5 tabular-nums text-ink-secondary">
-                            {rate !== null && rate !== undefined ? `${rate}%` : '—'}
+                            {formatScoringTarget(
+                              rate,
+                              m.target_unit ??
+                                getSavedTargetUnit(
+                                  m.id,
+                                  `${m.data_requirements_objective || id}::${m.name}`,
+                                ),
+                            )}
                           </td>
                           {canManage && (
                             <td className="px-4 py-2.5 text-right">

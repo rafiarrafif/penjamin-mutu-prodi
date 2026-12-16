@@ -31,6 +31,8 @@ const RequirementDetailPage = lazy(
 const PeriodsPage = lazy(() => import('./app/(app)/master/periods/page'))
 const FrequenciesPage = lazy(() => import('./app/(app)/master/frequencies/page'))
 const ScoringPage = lazy(() => import('./app/(app)/scoring/page'))
+const ProgramsPage = lazy(() => import('./app/(app)/programs/page'))
+const CoveragePage = lazy(() => import('./app/(app)/coverage/page'))
 const AccountsPage = lazy(() => import('./app/(app)/accounts/page'))
 const ProfilePage = lazy(() => import('./app/(app)/profile/page'))
 const NotificationsPage = lazy(() => import('./app/(app)/notifications/page'))
@@ -80,6 +82,8 @@ export function App() {
           <Route path="/master/periods" element={<PeriodsPage />} />
           <Route path="/master/frequencies" element={<FrequenciesPage />} />
           <Route path="/scoring" element={<ScoringPage />} />
+          <Route path="/programs" element={<ProgramsPage />} />
+          <Route path="/coverage" element={<CoveragePage />} />
           <Route path="/accounts" element={<AccountsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/notifications" element={<NotificationsPage />} />

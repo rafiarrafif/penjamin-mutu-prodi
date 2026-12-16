@@ -1,19 +1,27 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Calculator, CheckCircle2, FileSpreadsheet } from 'lucide-react'
+import { AlertTriangle, Calculator, CheckCircle2, Download, FileSpreadsheet } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { useRequirementColumnsQuery } from '@/features/documents/use-documents'
 import { useScoringMethodsQuery } from '@/features/scoring/use-scoring'
 import { getRequirementColumnName } from '@/lib/api/schemas/document'
 import {
+  analyzeCsvConversionNeeds,
   formatDelimiterLabel,
+  normalizeSubmissionCsvFile,
   parseCsvFile,
   validateCsvColumns,
   type CsvDelimiter,
   type ParsedCsvResult,
 } from '@/lib/csv/csv-parser'
+import { triggerBlobDownload } from '@/lib/api/download'
 import { evaluateScoringFormula } from '@/lib/scoring/formula-engine'
+import {
+  formatScoringTarget,
+  getSavedTargetUnit,
+} from '@/lib/scoring/target-unit'
 
 export interface CsvPreviewCardProps {
   file: File
@@ -62,6 +70,20 @@ export default function CsvPreviewCard({
     return validateCsvColumns(parsed.headers, expectedColumnNames)
   }, [parsed, expectedColumnNames])
 
+  const conversionInfo = useMemo(() => {
+    if (!parsed) return null
+    return analyzeCsvConversionNeeds(parsed, expectedColumnNames)
+  }, [parsed, expectedColumnNames])
+
+  async function handleDownloadNormalized() {
+    const normalized = await normalizeSubmissionCsvFile(
+      file,
+      expectedColumnNames,
+      manualDelimiter ?? undefined,
+    )
+    triggerBlobDownload(normalized, `normalized-${normalized.name}`)
+  }
+
   const scorePreviews = useMemo(() => {
     if (!parsed || !requirementId) return []
     const methods = (methodsQuery.data ?? []).filter(
@@ -72,6 +94,12 @@ export default function CsvPreviewCard({
       name: m.name,
       formula: m.formula,
       successRate: m.success_rate ?? null,
+      targetUnit:
+        m.target_unit ??
+        getSavedTargetUnit(
+          m.id,
+          `${m.data_requirements_objective || requirementId}::${m.name}`,
+        ),
       result: evaluateScoringFormula(m.formula, parsed.columnData),
     }))
   }, [parsed, requirementId, methodsQuery.data])
@@ -117,6 +145,41 @@ export default function CsvPreviewCard({
           <option value="|">Separator: {formatDelimiterLabel('|')}</option>
         </select>
       </div>
+
+      {conversionInfo?.needsConversion && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#BEE0F0] bg-[#EEF8FD] px-3 py-2 text-[11.5px] text-[#0E5A7A]">
+          <div>
+            <strong>Auto-Convert Aktif:</strong>{' '}
+            {conversionInfo.needsDelimiterConversion && (
+              <span>
+                Pemisah{' '}
+                <strong>
+                  {formatDelimiterLabel(conversionInfo.detectedDelimiter)}
+                </strong>{' '}
+                akan dikonversi ke <strong>Koma (,)</strong>
+                {conversionInfo.headerRenames.length > 0 ? ' · ' : '.'}
+              </span>
+            )}
+            {conversionInfo.headerRenames.length > 0 && (
+              <span>
+                {conversionInfo.headerRenames.length} header akan disesuaikan ke
+                format template (mis.{' '}
+                <code>{conversionInfo.headerRenames[0].from}</code> &rarr;{' '}
+                <code>{conversionInfo.headerRenames[0].to}</code>).
+              </span>
+            )}
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void handleDownloadNormalized()}
+          >
+            <Download className="mr-1 h-3 w-3" />
+            Unduh CSV Terkonversi
+          </Button>
+        </div>
+      )}
 
       {validation && expectedColumnNames.length > 0 && (
         <div
@@ -219,7 +282,7 @@ export default function CsvPreviewCard({
                   </span>
                   {sp.successRate !== null && sp.successRate !== undefined && (
                     <div className="text-[10.5px] text-ink-muted">
-                      Target: {sp.successRate}%
+                      Target: {formatScoringTarget(sp.successRate, sp.targetUnit)}
                     </div>
                   )}
                 </div>

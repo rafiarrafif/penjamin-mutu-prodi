@@ -9,6 +9,7 @@ export const ScoringMethodSchema = z
     formula: z.string(),
     success_rate: z.coerce.number().nullable().optional(),
     successRate: z.coerce.number().nullable().optional(),
+    target_unit: z.string().nullable().optional(),
     description: z.string().nullable().optional(),
     created_at: z.string().optional(),
     updated_at: z.string().optional(),
@@ -60,8 +61,8 @@ export const ScoringResultSchema = z
     source: ScoringSourceSchema.optional(),
     score: z.coerce.number().nullable().optional(),
     auto_score: z.coerce.number().nullable().optional(),
-    manual_score: z.coerce.number().nullable().optional(),
-    final_score: z.coerce.number().nullable().optional(),
+    manual_score: z.union([z.number(), z.string()]).nullable().optional(),
+    final_score: z.union([z.number(), z.string()]).nullable().optional(),
     manual_reason: z.string().nullable().optional(),
     scored_by_id: z.string().nullable().optional(),
     scored_at: z.string().nullable().optional(),
@@ -90,8 +91,9 @@ export const ScoringMethodFormSchema = z.object({
     .min(1, 'Formula wajib diisi.')
     .max(2000, 'Formula maksimal 2000 karakter.'),
   success_rate: z
-    .union([z.coerce.number().min(0).max(100), z.literal('')])
+    .union([z.coerce.number().min(0, 'Target minimal 0'), z.literal('')])
     .optional(),
+  target_unit: z.string().max(32).optional(),
   description: z
     .string()
     .max(255, 'Deskripsi maksimal 255 karakter.')
@@ -111,10 +113,11 @@ export type CalculateScoringFormValues = z.infer<
 >
 
 export const ManualScoreFormSchema = z.object({
-  manual_score: z.coerce
-    .number()
-    .min(0, 'Skor minimal 0')
-    .max(4, 'Skor maksimal 4'),
+  manual_score: z
+    .union([z.string(), z.number()])
+    .transform((v) => String(v).trim())
+    .refine((v) => v.length >= 1, 'Hasil / skor manual wajib diisi')
+    .refine((v) => v.length <= 255, 'Hasil / skor manual maksimal 255 karakter'),
   manual_reason: z
     .string()
     .trim()

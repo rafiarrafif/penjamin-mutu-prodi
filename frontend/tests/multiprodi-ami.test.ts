@@ -130,20 +130,27 @@ describe('Multi-Prodi Schemas & RBAC (Fase 1-3)', () => {
     ).toBe(false)
   })
 
-  it('rejects manual score without reason or outside 0..4', () => {
+  it('rejects empty manual score or missing reason, and allows free-form string scores', () => {
     expect(
       ManualScoreFormSchema.safeParse({
-        manual_score: 3.5,
+        manual_score: '3.5',
         manual_reason: '',
       }).success,
     ).toBe(false)
 
     expect(
       ManualScoreFormSchema.safeParse({
-        manual_score: 4.5,
-        manual_reason: 'Skor melebihi batas',
+        manual_score: '   ',
+        manual_reason: 'Skor kosong',
       }).success,
     ).toBe(false)
+
+    expect(
+      ManualScoreFormSchema.safeParse({
+        manual_score: 'Baik Sekali (85%)',
+        manual_reason: 'Sesuai verifikasi dokumen SK',
+      }).success,
+    ).toBe(true)
 
     expect(
       ManualScoreFormSchema.safeParse({

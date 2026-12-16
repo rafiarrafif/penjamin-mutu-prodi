@@ -1,10 +1,15 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { Suspense, lazy, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Lock } from 'lucide-react'
+
+const LazySubmissionDataModal = lazy(
+  () => import('@/components/scoring/SubmissionDataModal'),
+)
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { RefreshButton } from '@/components/shared/RefreshButton'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { DangerBanner } from '@/components/ui/alert-banner'
@@ -35,6 +40,7 @@ export default function SubmissionsPage() {
   const [filterReqId, setFilterReqId] = useState('')
   const [filterPeriodId, setFilterPeriodId] = useState('')
   const [filterStatus, setFilterStatus] = useState<SubmissionStatus | ''>('')
+  const [inspectRow, setInspectRow] = useState<Submission | null>(null)
   const filterProgramId = searchParams.get('program_id') ?? ''
 
   const setFilterProgramId = (val: string) => {
@@ -192,13 +198,33 @@ export default function SubmissionsPage() {
       key: 'actions',
       header: 'Aksi',
       align: 'right',
-      render: (row) => (
-        <Link to={`/submissions/${row.id}`}>
-          <Button variant="outline" size="sm">
-            Detail &amp; Berkas
-          </Button>
-        </Link>
-      ),
+      render: (row) => {
+        const ft = (row.entry?.file_type ?? '').toLowerCase()
+        const fn = (row.entry?.file_name ?? '').toLowerCase()
+        const isPdfOrImage =
+          ft.includes('pdf') ||
+          ft.startsWith('image/') ||
+          /\.(pdf|png|jpe?g|gif|webp)$/i.test(fn)
+        return (
+          <div className="inline-flex items-center gap-1.5">
+            {row.entry && !isPdfOrImage && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setInspectRow(row)}
+              >
+                Cek Data
+              </Button>
+            )}
+            <Link to={`/submissions/${row.id}`}>
+              <Button variant="outline" size="sm">
+                Detail &amp; Berkas
+              </Button>
+            </Link>
+          </div>
+        )
+      },
     },
   ]
 
@@ -209,9 +235,16 @@ export default function SubmissionsPage() {
         title="Daftar submissions"
         description="Versi terbaru pengumpulan bukti mutu sesuai penugasan dan hak akses Anda."
         actions={
-          <Link to="/submissions/new">
-            <Button variant="deep">+ Unggah Dokumen</Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <RefreshButton
+              label="Muat Ulang Daftar"
+              isRefreshing={submissionsQuery.isFetching}
+              onRefresh={() => submissionsQuery.refetch()}
+            />
+            <Link to="/submissions/new">
+              <Button variant="deep">+ Unggah Dokumen</Button>
+            </Link>
+          </div>
         }
       />
 
@@ -378,6 +411,22 @@ export default function SubmissionsPage() {
         tercatat sebagai PIC kebutuhan terkait, Verifikator, Admin, atau
         Direktur.
       </div>
+
+      {inspectRow && (
+        <Suspense fallback={null}>
+          <LazySubmissionDataModal
+            isOpen={Boolean(inspectRow)}
+            submissionId={inspectRow.id}
+            requirementName={reqMap.get(inspectRow.data_requirement_id)?.name}
+            periodLabel={
+              periodMap.get(inspectRow.period_id)
+                ? `${periodMap.get(inspectRow.period_id)?.label} (${periodMap.get(inspectRow.period_id)?.year})`
+                : inspectRow.period_id
+            }
+            onClose={() => setInspectRow(null)}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

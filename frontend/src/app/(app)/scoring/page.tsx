@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { PageHeaderAction } from '@/components/shared/PageHeaderAction'
+import { RefreshButton } from '@/components/shared/RefreshButton'
 import { SegmentedTabs } from '@/components/shared/SegmentedTabs'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { DangerBanner } from '@/components/ui/alert-banner'
@@ -16,7 +17,9 @@ import { useRequirementsQuery } from '@/features/documents/use-documents'
 import { useProgramsQuery } from '@/features/programs/use-programs'
 import {
   useAbortScoringMutation,
+  useCalculateScoringMutation,
   useDeleteScoringMethodMutation,
+  useScoringFailureLogsQuery,
   useScoringMethodsQuery,
   useScoringResultsQuery,
   useScoringResultsV2Query,
@@ -29,6 +32,10 @@ import {
 import { useSession } from '@/features/session/session-context'
 import { ApiError } from '@/lib/api/errors'
 import type { ScoringMethod, ScoringResult } from '@/lib/api/schemas/scoring'
+import {
+  formatScoringTarget,
+  getSavedTargetUnit,
+} from '@/lib/scoring/target-unit'
 
 const LazyScoringMethodModal = lazy(
   () => import('@/components/scoring/ScoringMethodModal'),
@@ -75,6 +82,7 @@ export default function ScoringPage() {
   const v2ResultsQuery = useScoringResultsV2Query({
     ...(filterProgramId ? { program_id: filterProgramId } : {}),
   })
+  const failureLogsQuery = useScoringFailureLogsQuery(tab === 'results')
 
   const programs = useMemo(() => programsQuery.data ?? [], [programsQuery.data])
   const programMap = useMemo(
@@ -123,6 +131,8 @@ export default function ScoringPage() {
 
   const deleteMut = useDeleteScoringMethodMutation()
   const abortMut = useAbortScoringMutation()
+  const calculateMut = useCalculateScoringMutation()
+  const failureLogMap = failureLogsQuery.data ?? {}
 
   const requirements = reqsQuery.data ?? []
   const reqNameMap = useMemo(
@@ -176,9 +186,13 @@ export default function ScoringPage() {
       header: 'Target',
       render: (m) => {
         const rate = m.success_rate ?? m.successRate
+        const reqId =
+          m.data_requirements_objective || m.dataRequirementsObjective || ''
+        const unit =
+          m.target_unit ?? getSavedTargetUnit(m.id, `${reqId}::${m.name}`)
         return (
           <span className="tabular-nums text-[12px] text-ink-secondary">
-            {rate !== null && rate !== undefined ? `${rate}%` : '—'}
+            {formatScoringTarget(rate, unit)}
           </span>
         )
       },
@@ -240,11 +254,22 @@ export default function ScoringPage() {
     {
       key: 'status',
       header: 'Status',
-      render: (r) => (
-        <span className="inline-flex rounded-full bg-surface-tinted px-2.5 py-0.5 text-[11px] font-semibold uppercase text-brand-teal">
-          {r.status}
-        </span>
-      ),
+      render: (r) => {
+        const status = String(r.status || '').toLowerCase()
+        const pillClass =
+          status === 'failed'
+            ? 'border border-danger-border bg-danger-soft text-danger-text'
+            : status === 'loading'
+              ? 'border border-amber-300 bg-amber-50 text-amber-800'
+              : 'bg-surface-tinted text-brand-teal'
+        return (
+          <span
+            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${pillClass}`}
+          >
+            {r.status}
+          </span>
+        )
+      },
     },
     {
       key: 'score',
@@ -252,13 +277,22 @@ export default function ScoringPage() {
       render: (r) => {
         const finalVal = r.final_score ?? r.score
         const autoVal = r.auto_score
+        const methodId = r.scoring_method_id || r.scoringMethodId || ''
+        const subId = r.submission_id || r.submissionId || ''
+        const logKey = `${subId}:${methodId}`
+        const failureReason =
+          r.status === 'failed'
+            ? r.error_message ||
+              failureLogMap[logKey] ||
+              'Kalkulasi gagal: pastikan file submission berformat CSV valid, template kolom requirement sudah terisi, dan nama kolom cocok dengan formula.'
+            : null
         return (
           <div className="flex flex-col gap-0.5">
             <div className="flex items-center gap-1.5">
               <span className="font-bold tabular-nums text-ink-primary">
                 {finalVal !== null && finalVal !== undefined
                   ? finalVal
-                  : r.result !== undefined
+                  : r.result !== undefined && r.result !== null
                     ? String(r.result)
                     : '—'}
               </span>
@@ -273,6 +307,19 @@ export default function ScoringPage() {
                 </Badge>
               )}
             </div>
+            {failureReason && (
+              <div className="max-w-md space-y-0.5 text-[11px] leading-snug text-danger-text">
+                <div>{failureReason}</div>
+                {(failureReason.includes('header mismatch') ||
+                  failureReason.includes('cells, found 1')) && (
+                  <div className="text-[10.5px] text-ink-muted">
+                    Catatan: File yang sudah tersimpan di server masih memakai pemisah{' '}
+                    <code>;</code>. Gunakan tombol <strong>Unggah Ulang CSV</strong>{' '}
+                    untuk mengirim file baru (otomatis dikonversi ke <code>,</code>).
+                  </div>
+                )}
+              </div>
+            )}
             {autoVal !== null &&
               autoVal !== undefined &&
               autoVal !== finalVal && (
@@ -324,6 +371,28 @@ export default function ScoringPage() {
             >
               Komentar &amp; Riwayat
             </Button>
+            {r.status === 'failed' && methodId && subId && (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  isLoading={calculateMut.isPending}
+                  onClick={() =>
+                    void calculateMut.mutateAsync({
+                      scoring_method_id: methodId,
+                      submission_id: subId,
+                    })
+                  }
+                >
+                  Hitung Ulang
+                </Button>
+                <Link to="/submissions/new">
+                  <Button size="sm" variant="ghost">
+                    Unggah Ulang CSV
+                  </Button>
+                </Link>
+              </>
+            )}
             {r.status === 'loading' && methodId && subId && (
               <Button
                 size="sm"
@@ -385,20 +454,42 @@ export default function ScoringPage() {
           ]}
         />
 
-        {tab === 'methods' && (
-          <div className="w-full sm:w-72">
-            <SelectField
-              label="Filter Kebutuhan Data"
-              placeholder="Semua Kebutuhan Data"
-              value={filterReqId}
-              onChange={(e) => setFilterReqId(e.target.value)}
-              options={requirements.map((r) => ({
-                value: r.id,
-                label: r.name,
-              }))}
-            />
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === 'methods' && (
+            <div className="w-full sm:w-72">
+              <SelectField
+                label="Filter Kebutuhan Data"
+                placeholder="Semua Kebutuhan Data"
+                value={filterReqId}
+                onChange={(e) => setFilterReqId(e.target.value)}
+                options={requirements.map((r) => ({
+                  value: r.id,
+                  label: r.name,
+                }))}
+              />
+            </div>
+          )}
+          <RefreshButton
+            label={tab === 'methods' ? 'Muat Ulang Metode' : 'Muat Ulang Hasil'}
+            isRefreshing={
+              tab === 'methods'
+                ? methodsQuery.isFetching
+                : resultsQuery.isFetching ||
+                  v2ResultsQuery.isFetching ||
+                  failureLogsQuery.isFetching
+            }
+            onRefresh={() => {
+              if (tab === 'methods') {
+                return methodsQuery.refetch()
+              }
+              return Promise.all([
+                resultsQuery.refetch(),
+                v2ResultsQuery.refetch(),
+                failureLogsQuery.refetch(),
+              ])
+            }}
+          />
+        </div>
       </div>
 
       {activeError && (
@@ -533,7 +624,13 @@ export default function ScoringPage() {
               manualTarget.submission_id || manualTarget.submissionId
             }
             currentAutoScore={manualTarget.auto_score ?? manualTarget.score}
-            currentFinalScore={manualTarget.final_score ?? manualTarget.score}
+            currentFinalScore={
+              manualTarget.final_score ??
+              manualTarget.score ??
+              (manualTarget.result !== undefined && manualTarget.result !== null
+                ? String(manualTarget.result)
+                : null)
+            }
             isProvisional={manualTarget.is_provisional}
           />
         </Suspense>

@@ -153,7 +153,7 @@ export function useManualScoringMutation() {
       scoring_method_id: string
       period_id?: string
       data_submission_id?: string
-      manual_score: number
+      manual_score: string | number
       manual_reason: string
       source: 'MANUAL' | 'OVERRIDE'
       status: 'DRAFT' | 'FINAL'
@@ -281,6 +281,38 @@ export function useScoringHistoryQuery(resultId?: string) {
         { schema: ScoringResultHistoryItemSchema },
       )
       return res.data
+    },
+  })
+}
+
+export function useScoringFailureLogsQuery(enabled = true) {
+  return useQuery<Record<string, string>>({
+    queryKey: ['scoring', 'failure-logs'] as const,
+    enabled,
+    staleTime: 15_000,
+    queryFn: async () => {
+      try {
+        const res = await call('/logs/actions/getall', 'READ', {
+          table_name: 'scoring_result',
+          page: 1,
+          limit: 100,
+        })
+        const map: Record<string, string> = {}
+        const rows = Array.isArray(res.data) ? res.data : []
+        for (const item of rows) {
+          if (!item || typeof item !== 'object') continue
+          const rec = item as Record<string, unknown>
+          const tableId = String(rec.table_id_related ?? rec.tableIdRelated ?? '')
+          const desc = String(rec.description ?? '')
+          if (!tableId || !desc) continue
+          if (desc.toLowerCase().includes('fail') && !map[tableId]) {
+            map[tableId] = desc
+          }
+        }
+        return map
+      } catch {
+        return {}
+      }
     },
   })
 }

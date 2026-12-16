@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { RefreshButton } from '@/components/shared/RefreshButton'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -92,7 +93,8 @@ export default function CoveragePage() {
             return (
               s.data_requirement_id === req.id &&
               s.period_id === activePeriodId &&
-              (!subProgramId || subProgramId === prog.id)
+              Boolean(subProgramId) &&
+              subProgramId === prog.id
             )
           })
           .sort((a, b) => (b.version ?? 1) - (a.version ?? 1))
@@ -226,6 +228,21 @@ export default function CoveragePage() {
               </option>
             ))}
           </select>
+          <RefreshButton
+            label="Muat Ulang Coverage"
+            isRefreshing={
+              serverCoverageQuery.isFetching ||
+              submissionsQuery.isFetching ||
+              programsQuery.isFetching
+            }
+            onRefresh={() =>
+              Promise.all([
+                serverCoverageQuery.refetch(),
+                submissionsQuery.refetch(),
+                programsQuery.refetch(),
+              ])
+            }
+          />
         </div>
       </div>
 

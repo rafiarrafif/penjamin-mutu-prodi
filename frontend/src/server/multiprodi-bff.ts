@@ -401,12 +401,15 @@ export async function handleMultiprodiFallback(
         : store.scoring_results
       return envelope(items)
     }
-    const manualScore = Number(payload.manual_score ?? payload.result)
+    const rawScore = String(payload.manual_score ?? payload.result ?? '').trim()
+    const numericScore = Number(rawScore)
+    const manualScore =
+      rawScore !== '' && Number.isFinite(numericScore) ? numericScore : null
     const manualReason = String(
       payload.description ?? payload.manual_reason ?? '',
     ).trim()
-    if (!Number.isFinite(manualScore) || manualScore < 0 || manualScore > 4) {
-      return envelope([], 'Skor manual harus antara 0 dan 4', 400)
+    if (!rawScore) {
+      return envelope([], 'Hasil / skor manual wajib diisi', 400)
     }
     if (manualReason.length < 3) {
       return envelope([], 'Deskripsi / alasan scoring manual wajib diisi', 400)
@@ -445,8 +448,8 @@ export async function handleMultiprodiFallback(
       auto_score:
         existingIdx >= 0 ? store.scoring_results[existingIdx].auto_score : null,
       manual_score: manualScore,
-      final_score: manualScore,
-      result: String(manualScore),
+      final_score: manualScore ?? 0,
+      result: rawScore,
       description: manualReason,
       manual_reason: manualReason,
       account_id_assigned: String(payload.actor_id || 'system'),
@@ -487,7 +490,7 @@ export async function handleMultiprodiFallback(
       author_name:
         typeof payload.actor_name === 'string' ? payload.actor_name : 'Sistem',
       kind: 'KEPUTUSAN',
-      body: `[${source} · ${status}] Skor: ${manualScore} — ${manualReason}`,
+      body: `[${source} · ${status}] Skor: ${rawScore} — ${manualReason}`,
       created_at: now,
       edited_at: null,
       deleted_at: null,

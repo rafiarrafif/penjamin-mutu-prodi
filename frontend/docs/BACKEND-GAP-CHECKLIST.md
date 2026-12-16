@@ -79,7 +79,7 @@ Dokumen ini merangkum **status terbaru perubahan ERD backend** serta **seluruh h
 
 ### 3.2 Endpoint Eksisting yang Perlu Diperluas
 - `POST /submissions/` — Wajib menerima `program_id`, menolak jika tidak terdaftar di `program_requirements` prodi tersebut, menambah `version` per `(requirement_id, period_id, program_id)`, menghitung `is_late`, dan menulis `submission_status_history`.
-- `POST /submissions/getalllist` — Mendukung filter `program_id` serta isolasi RBAC lintas prodi (termasuk `is_secret`).
+- `POST /submissions/getalllist` — Mendukung filter `program_id` / `program_study_id` **serta mengembalikan field `program_study_id` pada setiap item respons** (saat ini `getAllSubmissions.repository.ts` belum melakukan `select` `programStudyId` sehingga kolom Prodi tampil kosong `—`), serta isolasi RBAC lintas prodi (termasuk `is_secret`).
 - `POST /submissions/review` — Mendukung peran `kaprodi` (khusus prodinya), menulis `submission_status_history`, dan memicu ETL miniworld saat `accept`.
 
 ### 3.3 Endpoint Operasional yang Masih Kurang (dari `permintaan-ke-backend.md`)

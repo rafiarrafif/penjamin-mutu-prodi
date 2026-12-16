@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { Download } from 'lucide-react'
 import { TasklistWidget } from '@/components/dashboard/TasklistWidget'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { RefreshButton } from '@/components/shared/RefreshButton'
 import { SegmentedTabs } from '@/components/shared/SegmentedTabs'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { StatusBadge } from '@/components/shared/StatusBadge'
@@ -486,6 +487,31 @@ export default function DashboardPage() {
                         <span>Ekspor CSV</span>
                       </Button>
                     )}
+                  <RefreshButton
+                    label="Muat Ulang Bagian Ini"
+                    isRefreshing={
+                      activeTab === 'matrix'
+                        ? reqsQuery.isFetching ||
+                          periodsQuery.isFetching ||
+                          submissionsQuery.isFetching
+                        : activeTab === 'departments'
+                          ? deptsQuery.isFetching
+                          : catsQuery.isFetching
+                    }
+                    onRefresh={() => {
+                      if (activeTab === 'matrix') {
+                        return Promise.all([
+                          reqsQuery.refetch(),
+                          periodsQuery.refetch(),
+                          submissionsQuery.refetch(),
+                        ])
+                      }
+                      if (activeTab === 'departments') {
+                        return deptsQuery.refetch()
+                      }
+                      return catsQuery.refetch()
+                    }}
+                  />
                   <SegmentedTabs
                   value={activeTab}
                   onChange={setActiveTab}

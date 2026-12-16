@@ -416,6 +416,16 @@ function UploadSubmissionForm() {
                 </InfoBanner>
               )}
 
+              {selectedRequirement &&
+                !reqColumnsQuery.isLoading &&
+                (reqColumnsQuery.data ?? []).length === 0 && (
+                  <InfoBanner title="Belum ada template kolom CSV">
+                    Kebutuhan data ini belum memiliki definisi kolom template.
+                    Anda tetap dapat mengunggah dokumen bukti (PDF, DOCX, XLSX,
+                    gambar, atau CSV bebas) dan menyertakan tautan bukti.
+                  </InfoBanner>
+                )}
+
               <div className="flex flex-col gap-1.5">
                 <span className="text-[11.5px] font-bold text-ink-secondary">
                   Berkas Dokumen <span className="text-danger-text">*</span>

@@ -22,7 +22,7 @@ interface ManualScoringModalProps {
   periodId?: string
   dataSubmissionId?: string
   currentAutoScore?: number | null
-  currentFinalScore?: number | null
+  currentFinalScore?: string | number | null
   isProvisional?: boolean
 }
 
@@ -127,17 +127,14 @@ export default function ManualScoringModal({
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
           <div>
             <Label htmlFor="manual-score" className="text-[12px]">
-              Skor (0 – 4) *
+              Hasil / Skor Manual *
             </Label>
             <Input
               id="manual-score"
-              type="number"
-              step="0.01"
-              min="0"
-              max="4"
+              type="text"
               value={score}
               onChange={(e) => setScore(e.target.value)}
-              placeholder="Contoh: 3.50"
+              placeholder="Contoh: 3.50, 85%, Memenuhi, atau A"
             />
           </div>
 

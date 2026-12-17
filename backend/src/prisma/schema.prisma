@@ -10,81 +10,54 @@ datasource db {
 }
 
 model Frequency {
-  code         String            @id @db.VarChar(32)
-  label        String            @db.VarChar(225)
-  requirements DataRequirement[]
-  periods      Period[]
+  code    String   @id @db.VarChar(32)
+  label   String   @db.VarChar(225)
+  periods Period[]
 
   @@map("frequencies")
 }
 
-model DataCategory {
-  id           String            @id @db.UniqueIdentifier
-  slug         String            @db.VarChar(255)
-  name         String            @db.VarChar(255)
-  createdAt    DateTime          @map("created_at") @db.DateTime2
-  updatedAt    DateTime          @map("update_at") @db.DateTime2
-  deletedAt    DateTime?         @map("deleted_at") @db.DateTime2
-  requirements DataRequirement[]
+model MiniworldCategory {
+  code         String                 @id @db.VarChar(64)
+  name         String                 @db.VarChar(255)
+  sortOrder    Int                    @map("sort_order")
+  requirements MiniworldRequirement[]
+  submissions  MiniworldSubmission[]
 
-  @@unique([slug], map: "index_2")
-  @@map("data_categories")
+  @@map("miniworld_categories")
 }
 
-model DataRequirement {
-  dataCategoryId String                  @map("data_category_id") @db.UniqueIdentifier
-  id             String                  @id @db.UniqueIdentifier
-  frequencyCode  String                  @map("frequency_code") @db.VarChar(32)
-  name           String                  @db.VarChar(500)
-  createdAt      DateTime                @map("created_at") @db.DateTime2
-  updatedAt      DateTime                @map("update_at") @db.DateTime2
-  deletedAt      DateTime?               @map("deleted_at") @db.DateTime2
-  category       DataCategory            @relation(fields: [dataCategoryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  frequency      Frequency               @relation(fields: [frequencyCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  submissions    DataSubmission[]
+model MiniworldRequirement {
+  code           String                @id @db.VarChar(64)
+  categoryCode   String                @map("category_code") @db.VarChar(64)
+  name           String                @db.VarChar(500)
+  submissionType String                @map("submission_type") @db.VarChar(32)
+  isActive       Boolean               @default(true) @map("is_active") @db.Bit
+  createdAt      DateTime              @map("created_at") @db.DateTime2
+  updatedAt      DateTime              @map("updated_at") @db.DateTime2
+  category       MiniworldCategory     @relation(fields: [categoryCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  submissions    MiniworldSubmission[]
   departmentPics DepartmentPic[]
-  columns        DataRequirementColumn[]
-  scoringMethods ScoringMethod[]         @relation("ScoringMethodObjective")
 
-  @@map("data_requirements")
-}
-
-model DataRequirementColumn {
-  dataRequirementId String          @map("data_requirement_id") @db.UniqueIdentifier
-  columnNo          Int             @map("column_no")
-  columnName        String          @map("column_name") @db.VarChar(155)
-  columnType        String          @map("column_type") @db.VarChar(155)
-  description       String?         @map("description") @db.VarChar(255)
-  requirement       DataRequirement @relation(fields: [dataRequirementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-
-  @@id([dataRequirementId, columnNo])
-  @@map("data_requirement_columns")
-}
-
-model DataEntry {
-  id            String         @id @db.UniqueIdentifier
-  submissionId  String         @unique @map("submission_id") @db.UniqueIdentifier
-  fileName      String         @map("file_name") @db.VarChar(255)
-  fileType      String         @map("file_type") @db.VarChar(12)
-  fileSizeBytes BigInt         @map("file_size_bytes") @db.BigInt
-  storagePath   String         @map("storage_path") @db.VarChar(300)
-  isSecret      Boolean        @map("is_secret") @db.Bit
-  submission    DataSubmission @relation(fields: [submissionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-
-  @@map("data_entries")
+  @@map("miniworld_requirements")
 }
 
 model Department {
-  id               String             @id @db.UniqueIdentifier
-  name             String             @db.VarChar(115)
-  description      String?            @db.VarChar(255)
-  accountIdCreator String             @map("account_id_creator") @db.UniqueIdentifier
-  createdAt        DateTime           @map("created_at") @db.DateTime2
-  updatedAt        DateTime           @map("updated_at") @db.DateTime2
-  deletedAt        DateTime?          @map("deleted_at") @db.DateTime2
-  creator          Account            @relation("DepartmentCreator", fields: [accountIdCreator], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  members          DepartmentMember[]
-  pics             DepartmentPic[]
+  id                 String             @id @db.UniqueIdentifier
+  code               String             @unique @db.VarChar(32)
+  name               String             @db.VarChar(115)
+  description        String?            @db.VarChar(255)
+  accountIdCreator   String             @map("account_id_creator") @db.UniqueIdentifier
+  sortOrder          Int                @default(0) @map("sort_order")
+  parentDepartmentId String?            @map("parent_department_id") @db.UniqueIdentifier
+  createdAt          DateTime           @map("created_at") @db.DateTime2
+  updatedAt          DateTime           @map("updated_at") @db.DateTime2
+  deletedAt          DateTime?          @map("deleted_at") @db.DateTime2
+  creator            Account            @relation("DepartmentCreator", fields: [accountIdCreator], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  members            DepartmentMember[]
+  departmentPics     DepartmentPic[]
+  subDepartments     Department[]       @relation("DepartmentParent")
+  parentDepartment   Department?        @relation("DepartmentParent", fields: [parentDepartmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@map("departments")
 }
@@ -111,7 +84,9 @@ model Account {
   actionLogs               ActionLog[]
   departmentPicAssignments DepartmentPic[]       @relation("DepartmentPicAssigner")
   departmentsCreated       Department[]          @relation("DepartmentCreator")
-  scoringResultAssignments ScoringResult[]       @relation("ScoringResultAssigner")
+  accountPrograms          AccountProgram[]
+  submissionsCreated       MiniworldSubmission[] @relation("SubmissionCreator")
+  submissionsReviewed      MiniworldSubmission[] @relation("SubmissionReviewer")
 
   @@map("accounts")
 }
@@ -159,91 +134,360 @@ model DepartmentMember {
 }
 
 model DepartmentPic {
-  id                String          @id @db.UniqueIdentifier
-  departmentId      String          @map("department_id") @db.UniqueIdentifier
-  dataRequirementId String          @map("data_requirement_id") @db.UniqueIdentifier
-  accountIdAssigner String          @map("account_id_assigner") @db.UniqueIdentifier
-  startDate         DateTime        @map("start_date") @db.DateTime2
-  endDate           DateTime?       @map("end_date") @db.DateTime2
-  createdAt         DateTime        @map("created_at") @db.DateTime2
-  department        Department      @relation(fields: [departmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  requirement       DataRequirement @relation(fields: [dataRequirementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  assigner          Account         @relation("DepartmentPicAssigner", fields: [accountIdAssigner], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                String               @id @db.UniqueIdentifier
+  departmentId      String               @map("department_id") @db.UniqueIdentifier
+  requirementCode   String               @map("requirement_code") @db.VarChar(64)
+  accountIdAssigner String               @map("account_id_assigner") @db.UniqueIdentifier
+  programStudyId    String?              @map("program_study_id") @db.UniqueIdentifier
+  startDate         DateTime             @map("start_date") @db.DateTime2
+  endDate           DateTime?            @map("end_date") @db.DateTime2
+  createdAt         DateTime             @map("created_at") @db.DateTime2
+  department        Department           @relation(fields: [departmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  requirement       MiniworldRequirement @relation(fields: [requirementCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  programStudy      ProgramStudy?        @relation(fields: [programStudyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  assigner          Account              @relation("DepartmentPicAssigner", fields: [accountIdAssigner], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
+  @@index([departmentId, requirementCode, endDate], map: "IX_department_pics_active")
   @@map("department_pics")
 }
 
-model DataSubmission {
-  id                String          @id @db.UniqueIdentifier
-  dataRequirementId String          @map("data_requirement_id") @db.UniqueIdentifier
-  periodId          String          @map("period_id") @db.UniqueIdentifier
-  status            String          @default("hold") @db.VarChar(8)
-  reviewerMessage   String?         @map("reviewer_message") @db.VarChar(255)
-  reviewedAt        DateTime?       @map("reviewed_at") @db.DateTime2
-  createdAt         DateTime        @map("created_at") @db.DateTime2
-  updatedAt         DateTime        @map("updated_at") @db.DateTime2
-  deletedAt         DateTime?       @map("deleted_at") @db.DateTime2
-  isPublic          Boolean?        @map("is_public") @db.Bit
-  proofLink         String?         @map("proof_link") @db.VarChar(255)
-  requirement       DataRequirement @relation(fields: [dataRequirementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  period            Period          @relation(fields: [periodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  dataEntry         DataEntry?
-  scoringResults    ScoringResult[]
-  programStudy      ProgramStudy?   @relation(fields: [programStudyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  programStudyId    String          @map("program_study_id") @db.UniqueIdentifier
+model MiniworldSubmission {
+  id              String                    @id @db.UniqueIdentifier
+  programStudyId  String                    @map("program_study_id") @db.UniqueIdentifier
+  periodId        String                    @map("period_id") @db.UniqueIdentifier
+  categoryCode    String                    @map("category_code") @db.VarChar(64)
+  requirementCode String                    @map("requirement_code") @db.VarChar(64)
+  submissionType  String                    @map("submission_type") @db.VarChar(32)
+  status          String                    @default("hold") @db.VarChar(8)
+  version         Int                       @default(1)
+  reviewerId      String?                   @map("reviewer_id") @db.UniqueIdentifier
+  reviewerMessage String?                   @map("reviewer_message") @db.VarChar(255)
+  reviewedAt      DateTime?                 @map("reviewed_at") @db.DateTime2
+  createdById     String                    @map("created_by_id") @db.UniqueIdentifier
+  isPublic        Boolean                   @default(false) @map("is_public") @db.Bit
+  proofLink       String?                   @map("proof_link") @db.VarChar(255)
+  createdAt       DateTime                  @map("created_at") @db.DateTime2
+  updatedAt       DateTime                  @map("updated_at") @db.DateTime2
+  deletedAt       DateTime?                 @map("deleted_at") @db.DateTime2
+  programStudy    ProgramStudy              @relation(fields: [programStudyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  period          Period                    @relation(fields: [periodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  category        MiniworldCategory         @relation(fields: [categoryCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  requirement     MiniworldRequirement      @relation(fields: [requirementCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  creator         Account                   @relation("SubmissionCreator", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reviewer        Account?                  @relation("SubmissionReviewer", fields: [reviewerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  entry           SubmissionEntry?
+  statusHistories SubmissionStatusHistory[]
 
-  @@map("data_submissions")
+  @@unique([programStudyId, periodId, requirementCode, version], map: "UX_miniworld_submissions_version")
+  @@index([categoryCode, requirementCode, periodId, programStudyId], map: "IX_miniworld_submissions_scope")
+  @@map("miniworld_submissions")
 }
 
-model ScoringMethod {
-  id                         String          @id @db.UniqueIdentifier
-  dataRequirementObjectiveId String          @map("data_requirements_objective") @db.UniqueIdentifier
-  name                       String          @db.VarChar(255)
-  formula                    String          @db.NVarChar(2000)
-  successRate                Decimal?        @map("success_rate") @db.Decimal(5, 2)
-  description                String?         @db.VarChar(255)
-  createdAt                  DateTime        @map("created_at") @db.DateTime2
-  updatedAt                  DateTime        @map("update_at") @db.DateTime2
-  deletedAt                  DateTime?       @map("deleted_at") @db.DateTime2
-  objective                  DataRequirement @relation("ScoringMethodObjective", fields: [dataRequirementObjectiveId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  results                    ScoringResult[]
+model SubmissionEntry {
+  id            String              @id @db.UniqueIdentifier
+  submissionId  String              @unique @map("submission_id") @db.UniqueIdentifier
+  fileName      String              @map("file_name") @db.VarChar(255)
+  fileType      String              @map("file_type") @db.VarChar(12)
+  fileSizeBytes BigInt              @map("file_size_bytes") @db.BigInt
+  storagePath   String              @map("storage_path") @db.VarChar(300)
+  isSecret      Boolean             @map("is_secret") @db.Bit
+  submission    MiniworldSubmission @relation(fields: [submissionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  @@map("scoring_methods")
+  @@map("submission_entries")
 }
 
-model ScoringResult {
-  dataSubmissionId  String         @map("data_submission_id") @db.UniqueIdentifier
-  scoringMethodId   String         @map("scoring_method_id") @db.UniqueIdentifier
-  periodId          String         @map("period") @db.UniqueIdentifier
-  accountIdAssigner String?        @map("account_id_assigner") @db.UniqueIdentifier
-  result            String?        @db.VarChar(255)
-  description       String?        @db.VarChar(500)
-  status            String         @default("loading") @db.VarChar(32)
-  createdAt         DateTime       @map("created_at") @db.DateTime2
-  updatedAt         DateTime       @map("updated_at") @db.DateTime2
-  dataSubmission    DataSubmission @relation(fields: [dataSubmissionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  scoringMethod     ScoringMethod  @relation(fields: [scoringMethodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  period            Period         @relation(fields: [periodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  assigner          Account?       @relation("ScoringResultAssigner", fields: [accountIdAssigner], references: [id], onDelete: NoAction, onUpdate: NoAction)
+model SubmissionStatusHistory {
+  id           String              @id @db.UniqueIdentifier
+  submissionId String              @map("submission_id") @db.UniqueIdentifier
+  fromStatus   String?             @map("from_status") @db.VarChar(8)
+  toStatus     String              @map("to_status") @db.VarChar(8)
+  actorId      String              @map("actor_id") @db.UniqueIdentifier
+  note         String?             @db.NVarChar(500)
+  createdAt    DateTime            @map("created_at") @db.DateTime2
+  submission   MiniworldSubmission @relation(fields: [submissionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  @@id([dataSubmissionId, scoringMethodId, periodId])
-  @@map("scoring_result")
+  @@index([submissionId, createdAt], map: "IX_submission_status_history_submission")
+  @@map("submission_status_histories")
 }
 
 model Period {
-  id             String           @id @db.UniqueIdentifier
-  frequencyCode  String           @map("frequency_code") @db.VarChar(32)
-  label          String           @db.VarChar(64)
-  year           Int              @db.SmallInt
-  month          Int?             @db.SmallInt
-  semester       Int?             @db.SmallInt
-  startDate      DateTime         @map("start_date") @db.Date
-  endDate        DateTime         @map("end_date") @db.Date
-  frequency      Frequency        @relation(fields: [frequencyCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  submissions    DataSubmission[]
-  scoringResults ScoringResult[]
+  id            String                @id @db.UniqueIdentifier
+  frequencyCode String                @map("frequency_code") @db.VarChar(32)
+  label         String                @db.VarChar(64)
+  year          Int                   @db.SmallInt
+  month         Int?                  @db.SmallInt
+  semester      Int?                  @db.SmallInt
+  startDate     DateTime              @map("start_date") @db.Date
+  endDate       DateTime              @map("end_date") @db.Date
+  frequency     Frequency             @relation(fields: [frequencyCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  submissions   MiniworldSubmission[]
 
   @@map("periods")
+}
+
+model ProgramStudy {
+  id              String                @id @db.UniqueIdentifier
+  code            String                @unique @db.VarChar(32)
+  name            String                @db.VarChar(255)
+  slug            String                @unique @db.VarChar(255)
+  sortname        String?               @db.VarChar(255)
+  level           String                @db.Char(2)
+  kind            String                @default("PRODI") @db.VarChar(16)
+  isActive        Boolean               @default(true) @map("is_active") @db.Bit
+  createdAt       DateTime              @map("created_at") @db.DateTime2
+  updatedAt       DateTime              @map("updated_at") @db.DateTime2
+  deletedAt       DateTime?             @map("deleted_at") @db.DateTime2
+  submissions     MiniworldSubmission[]
+  accountPrograms AccountProgram[]
+  departmentPics  DepartmentPic[]
+
+  @@map("program_studies")
+}
+
+model AccountProgram {
+  id             String       @id @db.UniqueIdentifier
+  accountId      String       @map("account_id") @db.UniqueIdentifier
+  programStudyId String       @map("program_study_id") @db.UniqueIdentifier
+  startDate      DateTime     @map("start_date") @db.Date
+  endDate        DateTime?    @map("end_date") @db.Date
+  createdAt      DateTime     @map("created_at") @db.DateTime2
+  account        Account      @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  programStudy   ProgramStudy @relation(fields: [programStudyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([accountId, programStudyId, startDate], map: "UX_account_program_active")
+  @@map("account_programs")
+}
+
+model Lecturer {
+  id                 String    @id @db.UniqueIdentifier
+  nidn               String?   @unique @db.VarChar(32)
+  nip                String?   @db.VarChar(32)
+  fullName           String    @map("full_name") @db.VarChar(255)
+  employmentStatus   String    @map("employment_status") @db.VarChar(32)
+  highestDegree      String?   @map("highest_degree") @db.VarChar(32)
+  functionalPosition String?   @map("functional_position") @db.VarChar(64)
+  academicField      String?   @map("academic_field") @db.VarChar(255)
+  programStudyId     String    @map("program_study_id") @db.UniqueIdentifier
+  periodId           String    @map("period_id") @db.UniqueIdentifier
+  sourceSubmissionId String    @map("source_submission_id") @db.UniqueIdentifier
+  createdAt          DateTime  @map("created_at") @db.DateTime2
+  updatedAt          DateTime  @map("updated_at") @db.DateTime2
+  deletedAt          DateTime? @map("deleted_at") @db.DateTime2
+
+  @@index([programStudyId, periodId], map: "IX_lecturers_scope")
+  @@map("lecturers")
+}
+
+model Cohort {
+  id                  String    @id @db.UniqueIdentifier
+  year                Int
+  acceptedCount       Int       @map("accepted_count")
+  graduateCount       Int       @map("graduate_count")
+  timelyGraduateCount Int       @map("timely_graduate_count")
+  withdrawnCount      Int       @map("withdrawn_count")
+  programStudyId      String    @map("program_study_id") @db.UniqueIdentifier
+  periodId            String    @map("period_id") @db.UniqueIdentifier
+  sourceSubmissionId  String    @map("source_submission_id") @db.UniqueIdentifier
+  createdAt           DateTime  @map("created_at") @db.DateTime2
+  updatedAt           DateTime  @map("updated_at") @db.DateTime2
+  deletedAt           DateTime? @map("deleted_at") @db.DateTime2
+
+  @@unique([programStudyId, periodId, year], map: "UX_cohort_scope")
+  @@map("cohorts")
+}
+
+model StudentOutcome {
+  id                 String    @id @db.UniqueIdentifier
+  cohortYear         Int       @map("cohort_year")
+  status             String    @db.VarChar(32)
+  waitingDays        Int?      @map("waiting_days")
+  suitabilityScore   Decimal?  @map("suitability_score") @db.Decimal(5, 2)
+  programStudyId     String    @map("program_study_id") @db.UniqueIdentifier
+  periodId           String    @map("period_id") @db.UniqueIdentifier
+  sourceSubmissionId String    @map("source_submission_id") @db.UniqueIdentifier
+  createdAt          DateTime  @map("created_at") @db.DateTime2
+  updatedAt          DateTime  @map("updated_at") @db.DateTime2
+  deletedAt          DateTime? @map("deleted_at") @db.DateTime2
+
+  @@map("student_outcomes")
+}
+
+model Course {
+  id                 String    @id @db.UniqueIdentifier
+  code               String    @db.VarChar(32)
+  name               String    @db.VarChar(255)
+  credits            Int?
+  semester           Int?
+  isPracticum        Boolean   @map("is_practicum") @db.Bit
+  integratesP2m      Boolean   @map("integrates_p2m") @db.Bit
+  programStudyId     String    @map("program_study_id") @db.UniqueIdentifier
+  periodId           String    @map("period_id") @db.UniqueIdentifier
+  sourceSubmissionId String    @map("source_submission_id") @db.UniqueIdentifier
+  createdAt          DateTime  @map("created_at") @db.DateTime2
+  updatedAt          DateTime  @map("updated_at") @db.DateTime2
+  deletedAt          DateTime? @map("deleted_at") @db.DateTime2
+
+  @@unique([programStudyId, periodId, code], map: "UX_course_scope")
+  @@map("courses")
+}
+
+model LearningOutcome {
+  id                 String @id @db.UniqueIdentifier
+  courseId           String @map("course_id") @db.UniqueIdentifier
+  code               String @db.VarChar(32)
+  description        String @db.NVarChar(500)
+  programStudyId     String @map("program_study_id") @db.UniqueIdentifier
+  periodId           String @map("period_id") @db.UniqueIdentifier
+  sourceSubmissionId String @map("source_submission_id") @db.UniqueIdentifier
+
+  @@unique([courseId, code], map: "UX_learning_outcome")
+  @@map("learning_outcomes")
+}
+
+model Research {
+  id                 String            @id @db.UniqueIdentifier
+  title              String            @db.NVarChar(500)
+  researchType       String            @map("research_type") @db.VarChar(64)
+  fundingAmount      Decimal           @map("funding_amount") @db.Decimal(18, 2)
+  year               Int
+  programStudyId     String            @map("program_study_id") @db.UniqueIdentifier
+  periodId           String            @map("period_id") @db.UniqueIdentifier
+  sourceSubmissionId String            @map("source_submission_id") @db.UniqueIdentifier
+  createdAt          DateTime          @map("created_at") @db.DateTime2
+  updatedAt          DateTime          @map("updated_at") @db.DateTime2
+  deletedAt          DateTime?         @map("deleted_at") @db.DateTime2
+  students           ResearchStudent[]
+
+  @@map("research")
+}
+
+model ResearchStudent {
+  id                String   @id @db.UniqueIdentifier
+  researchId        String   @map("research_id") @db.UniqueIdentifier
+  studentIdentifier String   @map("student_identifier") @db.VarChar(64)
+  role              String   @db.VarChar(64)
+  research          Research @relation(fields: [researchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("research_students")
+}
+
+model CommunityService {
+  id                 String                    @id @db.UniqueIdentifier
+  title              String                    @db.NVarChar(500)
+  serviceType        String                    @map("service_type") @db.VarChar(64)
+  fundingAmount      Decimal                   @map("funding_amount") @db.Decimal(18, 2)
+  partnerName        String?                   @map("partner_name") @db.VarChar(255)
+  year               Int
+  programStudyId     String                    @map("program_study_id") @db.UniqueIdentifier
+  periodId           String                    @map("period_id") @db.UniqueIdentifier
+  sourceSubmissionId String                    @map("source_submission_id") @db.UniqueIdentifier
+  createdAt          DateTime                  @map("created_at") @db.DateTime2
+  updatedAt          DateTime                  @map("updated_at") @db.DateTime2
+  deletedAt          DateTime?                 @map("deleted_at") @db.DateTime2
+  students           CommunityServiceStudent[]
+
+  @@map("community_services")
+}
+
+model CommunityServiceStudent {
+  id                 String           @id @db.UniqueIdentifier
+  communityServiceId String           @map("community_service_id") @db.UniqueIdentifier
+  studentIdentifier  String           @map("student_identifier") @db.VarChar(64)
+  role               String           @db.VarChar(64)
+  communityService   CommunityService @relation(fields: [communityServiceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("community_service_students")
+}
+
+model Publication {
+  id                 String     @id @db.UniqueIdentifier
+  title              String     @db.NVarChar(500)
+  publicationType    String     @map("publication_type") @db.VarChar(64)
+  publicationLevel   String     @map("publication_level") @db.VarChar(64)
+  publishedAt        DateTime?  @map("published_at") @db.Date
+  programStudyId     String     @map("program_study_id") @db.UniqueIdentifier
+  periodId           String     @map("period_id") @db.UniqueIdentifier
+  sourceSubmissionId String     @map("source_submission_id") @db.UniqueIdentifier
+  createdAt          DateTime   @map("created_at") @db.DateTime2
+  updatedAt          DateTime   @map("updated_at") @db.DateTime2
+  deletedAt          DateTime?  @map("deleted_at") @db.DateTime2
+  citations          Citation[]
+
+  @@map("publications")
+}
+
+model Citation {
+  id            String      @id @db.UniqueIdentifier
+  publicationId String      @map("publication_id") @db.UniqueIdentifier
+  citedAt       DateTime    @map("cited_at") @db.Date
+  citationCount Int         @map("citation_count")
+  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("citations")
+}
+
+model IpOutput {
+  id                 String    @id @db.UniqueIdentifier
+  type               String    @db.VarChar(32)
+  title              String    @db.NVarChar(500)
+  registrationNo     String?   @map("registration_no") @db.VarChar(64)
+  programStudyId     String    @map("program_study_id") @db.UniqueIdentifier
+  periodId           String    @map("period_id") @db.UniqueIdentifier
+  sourceSubmissionId String    @map("source_submission_id") @db.UniqueIdentifier
+  createdAt          DateTime  @map("created_at") @db.DateTime2
+  updatedAt          DateTime  @map("updated_at") @db.DateTime2
+  deletedAt          DateTime? @map("deleted_at") @db.DateTime2
+
+  @@map("ip_outputs")
+}
+
+model Achievement {
+  id                 String    @id @db.UniqueIdentifier
+  studentIdentifier  String    @map("student_identifier") @db.VarChar(64)
+  title              String    @db.NVarChar(500)
+  category           String    @db.VarChar(32)
+  level              String    @db.VarChar(32)
+  achievedAt         DateTime  @map("achieved_at") @db.Date
+  programStudyId     String    @map("program_study_id") @db.UniqueIdentifier
+  periodId           String    @map("period_id") @db.UniqueIdentifier
+  sourceSubmissionId String    @map("source_submission_id") @db.UniqueIdentifier
+  createdAt          DateTime  @map("created_at") @db.DateTime2
+  updatedAt          DateTime  @map("updated_at") @db.DateTime2
+  deletedAt          DateTime? @map("deleted_at") @db.DateTime2
+
+  @@map("achievements")
+}
+
+model TracerResponse {
+  id                 String    @id @db.UniqueIdentifier
+  alumniIdentifier   String    @map("alumni_identifier") @db.VarChar(64)
+  waitingDays        Int?      @map("waiting_days")
+  employmentStatus   String    @map("employment_status") @db.VarChar(32)
+  fieldSuitability   Boolean   @map("field_suitability") @db.Bit
+  programStudyId     String    @map("program_study_id") @db.UniqueIdentifier
+  periodId           String    @map("period_id") @db.UniqueIdentifier
+  sourceSubmissionId String    @map("source_submission_id") @db.UniqueIdentifier
+  createdAt          DateTime  @map("created_at") @db.DateTime2
+  updatedAt          DateTime  @map("updated_at") @db.DateTime2
+  deletedAt          DateTime? @map("deleted_at") @db.DateTime2
+
+  @@map("tracer_responses")
+}
+
+model Partnership {
+  id                 String    @id @db.UniqueIdentifier
+  name               String    @db.VarChar(255)
+  type               String    @db.VarChar(64)
+  startDate          DateTime  @map("start_date") @db.Date
+  endDate            DateTime? @map("end_date") @db.Date
+  programStudyId     String    @map("program_study_id") @db.UniqueIdentifier
+  periodId           String    @map("period_id") @db.UniqueIdentifier
+  sourceSubmissionId String    @map("source_submission_id") @db.UniqueIdentifier
+  createdAt          DateTime  @map("created_at") @db.DateTime2
+  updatedAt          DateTime  @map("updated_at") @db.DateTime2
+  deletedAt          DateTime? @map("deleted_at") @db.DateTime2
+
+  @@map("partnerships")
 }
 
 model ActionLog {
@@ -272,18 +516,4 @@ model FailedLoginLog {
 
   @@id([id, email])
   @@map("failed_login_logs")
-}
-
-model ProgramStudy {
-  id          String           @id @db.UniqueIdentifier
-  name        String           @db.VarChar(255)
-  slug        String           @unique @db.VarChar(255)
-  sortname    String?          @db.VarChar(255)
-  level       String           @db.Char(2)
-  createdAt   DateTime         @map("created_at") @db.DateTime2
-  updatedAt   DateTime         @map("updated_at") @db.DateTime2
-  deletedAt   DateTime?        @map("deleted_at") @db.DateTime2
-  submissions DataSubmission[]
-
-  @@map("program_studies")
 }

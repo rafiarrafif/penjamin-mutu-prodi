@@ -28,8 +28,6 @@ export class DeleteDepartmentRepository implements DeleteDepartmentRepositoryPor
           departmentId,
           startDate: { lte: today },
           OR: [{ endDate: null }, { endDate: { gte: today } }],
-          department: { deletedAt: null },
-          requirement: { deletedAt: null },
         },
       });
       if (activePicCount > 0) {

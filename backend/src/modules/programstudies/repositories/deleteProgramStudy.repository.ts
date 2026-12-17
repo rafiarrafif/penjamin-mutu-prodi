@@ -9,7 +9,7 @@ export abstract class DeleteProgramStudyRepository {
   }
 
   static countSubmissions(programStudyId: string) {
-    return prisma.dataSubmission.count({
+    return prisma.miniworldSubmission.count({
       where: { programStudyId, deletedAt: null },
     });
   }

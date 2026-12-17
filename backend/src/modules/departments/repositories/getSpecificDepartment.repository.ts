@@ -25,14 +25,6 @@ export class GetSpecificDepartmentRepository implements GetSpecificDepartmentRep
           include: { account: { select: { id: true, fullname: true } } },
           orderBy: { startDate: "asc" },
         },
-        pics: {
-          where: {
-            startDate: { lte: today },
-            OR: [{ endDate: null }, { endDate: { gte: today } }],
-            requirement: { deletedAt: null },
-          },
-          include: { requirement: { select: { id: true, name: true } } },
-        },
       },
     });
     if (!department) return null;
@@ -49,12 +41,6 @@ export class GetSpecificDepartmentRepository implements GetSpecificDepartmentRep
           account_id: member.accountId,
           fullname: member.account.fullname,
           start_date: member.startDate.toISOString().slice(0, 10),
-        }),
-      ),
-      assigned_data_requirements: department.pics.map(
-        (pic: { requirement: { id: string; name: string } }) => ({
-          id: pic.requirement.id,
-          name: pic.requirement.name,
         }),
       ),
     };

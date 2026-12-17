@@ -15,9 +15,11 @@ export class CreateNewDepartmentRepository implements CreateNewDepartmentReposit
 
   create({ name, description, accountIdCreator }: CreateDepartmentRecord) {
     const now = new Date();
+    const code = `DEP-${crypto.randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase()}`;
     return this.db.department.create({
       data: {
         id: crypto.randomUUID(),
+        code,
         name,
         description: description ?? null,
         accountIdCreator,

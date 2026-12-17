@@ -6,12 +6,17 @@ import { errorResponse } from "./helper/response";
 import { accountsRouter } from "./modules/accounts/router";
 import { sessionsRouter } from "./modules/sessions/router";
 import { departmentsRouter } from "./modules/departments/router";
-import { documentsRouter } from "./modules/documents/router";
 import { logsRouter } from "./modules/logs/router";
-import { submissionsRouter } from "./modules/submissions/router";
-import { entriesRouter } from "./modules/entries/router";
-import { scoringRouter } from "./modules/scoring/router";
 import { programStudiesRouter } from "./modules/programstudies/router";
+import { lecturerDataRouter } from "./modules/lecturerdata/router";
+import { studentDataRouter } from "./modules/studentdata/router";
+import { curriculumRouter } from "./modules/curriculum/router";
+import { researchRouter } from "./modules/research/router";
+import { communityServiceRouter } from "./modules/communityservice/router";
+import { publicationsRouter } from "./modules/publications/router";
+import { achievementsTracerRouter } from "./modules/achievementstracer/router";
+import { miniworldRouter } from "./modules/miniworld/router";
+import { submissionsRouter } from "./modules/submissions/router";
 
 const enableCors = process.env.ENABLE_CORS?.trim().toLowerCase() === "true";
 
@@ -100,9 +105,14 @@ export const router = new Elysia()
   .use(accountsRouter)
   .use(sessionsRouter)
   .use(departmentsRouter)
-  .use(documentsRouter)
   .use(logsRouter)
-  .use(submissionsRouter)
-  .use(entriesRouter)
-  .use(scoringRouter)
-  .use(programStudiesRouter);
+  .use(programStudiesRouter)
+  .use(lecturerDataRouter)
+  .use(studentDataRouter)
+  .use(curriculumRouter)
+  .use(researchRouter)
+  .use(communityServiceRouter)
+  .use(publicationsRouter)
+  .use(achievementsTracerRouter)
+  .use(miniworldRouter)
+  .use(submissionsRouter);

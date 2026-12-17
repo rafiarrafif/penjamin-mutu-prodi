@@ -14,10 +14,16 @@ export abstract class CreateProgramStudyRepository {
     return prisma.programStudy.create({
       data: {
         id: crypto.randomUUID(),
+        code: input.slug
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "-")
+          .slice(0, 32),
         name: input.name,
         slug: input.slug,
         sortname: input.sortname ?? null,
         level: input.level,
+        kind: "PRODI",
+        isActive: true,
         createdAt: now,
         updatedAt: now,
         deletedAt: null,

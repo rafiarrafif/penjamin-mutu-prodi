@@ -42,14 +42,6 @@ import { GetDepartmentMembersController } from "./controllers/getDepartmentMembe
 import { GetDepartmentMembersService } from "./services/getDepartmentMembers.service";
 import { GetDepartmentMembersRepository } from "./repositories/getDepartmentMembers.repository";
 import { getDepartmentMembersDocumentation } from "./documentations/getDepartmentMembers.documentation";
-import { AssignDepartmentPicController } from "./controllers/assignDepartmentPic.controller";
-import { AssignDepartmentPicService } from "./services/assignDepartmentPic.service";
-import { AssignDepartmentPicRepository } from "./repositories/assignDepartmentPic.repository";
-import { assignDepartmentPicDocumentation } from "./documentations/assignDepartmentPic.documentation";
-import { UnassignDepartmentPicController } from "./controllers/unassignDepartmentPic.controller";
-import { UnassignDepartmentPicService } from "./services/unassignDepartmentPic.service";
-import { UnassignDepartmentPicRepository } from "./repositories/unassignDepartmentPic.repository";
-import { unassignDepartmentPicDocumentation } from "./documentations/unassignDepartmentPic.documentation";
 
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret) throw new Error("JWT_SECRET is not configured");
@@ -97,18 +89,6 @@ const unassignMemberController = new UnassignDepartmentMemberController(
 const getMembersController = new GetDepartmentMembersController(
   new GetDepartmentMembersService(new GetDepartmentMembersRepository(prisma)),
 );
-const assignPicController = new AssignDepartmentPicController(
-  new AssignDepartmentPicService(
-    new AssignDepartmentPicRepository(prisma),
-    actionLogService,
-  ),
-);
-const unassignPicController = new UnassignDepartmentPicController(
-  new UnassignDepartmentPicService(
-    new UnassignDepartmentPicRepository(prisma),
-    actionLogService,
-  ),
-);
 
 const departmentsReadRouter = new Elysia({ name: "departments.read" })
   .use(jwt({ name: "jwt", secret: jwtSecret }))
@@ -155,16 +135,6 @@ const departmentsWriteRouter = new Elysia({ name: "departments.write" })
     "/departments/members/unassign",
     (context) => unassignMemberController.handle(context),
     { detail: unassignDepartmentMemberDocumentation },
-  )
-  .post(
-    "/departments/pics/assign",
-    (context) => assignPicController.handle(context),
-    { detail: assignDepartmentPicDocumentation },
-  )
-  .post(
-    "/departments/pics/unassign",
-    (context) => unassignPicController.handle(context),
-    { detail: unassignDepartmentPicDocumentation },
   );
 
 export const departmentsRouter = new Elysia({ name: "departments" })

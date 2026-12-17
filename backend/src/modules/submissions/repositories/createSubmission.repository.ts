@@ -31,6 +31,13 @@ export abstract class CreateSubmissionRepository {
           400,
         );
 
+      const programStudy = await tx.programStudy.findFirst({
+        where: { id: input.program_study_id, deletedAt: null },
+        select: { id: true },
+      });
+      if (!programStudy)
+        throw createError("Active program study not found.", 404);
+
       const now = new Date();
       const submissionId = crypto.randomUUID();
       await tx.dataSubmission.create({
@@ -38,6 +45,7 @@ export abstract class CreateSubmissionRepository {
           id: submissionId,
           dataRequirementId: requirement.id,
           periodId: period.id,
+          programStudyId: programStudy.id,
           status: "hold",
           isPublic: input.is_public,
           proofLink: input.proof_link ?? null,
@@ -94,6 +102,7 @@ export abstract class CreateSubmissionRepository {
         id: submissionId,
         data_requirement_id: requirement.id,
         period_id: period.id,
+        program_study_id: programStudy.id,
         status: "hold",
         reviewer_message: null,
         reviewed_at: null,

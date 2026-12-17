@@ -111,6 +111,7 @@ model Account {
   actionLogs               ActionLog[]
   departmentPicAssignments DepartmentPic[]       @relation("DepartmentPicAssigner")
   departmentsCreated       Department[]          @relation("DepartmentCreator")
+  scoringResultAssignments ScoringResult[]       @relation("ScoringResultAssigner")
 
   @@map("accounts")
 }
@@ -188,6 +189,8 @@ model DataSubmission {
   period            Period          @relation(fields: [periodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   dataEntry         DataEntry?
   scoringResults    ScoringResult[]
+  programStudy      ProgramStudy?   @relation(fields: [programStudyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  programStudyId    String          @map("program_study_id") @db.UniqueIdentifier
 
   @@map("data_submissions")
 }
@@ -209,16 +212,19 @@ model ScoringMethod {
 }
 
 model ScoringResult {
-  dataSubmissionId String         @map("data_submission_id") @db.UniqueIdentifier
-  scoringMethodId  String         @map("scoring_method_id") @db.UniqueIdentifier
-  periodId         String         @map("period") @db.UniqueIdentifier
-  result           String?        @db.VarChar(255)
-  status           String         @default("loading") @db.VarChar(8)
-  createdAt        DateTime       @map("created_at") @db.DateTime2
-  updatedAt        DateTime       @map("updated_at") @db.DateTime2
-  dataSubmission   DataSubmission @relation(fields: [dataSubmissionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  scoringMethod    ScoringMethod  @relation(fields: [scoringMethodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  period           Period         @relation(fields: [periodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  dataSubmissionId  String         @map("data_submission_id") @db.UniqueIdentifier
+  scoringMethodId   String         @map("scoring_method_id") @db.UniqueIdentifier
+  periodId          String         @map("period") @db.UniqueIdentifier
+  accountIdAssigner String?        @map("account_id_assigner") @db.UniqueIdentifier
+  result            String?        @db.VarChar(255)
+  description       String?        @db.VarChar(500)
+  status            String         @default("loading") @db.VarChar(32)
+  createdAt         DateTime       @map("created_at") @db.DateTime2
+  updatedAt         DateTime       @map("updated_at") @db.DateTime2
+  dataSubmission    DataSubmission @relation(fields: [dataSubmissionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  scoringMethod     ScoringMethod  @relation(fields: [scoringMethodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  period            Period         @relation(fields: [periodId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  assigner          Account?       @relation("ScoringResultAssigner", fields: [accountIdAssigner], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([dataSubmissionId, scoringMethodId, periodId])
   @@map("scoring_result")
@@ -266,4 +272,18 @@ model FailedLoginLog {
 
   @@id([id, email])
   @@map("failed_login_logs")
+}
+
+model ProgramStudy {
+  id          String           @id @db.UniqueIdentifier
+  name        String           @db.VarChar(255)
+  slug        String           @unique @db.VarChar(255)
+  sortname    String?          @db.VarChar(255)
+  level       String           @db.Char(2)
+  createdAt   DateTime         @map("created_at") @db.DateTime2
+  updatedAt   DateTime         @map("updated_at") @db.DateTime2
+  deletedAt   DateTime?        @map("deleted_at") @db.DateTime2
+  submissions DataSubmission[]
+
+  @@map("program_studies")
 }

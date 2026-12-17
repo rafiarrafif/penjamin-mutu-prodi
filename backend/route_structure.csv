@@ -64,3 +64,10 @@ POST /scoring/results/calculate,Start a scoring job for an accepted submission a
 POST /scoring/results/abort,Abort a loading scoring job for an active PIC-linked submission,1,1*,0,1,1
 POST /accounts/purgefromadmin,Permanently purge a soft-deleted account and its dependent personal records,1,0,0,1,1
 GET /,Health and basic API welcome endpoint,0,0,0,0,0
+POST /programstudies/,Create a program study,1,0,0,1,1
+POST /programstudies/getalllist,List active program studies with search and pagination,1,1,1,1,1
+POST /programstudies/edit,Edit a program study,1,0,0,1,1
+POST /programstudies/delete,Soft-delete a program study,1,0,0,1,1
+POST /programstudies/getdeleted,List soft-deleted program studies,1,0,0,1,1
+POST /programstudies/purge,Permanently purge a soft-deleted unreferenced program study,1,0,0,0,1
+POST /programstudies/getspecific,Retrieve a program study with active submissions,1,1,1,1,1

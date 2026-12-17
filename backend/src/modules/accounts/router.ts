@@ -46,6 +46,10 @@ import { PurgeFromAdminRepository } from "./repositories/purgeFromAdmin.reposito
 import { purgeFromAdminDocumentation } from "./documentations/purgeFromAdmin.documentation";
 import { GetDeletedAccountsController } from "./controllers/getDeletedAccounts.controller";
 import { getDeletedAccountsDocumentation } from "./documentations/getDeletedAccounts.documentation";
+import { RestoreAccountController } from "./controllers/restoreAccount.controller";
+import { RestoreAccountService } from "./services/restoreAccount.service";
+import { RestoreAccountRepository } from "./repositories/restoreAccount.repository";
+import { restoreAccountDocumentation } from "./documentations/restoreAccount.documentation";
 
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret) throw new Error("JWT_SECRET is not configured");
@@ -85,6 +89,9 @@ const selfEditController = new SelfEditController(
 );
 const purgeController = new PurgeFromAdminController(
   new PurgeFromAdminService(new PurgeFromAdminRepository(prisma)),
+);
+const restoreController = new RestoreAccountController(
+  new RestoreAccountService(new RestoreAccountRepository(prisma)),
 );
 
 const accountsPublicRouter = new Elysia({ name: "accounts.public" })
@@ -135,7 +142,10 @@ const accountsDirectorRouter = new Elysia({ name: "accounts.director" })
     "/accounts/approvalprovision",
     (context) => approvalController.handle(context),
     { detail: approvalProvisionDocumentation },
-  );
+  )
+  .post("/accounts/restore", (context) => restoreController.handle(context), {
+    detail: restoreAccountDocumentation,
+  });
 
 const accountsLecturerRouter = new Elysia({ name: "accounts.lecturer" })
   .use(jwt({ name: "jwt", secret: jwtSecret, exp: "7d" }))

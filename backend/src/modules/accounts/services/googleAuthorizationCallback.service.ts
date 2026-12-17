@@ -2,6 +2,7 @@ import { getGoogleProvider } from "../../../utils/googleOAuth";
 import { getRedisClient, getRedisKey } from "../../../utils/redis";
 import type { UpdateGoogleAccountForLoginRepositoryPort } from "../repositories/updateGoogleAccountForLogin.repository";
 import type { CreateSessionService } from "../../sessions/services/createSession.service";
+import { sendEmailSafely } from "../../../utils/email";
 
 export class GoogleAuthorizationCallbackService {
   constructor(
@@ -69,6 +70,12 @@ export class GoogleAuthorizationCallbackService {
       userAgent,
       ipAddress,
     })) as { id: string };
+    const loginAccount = account as { email: string; fullname: string };
+    await sendEmailSafely({
+      to: loginAccount.email,
+      subject: "New sign-in to your RSIProject account",
+      text: `Hello ${loginAccount.fullname},\n\nA sign-in to your RSIProject account was completed at ${new Date().toISOString()}. If this was not you, please contact the system administrator.`,
+    });
     return { sessionId: session.id, account };
   }
 }

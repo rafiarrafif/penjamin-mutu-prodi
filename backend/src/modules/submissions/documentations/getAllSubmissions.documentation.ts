@@ -101,6 +101,22 @@ export const getAllSubmissionsDocumentation: OpenAPIV3.OperationObject = {
                     },
                     created_at: { type: "string", format: "date-time" },
                     updated_at: { type: "string", format: "date-time" },
+                    study: {
+                      type: "object",
+                      nullable: true,
+                      required: ["id", "name", "slug", "sortname", "level"],
+                      properties: {
+                        id: { type: "string", format: "uuid" },
+                        name: { type: "string", maxLength: 255 },
+                        slug: { type: "string", maxLength: 255 },
+                        sortname: {
+                          type: "string",
+                          nullable: true,
+                          maxLength: 255,
+                        },
+                        level: { type: "string", minLength: 2, maxLength: 2 },
+                      },
+                    },
                     entry: {
                       type: "object",
                       nullable: true,

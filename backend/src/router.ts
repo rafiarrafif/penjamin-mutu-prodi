@@ -11,45 +11,50 @@ import { logsRouter } from "./modules/logs/router";
 import { submissionsRouter } from "./modules/submissions/router";
 import { entriesRouter } from "./modules/entries/router";
 import { scoringRouter } from "./modules/scoring/router";
+import { programStudiesRouter } from "./modules/programstudies/router";
+
+const enableCors = process.env.ENABLE_CORS?.trim().toLowerCase() === "true";
 
 const configuredCorsOrigins = (process.env.ALLOWED_CORS ?? "")
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-if (configuredCorsOrigins.length === 0)
+if (enableCors && configuredCorsOrigins.length === 0)
   throw new Error("ALLOWED_CORS must contain at least one allowed origin");
 
-const allowedCorsOrigins = configuredCorsOrigins.map((origin) => {
-  const hasHttpScheme = /^https?:\/\//i.test(origin);
-  const scheme = hasHttpScheme ? "" : "https://";
-  const candidate = new URL(`${scheme}${origin}`);
-  const isLoopback = ["localhost", "127.0.0.1", "::1"].includes(
-    candidate.hostname,
-  );
-  const normalizedOrigin = hasHttpScheme
-    ? candidate
-    : new URL(`${isLoopback ? "http" : "https"}://${origin}`);
+const allowedCorsOrigins = enableCors
+  ? configuredCorsOrigins.map((origin) => {
+      const hasHttpScheme = /^https?:\/\//i.test(origin);
+      const scheme = hasHttpScheme ? "" : "https://";
+      const candidate = new URL(`${scheme}${origin}`);
+      const isLoopback = ["localhost", "127.0.0.1", "::1"].includes(
+        candidate.hostname,
+      );
+      const normalizedOrigin = hasHttpScheme
+        ? candidate
+        : new URL(`${isLoopback ? "http" : "https"}://${origin}`);
 
-  if (
-    !["http:", "https:"].includes(normalizedOrigin.protocol) ||
-    normalizedOrigin.pathname !== "/" ||
-    normalizedOrigin.search ||
-    normalizedOrigin.hash ||
-    normalizedOrigin.username ||
-    normalizedOrigin.password
-  )
-    throw new Error(`ALLOWED_CORS contains an invalid origin: ${origin}`);
+      if (
+        !["http:", "https:"].includes(normalizedOrigin.protocol) ||
+        normalizedOrigin.pathname !== "/" ||
+        normalizedOrigin.search ||
+        normalizedOrigin.hash ||
+        normalizedOrigin.username ||
+        normalizedOrigin.password
+      )
+        throw new Error(`ALLOWED_CORS contains an invalid origin: ${origin}`);
 
-  return normalizedOrigin.origin;
-});
+      return normalizedOrigin.origin;
+    })
+  : true;
 
 const allowDirectAccess =
   process.env.ALLOW_DIRECT_ACCESS?.trim().toLowerCase() === "true";
 
 export const router = new Elysia()
   .onRequest(({ request, set, status }) => {
-    if (!allowDirectAccess && !request.headers.has("origin"))
+    if (enableCors && !allowDirectAccess && !request.headers.has("origin"))
       return status(
         403,
         errorResponse(
@@ -99,4 +104,5 @@ export const router = new Elysia()
   .use(logsRouter)
   .use(submissionsRouter)
   .use(entriesRouter)
-  .use(scoringRouter);
+  .use(scoringRouter)
+  .use(programStudiesRouter);

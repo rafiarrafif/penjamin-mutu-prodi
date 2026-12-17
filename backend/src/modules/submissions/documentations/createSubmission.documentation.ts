@@ -14,12 +14,14 @@ export const createSubmissionDocumentation: OpenAPIV3.OperationObject = {
             "operationType",
             "data_requirement_id",
             "period_id",
+            "program_study_id",
             "file",
           ],
           properties: {
             operationType: { type: "string", enum: ["CREATE"] },
             data_requirement_id: { type: "string", format: "uuid" },
             period_id: { type: "string", format: "uuid" },
+            program_study_id: { type: "string", format: "uuid" },
             file: { type: "string", format: "binary", maxLength: 10485760 },
             is_secret: { type: "boolean", default: false },
             is_public: {
@@ -62,6 +64,7 @@ export const createSubmissionDocumentation: OpenAPIV3.OperationObject = {
                     "id",
                     "data_requirement_id",
                     "period_id",
+                    "program_study_id",
                     "status",
                     "reviewer_message",
                     "reviewed_at",
@@ -73,6 +76,7 @@ export const createSubmissionDocumentation: OpenAPIV3.OperationObject = {
                     id: { type: "string", format: "uuid" },
                     data_requirement_id: { type: "string", format: "uuid" },
                     period_id: { type: "string", format: "uuid" },
+                    program_study_id: { type: "string", format: "uuid" },
                     status: {
                       type: "string",
                       enum: ["hold", "accept", "reject", "revision"],

@@ -2,6 +2,7 @@
 
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Download } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import type { z } from 'zod'
@@ -19,10 +20,12 @@ import {
   isPeriodPast,
 } from '@/features/derived/use-derived'
 import {
+  useDownloadRequirementTemplateMutation,
   usePeriodsQuery,
   useRequirementColumnsQuery,
   useRequirementsQuery,
 } from '@/features/documents/use-documents'
+import { base64ToBlob, triggerBlobDownload } from '@/lib/api/download'
 import {
   useProgramMembersQuery,
   useProgramsQuery,
@@ -161,6 +164,44 @@ function UploadSubmissionForm() {
   const watchedReqId = form.watch('data_requirement_id')
   const watchedPeriodId = form.watch('period_id')
   const reqColumnsQuery = useRequirementColumnsQuery(watchedReqId)
+  const downloadTemplateMut = useDownloadRequirementTemplateMutation(watchedReqId)
+
+  async function handleDownloadTemplate() {
+    if (!watchedReqId) return
+    try {
+      const res = await downloadTemplateMut.mutateAsync()
+      const item = res.data[0]
+      if (item?.file_data_base64) {
+        const blob = base64ToBlob(
+          item.file_data_base64,
+          item.content_type || 'text/csv',
+        )
+        triggerBlobDownload(blob, item.file_name || 'template-kebutuhan.csv')
+      } else {
+        const cols = (reqColumnsQuery.data ?? []).map(getRequirementColumnName)
+        if (cols.length > 0) {
+          const blob = new Blob([`${cols.join(',')}\n`], {
+            type: 'text/csv;charset=utf-8',
+          })
+          triggerBlobDownload(blob, 'template-kebutuhan.csv')
+        }
+      }
+    } catch {
+      const cols = (reqColumnsQuery.data ?? []).map(getRequirementColumnName)
+      if (cols.length > 0) {
+        const blob = new Blob([`${cols.join(',')}\n`], {
+          type: 'text/csv;charset=utf-8',
+        })
+        triggerBlobDownload(blob, 'template-kebutuhan.csv')
+      } else {
+        showToast({
+          variant: 'error',
+          title: 'Template belum tersedia',
+          description: 'Kebutuhan data ini belum memiliki template kolom CSV.',
+        })
+      }
+    }
+  }
 
   const selectedRequirement = useMemo(
     () => requirements.find((r) => r.id === watchedReqId) ?? null,
@@ -214,10 +255,21 @@ function UploadSubmissionForm() {
         ? await normalizeSubmissionCsvFile(selectedFile, expectedColumns)
         : selectedFile
 
+      const selectedProg = (programsQuery.data ?? []).find(
+        (p) => p.id === values.program_id,
+      )
+      const selectedPeriod = compatiblePeriods.find(
+        (p) => p.id === values.period_id,
+      )
+
       const res = await uploadMut.mutateAsync({
         data_requirement_id: values.data_requirement_id,
         period_id: values.period_id,
         program_id: values.program_id || undefined,
+        requirement_name: selectedRequirement?.name,
+        program_code: selectedProg?.code,
+        period_label: selectedPeriod?.label,
+        period_year: selectedPeriod?.year,
         file: fileToUpload,
         proof_link: values.proof_link || null,
         is_secret: values.is_secret,
@@ -326,6 +378,48 @@ function UploadSubmissionForm() {
               Kolom bertanda * wajib diisi. Maksimal ukuran file 10 MB.
             </CardDescription>
 
+            <div className="mt-3 grid grid-cols-1 gap-2 rounded-[8px] border border-[#DCE7EF] bg-[#F8FBFD] p-3 text-[11.5px] sm:grid-cols-3">
+              <div className="flex items-start gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-teal text-[10.5px] font-bold text-white">
+                  1
+                </span>
+                <div>
+                  <div className="font-bold text-ink-primary">
+                    Pilih Prodi &amp; Data
+                  </div>
+                  <div className="text-ink-muted">
+                    Tentukan prodi, kebutuhan, &amp; periode.
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-teal text-[10.5px] font-bold text-white">
+                  2
+                </span>
+                <div>
+                  <div className="font-bold text-ink-primary">
+                    Siapkan Berkas
+                  </div>
+                  <div className="text-ink-muted">
+                    Unduh template CSV bila tersedia.
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-teal text-[10.5px] font-bold text-white">
+                  3
+                </span>
+                <div>
+                  <div className="font-bold text-ink-primary">
+                    Unggah &amp; Cek
+                  </div>
+                  <div className="text-ink-muted">
+                    Format CSV otomatis dirapikan sistem.
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <form
               onSubmit={form.handleSubmit(onSubmit)}
               className="mt-4 flex flex-col gap-4"
@@ -376,6 +470,26 @@ function UploadSubmissionForm() {
                 error={form.formState.errors.data_requirement_id?.message}
                 {...form.register('data_requirement_id')}
               />
+
+              {watchedReqId && (reqColumnsQuery.data?.length ?? 0) > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#BEE0F0] bg-[#EEF8FD] px-3.5 py-2.5 text-[12px] text-[#0E5A7A]">
+                  <span>
+                    Kebutuhan ini memiliki{' '}
+                    <strong>{reqColumnsQuery.data?.length} kolom template CSV</strong>.
+                    Gunakan template agar penilaian otomatis berjalan lancar.
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    isLoading={downloadTemplateMut.isPending}
+                    onClick={() => void handleDownloadTemplate()}
+                  >
+                    <Download className="mr-1.5 h-3.5 w-3.5" />
+                    Unduh Template CSV
+                  </Button>
+                </div>
+              )}
 
               <SelectField
                 label="Periode Pelaporan"

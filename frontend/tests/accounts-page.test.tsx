@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import AccountsPage from '@/app/(app)/accounts/page'
@@ -65,10 +65,11 @@ describe('AccountsPage render & UserDetailModal flow', () => {
     expect(screen.getByText('Dr. Budi Santoso')).toBeInTheDocument()
 
     fireEvent.click(screen.getByText('Dr. Budi Santoso'))
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toBeInTheDocument()
     expect(screen.getByText('Detail User')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Edit' }))
     expect(screen.getByText('Edit Detail User')).toBeInTheDocument()
     expect(screen.getByDisplayValue('Dr. Budi Santoso')).toBeInTheDocument()
   })

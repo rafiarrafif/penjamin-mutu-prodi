@@ -12,19 +12,32 @@ export const ProgramKindSchema = z.enum(['PRODI', 'FAKULTAS'])
 export const ProgramSchema = z
   .object({
     id: z.string(),
-    code: z.string().optional(),
-    sortname: z.string().optional(),
-    slug: z.string().optional(),
+    code: z.string().nullable().optional(),
+    sortname: z.string().nullable().optional(),
+    slug: z.string().nullable().optional(),
     name: z.string(),
-    level: ProgramLevelSchema.or(z.string()),
+    level: ProgramLevelSchema.or(z.string()).default('S1'),
     kind: ProgramKindSchema.default('PRODI'),
     is_active: z.boolean().default(true),
     created_at: z.string().optional(),
     updated_at: z.string().optional(),
   })
   .passthrough()
+  .transform((d) => {
+    const resolvedCode =
+      d.code?.trim() ||
+      d.sortname?.trim() ||
+      d.slug?.trim()?.toUpperCase() ||
+      d.level ||
+      'PRODI'
+    return {
+      ...d,
+      code: resolvedCode,
+    }
+  })
 
 export type Program = z.infer<typeof ProgramSchema>
+export type ProgramStudy = Program
 
 export const ProgramFormSchema = z.object({
   code: z

@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { evaluateScoringFormula } from '../lib/scoring/formula-engine'
 
 const STORE_FILE = path.resolve(
   process.cwd(),
@@ -21,6 +22,17 @@ export const MULTIPRODI_ROUTES = new Set([
   'scoring/manual',
   'scoring/comments',
   'scoring/history',
+  'miniworld/ingest',
+  'miniworld/rows',
+  'miniworld/views/calculate',
+  'miniworld/lecturers/getalllist',
+  'miniworld/students/cohorts/getalllist',
+  'miniworld/research/projects/getalllist',
+  'miniworld/communityservice/projects/getalllist',
+  'miniworld/publications/getalllist',
+  'miniworld/achievements/records/getalllist',
+  'miniworld/achievements/tracer/getalllist',
+  'miniworld/curriculum/courses/getalllist',
 ])
 
 export interface MultiprodiStore {
@@ -102,6 +114,22 @@ export interface MultiprodiStore {
     reason?: string | null
     created_at: string
   }>
+  miniworld_rows: Array<{
+    id: string
+    submission_id: string
+    data_requirement_id: string
+    requirement_name?: string | null
+    program_study_id?: string | null
+    program_code?: string | null
+    period_id?: string | null
+    period_label?: string | null
+    cohort_year?: string | null
+    miniworld_table: string
+    row_index: number
+    data: Record<string, unknown>
+    is_superseded: boolean
+    created_at: string
+  }>
 }
 
 function defaultStore(): MultiprodiStore {
@@ -155,6 +183,7 @@ function defaultStore(): MultiprodiStore {
     scoring_results: [],
     scoring_comments: [],
     scoring_history: [],
+    miniworld_rows: [],
   }
 }
 
@@ -545,6 +574,289 @@ export async function handleMultiprodiFallback(
       ? store.scoring_history.filter((h) => h.result_id === rid)
       : store.scoring_history
     return envelope(items)
+  }
+
+  if (joinedPath === 'miniworld/ingest') {
+    const submissionId = String(payload.submission_id || '')
+    const reqId = String(payload.data_requirement_id || '')
+    const reqName =
+      typeof payload.requirement_name === 'string'
+        ? payload.requirement_name
+        : ''
+    const progId =
+      typeof payload.program_study_id === 'string'
+        ? payload.program_study_id
+        : typeof payload.program_id === 'string'
+          ? payload.program_id
+          : null
+    const progCode =
+      typeof payload.program_code === 'string' ? payload.program_code : null
+    const periodId =
+      typeof payload.period_id === 'string' ? payload.period_id : null
+    const periodLabel =
+      typeof payload.period_label === 'string' ? payload.period_label : null
+    const defaultYear =
+      payload.default_year !== undefined && payload.default_year !== null
+        ? String(payload.default_year)
+        : null
+    const headers = Array.isArray(payload.headers)
+      ? payload.headers.map((h) => String(h))
+      : []
+    const rawRows = Array.isArray(payload.rows) ? payload.rows : []
+
+    const lowerName = reqName.toLowerCase()
+    const miniworldTable =
+      typeof payload.miniworld_table === 'string' && payload.miniworld_table
+        ? payload.miniworld_table
+        : lowerName.includes('dosen') || lowerName.includes('lecturer')
+          ? 'lecturers'
+          : lowerName.includes('angkatan') ||
+              lowerName.includes('mahasiswa') ||
+              lowerName.includes('lulus') ||
+              lowerName.includes('eap')
+            ? 'cohorts'
+            : lowerName.includes('penelitian') || lowerName.includes('research')
+              ? 'research'
+              : lowerName.includes('pengabdian') || lowerName.includes('pkm')
+                ? 'community_service'
+                : lowerName.includes('publikasi') ||
+                    lowerName.includes('sitasi') ||
+                    lowerName.includes('hki')
+                  ? 'publications'
+                  : lowerName.includes('prestasi') ||
+                      lowerName.includes('lomba') ||
+                      lowerName.includes('penghargaan')
+                    ? 'achievements'
+                    : lowerName.includes('survey') ||
+                        lowerName.includes('tracer')
+                      ? 'tracer_responses'
+                      : lowerName.includes('kurikulum') ||
+                          lowerName.includes('mata kuliah') ||
+                          lowerName.includes('praktikum')
+                        ? 'courses'
+                        : lowerName.includes('kerjasama')
+                          ? 'partnerships'
+                          : 'custom_csv'
+
+    if (submissionId) {
+      for (const existing of store.miniworld_rows) {
+        if (
+          !existing.is_superseded &&
+          existing.data_requirement_id === reqId &&
+          existing.period_id === periodId &&
+          existing.program_study_id === progId &&
+          existing.submission_id !== submissionId
+        ) {
+          existing.is_superseded = true
+        }
+      }
+      store.miniworld_rows = store.miniworld_rows.filter(
+        (r) => r.submission_id !== submissionId,
+      )
+    }
+
+    const extractCohortYear = (rowObj: Record<string, unknown>): string | null => {
+      for (const [k, v] of Object.entries(rowObj)) {
+        const lk = k.toLowerCase()
+        if (
+          lk.includes('angkatan') ||
+          lk.includes('tahun') ||
+          lk === 'year' ||
+          lk.includes('cohort')
+        ) {
+          const m = String(v ?? '').match(/\b(19|20)\d{2}\b/)
+          if (m) return m[0]
+        }
+      }
+      if (defaultYear) {
+        const m = defaultYear.match(/\b(19|20)\d{2}\b/)
+        if (m) return m[0]
+      }
+      return null
+    }
+
+    const inserted: MultiprodiStore['miniworld_rows'] = []
+    rawRows.forEach((rawRow, idx) => {
+      const rowObj: Record<string, unknown> = {}
+      if (Array.isArray(rawRow)) {
+        headers.forEach((h, colIdx) => {
+          rowObj[h] = rawRow[colIdx] ?? ''
+        })
+      } else if (rawRow && typeof rawRow === 'object') {
+        Object.assign(rowObj, rawRow as Record<string, unknown>)
+      }
+      const entry = {
+        id: crypto.randomUUID(),
+        submission_id: submissionId || crypto.randomUUID(),
+        data_requirement_id: reqId,
+        requirement_name: reqName || null,
+        program_study_id: progId,
+        program_code: progCode,
+        period_id: periodId,
+        period_label: periodLabel,
+        cohort_year: extractCohortYear(rowObj),
+        miniworld_table: miniworldTable,
+        row_index: idx + 1,
+        data: rowObj,
+        is_superseded: false,
+        created_at: now,
+      }
+      inserted.push(entry)
+      store.miniworld_rows.push(entry)
+    })
+
+    await writeStore(store)
+    return envelope(
+      [
+        {
+          ingested_count: inserted.length,
+          miniworld_table: miniworldTable,
+          submission_id: submissionId,
+        },
+      ],
+      `${inserted.length} baris CSV disimpan ke Miniworld (${miniworldTable})`,
+      201,
+    )
+  }
+
+  if (joinedPath === 'miniworld/rows') {
+    const table =
+      typeof payload.miniworld_table === 'string'
+        ? payload.miniworld_table
+        : ''
+    const progId =
+      typeof payload.program_study_id === 'string'
+        ? payload.program_study_id
+        : ''
+    const periodId =
+      typeof payload.period_id === 'string' ? payload.period_id : ''
+    const cohortYear =
+      typeof payload.cohort_year === 'string' ? payload.cohort_year : ''
+    const reqId =
+      typeof payload.data_requirement_id === 'string'
+        ? payload.data_requirement_id
+        : ''
+    const includeSuperseded = Boolean(payload.include_superseded)
+    const search =
+      typeof payload.search === 'string'
+        ? payload.search.trim().toLowerCase()
+        : ''
+
+    const rows = store.miniworld_rows.filter((r) => {
+      if (!includeSuperseded && r.is_superseded) return false
+      if (table && r.miniworld_table !== table) return false
+      if (progId && r.program_study_id !== progId) return false
+      if (periodId && r.period_id !== periodId) return false
+      if (cohortYear && r.cohort_year !== cohortYear) return false
+      if (reqId && r.data_requirement_id !== reqId) return false
+      if (search) {
+        const hay = JSON.stringify(r.data).toLowerCase()
+        if (!hay.includes(search)) return false
+      }
+      return true
+    })
+    return envelope(rows)
+  }
+
+  if (joinedPath === 'miniworld/views/calculate') {
+    const table =
+      typeof payload.miniworld_table === 'string'
+        ? payload.miniworld_table
+        : ''
+    const progId =
+      typeof payload.program_study_id === 'string'
+        ? payload.program_study_id
+        : ''
+    const periodId =
+      typeof payload.period_id === 'string' ? payload.period_id : ''
+    const cohortYear =
+      typeof payload.cohort_year === 'string' ? payload.cohort_year : ''
+    const reqId =
+      typeof payload.data_requirement_id === 'string'
+        ? payload.data_requirement_id
+        : ''
+    const viewName =
+      typeof payload.view_name === 'string'
+        ? payload.view_name
+        : 'vw_custom_rows'
+    const formula =
+      typeof payload.formula === 'string' ? payload.formula.trim() : ''
+
+    const filteredRows = store.miniworld_rows.filter((r) => {
+      if (r.is_superseded) return false
+      if (table && r.miniworld_table !== table) return false
+      if (progId && r.program_study_id !== progId) return false
+      if (periodId && r.period_id !== periodId) return false
+      if (cohortYear && r.cohort_year !== cohortYear) return false
+      if (reqId && r.data_requirement_id !== reqId) return false
+      return true
+    })
+
+    const columnData: Record<string, (number | string | boolean)[]> = {}
+    for (const r of filteredRows) {
+      for (const [k, v] of Object.entries(r.data)) {
+        if (!columnData[k]) columnData[k] = []
+        if (typeof v === 'number' || typeof v === 'boolean') {
+          columnData[k].push(v)
+        } else {
+          const s = String(v ?? '').trim()
+          const num = Number(s)
+          columnData[k].push(s !== '' && Number.isFinite(num) ? num : s)
+        }
+      }
+    }
+
+    const evalRes = formula
+      ? evaluateScoringFormula(formula, columnData)
+      : { ok: true as const, value: filteredRows.length }
+
+    return envelope(
+      [
+        {
+          view_name: viewName,
+          row_count: filteredRows.length,
+          cohort_years: Array.from(
+            new Set(filteredRows.map((r) => r.cohort_year).filter(Boolean)),
+          ).sort(),
+          formula: formula || `count(${viewName})`,
+          ok: evalRes.ok,
+          value: evalRes.ok ? evalRes.value : null,
+          error: evalRes.ok ? null : evalRes.error,
+          sample_columns: Object.keys(columnData),
+        },
+      ],
+      evalRes.ok
+        ? `View ${viewName} dihitung (${filteredRows.length} baris)`
+        : `Kalkulasi view gagal: ${evalRes.error}`,
+    )
+  }
+
+  if (joinedPath.startsWith('miniworld/')) {
+    const tableMap: Record<string, string> = {
+      'miniworld/lecturers/getalllist': 'lecturers',
+      'miniworld/students/cohorts/getalllist': 'cohorts',
+      'miniworld/research/projects/getalllist': 'research',
+      'miniworld/communityservice/projects/getalllist': 'community_service',
+      'miniworld/publications/getalllist': 'publications',
+      'miniworld/achievements/records/getalllist': 'achievements',
+      'miniworld/achievements/tracer/getalllist': 'tracer_responses',
+      'miniworld/curriculum/courses/getalllist': 'courses',
+    }
+    const targetTable = tableMap[joinedPath]
+    if (targetTable) {
+      const items = store.miniworld_rows
+        .filter((r) => !r.is_superseded && r.miniworld_table === targetTable)
+        .map((r) => ({
+          id: r.id,
+          program_study_id: r.program_study_id,
+          program_code: r.program_code,
+          period_id: r.period_id,
+          cohort_year: r.cohort_year,
+          submission_id: r.submission_id,
+          ...r.data,
+        }))
+      return envelope(items)
+    }
   }
 
   return null

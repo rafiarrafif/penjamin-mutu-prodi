@@ -10,6 +10,7 @@ import { DangerBanner } from '@/components/ui/alert-banner'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { FormField, SelectField, TextareaField } from '@/components/ui/form-field'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { useToast } from '@/components/ui/toast'
 import { useDepartmentsQuery } from '@/features/departments/use-departments'
 import {
@@ -82,6 +83,8 @@ export default function NotificationsPage() {
   const canSend = canManageAccounts(role)
   const { readSet, markAsRead } = useNotificationReadState(account?.id)
   const [formOpen, setFormOpen] = useState(false)
+  const [readFilter, setReadFilter] = useState<'all' | 'unread'>('all')
+  const [notifSearch, setNotifSearch] = useState('')
   const [editingItem, setEditingItem] = useState<Notification | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Notification | null>(null)
 
@@ -372,7 +375,41 @@ export default function NotificationsPage() {
         </Card>
       ) : (
         <div className="flex flex-col gap-3">
-          {(query.data ?? []).map((n) => (
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+            <input
+              type="search"
+              aria-label="Cari Notifikasi"
+              placeholder="Cari judul atau isi notifikasi..."
+              value={notifSearch}
+              onChange={(e) => setNotifSearch(e.target.value)}
+              className="h-[38px] w-full min-w-0 flex-1 rounded-[6px] border border-border-default bg-surface px-3 text-[12.5px] outline-none focus:border-brand-teal sm:min-w-[200px]"
+            />
+            <div className="w-full sm:w-44">
+              <SearchableSelect
+                aria-label="Filter Status Notifikasi"
+                value={readFilter}
+                onChange={(e) =>
+                  setReadFilter(e.target.value as 'all' | 'unread')
+                }
+                options={[
+                  { value: 'all', label: 'Semua Notifikasi' },
+                  { value: 'unread', label: 'Belum Dibaca Saja' },
+                ]}
+              />
+            </div>
+          </div>
+
+          {(query.data ?? [])
+            .filter((n) => {
+              if (readFilter === 'unread' && readSet.has(n.id)) return false
+              const q = notifSearch.trim().toLowerCase()
+              if (!q) return true
+              return (
+                n.title.toLowerCase().includes(q) ||
+                n.body.toLowerCase().includes(q)
+              )
+            })
+            .map((n) => (
             <Card
               key={n.id}
               padding="lg"

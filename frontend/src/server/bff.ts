@@ -175,13 +175,22 @@ export async function handleProxy(
   }
 
   const rawText = await upstreamResponse.text()
+  const isMiniworldRoute = joinedPath.startsWith('miniworld/')
   if (
-    MULTIPRODI_ROUTES.has(joinedPath) &&
-    [404, 405, 501].includes(upstreamResponse.status) &&
+    (MULTIPRODI_ROUTES.has(joinedPath) || isMiniworldRoute) &&
+    ([404, 405, 501].includes(upstreamResponse.status) ||
+      (isMiniworldRoute && upstreamResponse.status >= 500)) &&
     typeof body === 'string'
   ) {
     const fallback = await handleMultiprodiFallback(joinedPath, body)
-    if (fallback) return fallback
+    if (fallback) {
+      const nextHeaders = new Headers(fallback.headers)
+      nextHeaders.set('X-Miniworld-Mode', 'local-fallback')
+      return new Response(fallback.body, {
+        status: fallback.status,
+        headers: nextHeaders,
+      })
+    }
   }
   let parsedBody: unknown = null
   try {

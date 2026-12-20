@@ -2,6 +2,9 @@
 
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { Download, Upload } from 'lucide-react'
+import { BulkImportModal } from '@/components/shared/BulkImportModal'
+import { exportCsvRows } from '@/lib/api/download'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -13,12 +16,17 @@ import { DangerBanner } from '@/components/ui/alert-banner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
-import { useRequirementsQuery } from '@/features/documents/use-documents'
+import { SearchableSelect } from '@/components/ui/searchable-select'
+import {
+  usePeriodsQuery,
+  useRequirementsQuery,
+} from '@/features/documents/use-documents'
 import { useProgramsQuery } from '@/features/programs/use-programs'
 import { useSubmissionsQuery } from '@/features/submissions/use-submissions'
 import {
   useAbortScoringMutation,
   useCalculateScoringMutation,
+  useCreateScoringMethodMutation,
   useDeleteScoringMethodMutation,
   useDeleteScoringResultMutation,
   useScoringFailureLogsQuery,
@@ -33,10 +41,16 @@ import {
 } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
 import { ApiError } from '@/lib/api/errors'
+import {
+  formatFriendlyError,
+  formatFriendlyScoringStatus,
+} from '@/lib/api/friendly-errors'
 import type { ScoringMethod, ScoringResult } from '@/lib/api/schemas/scoring'
+import { AMI_18_INDICATORS } from '@/lib/scoring/ami-indicators'
 import {
   formatScoringTarget,
   getSavedTargetUnit,
+  saveTargetUnit,
 } from '@/lib/scoring/target-unit'
 
 const LazyScoringMethodModal = lazy(
@@ -54,8 +68,11 @@ const LazyScoringThreadPanel = lazy(
 const LazyScoringResultDetailModal = lazy(
   () => import('@/components/scoring/ScoringResultDetailModal'),
 )
+const LazyMiniworldViewScoringPanel = lazy(
+  () => import('@/components/scoring/MiniworldViewScoringPanel'),
+)
 
-type ScoringTab = 'methods' | 'results'
+type ScoringTab = 'methods' | 'results' | 'miniworld'
 
 export default function ScoringPage() {
   const { role } = useSession()
@@ -80,10 +97,18 @@ export default function ScoringPage() {
   }
 
   const [tab, setTab] = useState<ScoringTab>(
-    urlTab === 'results' || Boolean(filterSubmissionId) ? 'results' : 'methods',
+    urlTab === 'miniworld'
+      ? 'miniworld'
+      : urlTab === 'results' || Boolean(filterSubmissionId)
+        ? 'results'
+        : 'methods',
   )
   const [filterReqId, setFilterReqId] = useState('')
+  const [filterResultStatus, setFilterResultStatus] = useState('')
+  const [filterResultMethodId, setFilterResultMethodId] = useState('')
+  const [filterResultPeriodId, setFilterResultPeriodId] = useState('')
   const [methodModalOpen, setMethodModalOpen] = useState(false)
+  const [bulkMethodsOpen, setBulkMethodsOpen] = useState(false)
   const [editingMethod, setEditingMethod] = useState<ScoringMethod | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ScoringMethod | null>(null)
   const [deleteResultTarget, setDeleteResultTarget] =
@@ -94,6 +119,7 @@ export default function ScoringPage() {
   const [threadResultId, setThreadResultId] = useState<string | null>(null)
 
   const reqsQuery = useRequirementsQuery()
+  const periodsQuery = usePeriodsQuery()
   const programsQuery = useProgramsQuery()
   const submissionsQuery = useSubmissionsQuery()
   const methodsQuery = useScoringMethodsQuery(filterReqId || undefined)
@@ -148,16 +174,43 @@ export default function ScoringPage() {
       byId.set(key, r)
     }
     const all = Array.from(byId.values())
-    if (!filterSubmissionId) return all
-    return all.filter(
-      (r) => (r.submission_id || r.submissionId || '') === filterSubmissionId,
-    )
+    return all.filter((r) => {
+      if (
+        filterSubmissionId &&
+        (r.submission_id || r.submissionId || '') !== filterSubmissionId
+      ) {
+        return false
+      }
+      if (filterResultStatus) {
+        const st = String(r.status || '').toLowerCase()
+        if (filterResultStatus === 'finished') {
+          if (st === 'failed' || st === 'loading') return false
+        } else if (st !== filterResultStatus) {
+          return false
+        }
+      }
+      if (
+        filterResultMethodId &&
+        (r.scoring_method_id || r.scoringMethodId || '') !== filterResultMethodId
+      ) {
+        return false
+      }
+      if (filterResultPeriodId) {
+        const subId = r.submission_id || r.submissionId || ''
+        const pId = r.period_id || (subId ? submissionMap.get(subId)?.period_id : '')
+        if (pId !== filterResultPeriodId) return false
+      }
+      return true
+    })
   }, [
     resultsQuery.data,
     v2ResultsQuery.data,
     submissionMap,
     filterProgramId,
     filterSubmissionId,
+    filterResultStatus,
+    filterResultMethodId,
+    filterResultPeriodId,
   ])
 
   const lv2Aggregate = useMemo(() => {
@@ -178,11 +231,25 @@ export default function ScoringPage() {
     }))
   }, [mergedResults])
 
+  const createMethodMut = useCreateScoringMethodMutation()
   const deleteMut = useDeleteScoringMethodMutation()
   const deleteResultMut = useDeleteScoringResultMutation()
   const abortMut = useAbortScoringMutation()
   const calculateMut = useCalculateScoringMutation()
   const failureLogMap = failureLogsQuery.data ?? {}
+
+  const resultStats = useMemo(() => {
+    let finished = 0
+    let failed = 0
+    let loading = 0
+    for (const r of mergedResults) {
+      const s = String(r.status || '').toLowerCase()
+      if (s === 'failed') failed++
+      else if (s === 'loading') loading++
+      else finished++
+    }
+    return { total: mergedResults.length, finished, failed, loading }
+  }, [mergedResults])
 
   const requirements = reqsQuery.data ?? []
   const reqNameMap = useMemo(
@@ -294,12 +361,29 @@ export default function ScoringPage() {
     },
     {
       key: 'submission',
-      header: 'Submission ID',
-      render: (r) => (
-        <span className="font-mono text-[11.5px] text-ink-muted">
-          {r.submission_id || r.submissionId || '—'}
-        </span>
-      ),
+      header: 'Dokumen & Pengajuan',
+      render: (r) => {
+        const subId = r.submission_id || r.submissionId || ''
+        const sub = subId ? submissionMap.get(subId) : undefined
+        const reqTitle = sub
+          ? reqNameMap.get(sub.data_requirement_id) ?? sub.data_requirement_id
+          : null
+        const fileName = sub?.entry?.file_name
+        if (!subId) return <span className="text-[12px] text-ink-muted">—</span>
+        return (
+          <div className="flex flex-col gap-0.5">
+            <Link
+              to={`/submissions/${subId}`}
+              className="text-[12px] font-semibold text-brand-deep hover:underline"
+            >
+              {reqTitle || `Dokumen #${subId.slice(0, 8)}`}
+            </Link>
+            <span className="text-[11px] text-ink-muted">
+              {fileName || `ID: ${subId.slice(0, 8)}…`}
+            </span>
+          </div>
+        )
+      },
     },
     {
       key: 'status',
@@ -314,9 +398,9 @@ export default function ScoringPage() {
               : 'bg-surface-tinted text-brand-teal'
         return (
           <span
-            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${pillClass}`}
+            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${pillClass}`}
           >
-            {r.status}
+            {formatFriendlyScoringStatus(r.status)}
           </span>
         )
       },
@@ -359,15 +443,7 @@ export default function ScoringPage() {
             </div>
             {failureReason && (
               <div className="max-w-md space-y-0.5 text-[11px] leading-snug text-danger-text">
-                <div>{failureReason}</div>
-                {(failureReason.includes('header mismatch') ||
-                  failureReason.includes('cells, found 1')) && (
-                  <div className="text-[10.5px] text-ink-muted">
-                    Catatan: File yang sudah tersimpan di server masih memakai pemisah{' '}
-                    <code>;</code>. Gunakan tombol <strong>Unggah Ulang CSV</strong>{' '}
-                    untuk mengirim file baru (otomatis dikonversi ke <code>,</code>).
-                  </div>
-                )}
+                <div>{formatFriendlyError(failureReason)}</div>
               </div>
             )}
             {autoVal !== null &&
@@ -410,56 +486,23 @@ export default function ScoringPage() {
               variant="outline"
               onClick={() => setDetailTarget(r)}
             >
-              Detail
+              Detail &amp; Aksi
             </Button>
-            {canManual && (
+            {r.status === 'failed' && methodId && subId ? (
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => setManualTarget(r)}
+                isLoading={calculateMut.isPending}
+                onClick={() =>
+                  void calculateMut.mutateAsync({
+                    scoring_method_id: methodId,
+                    submission_id: subId,
+                  })
+                }
               >
-                Skor Manual
+                Hitung Ulang
               </Button>
-            )}
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setThreadResultId(rowId)}
-            >
-              Komentar &amp; Riwayat
-            </Button>
-            {r.status === 'failed' && methodId && subId && (
-              <>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  isLoading={calculateMut.isPending}
-                  onClick={() =>
-                    void calculateMut.mutateAsync({
-                      scoring_method_id: methodId,
-                      submission_id: subId,
-                    })
-                  }
-                >
-                  Hitung Ulang
-                </Button>
-                <Link to="/submissions/new">
-                  <Button size="sm" variant="ghost">
-                    Unggah Ulang CSV
-                  </Button>
-                </Link>
-              </>
-            )}
-            {canManage && methodId && subId && r.period_id && (
-              <Button
-                size="sm"
-                variant="danger-outline"
-                onClick={() => setDeleteResultTarget(r)}
-              >
-                Hapus
-              </Button>
-            )}
-            {r.status === 'loading' && methodId && subId && (
+            ) : r.status === 'loading' && methodId && subId ? (
               <Button
                 size="sm"
                 variant="danger-outline"
@@ -473,7 +516,15 @@ export default function ScoringPage() {
               >
                 Batalkan
               </Button>
-            )}
+            ) : canManual ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setManualTarget(r)}
+              >
+                Skor Manual
+              </Button>
+            ) : null}
           </div>
         )
       },
@@ -489,20 +540,127 @@ export default function ScoringPage() {
         title="Scoring & Penilaian Mutu"
         description="Kelola formula metode penilaian dan pantau hasil kalkulasi skor submission."
         actions={
-          tab === 'results' ? (
-            <PageHeaderAction
-              label="Hitung Skor"
-              onClick={() => setCalcModalOpen(true)}
-            />
-          ) : (
-            <Link to="/master/requirements">
-              <Button variant="outline">
-                Tambah Metode via Kebutuhan Data &rarr;
+          <div className="flex flex-wrap items-center gap-2">
+            {mergedResults.length > 0 && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  const rows = mergedResults.map((r) => {
+                    const mId = r.scoring_method_id || r.scoringMethodId || ''
+                    const subId = r.submission_id || r.submissionId || ''
+                    const sub = subId ? submissionMap.get(subId) : undefined
+                    const reqName = sub
+                      ? reqNameMap.get(sub.data_requirement_id) ?? ''
+                      : ''
+                    const progId = r.program_study_id || r.program_id || ''
+                    const progCode =
+                      r.program_code || programMap.get(progId)?.code || '—'
+                    const finalVal =
+                      r.final_score ?? r.score ?? r.result ?? ''
+                    return [
+                      'Lv1 (Prodi)',
+                      progCode,
+                      methodNameMap.get(mId) ?? mId,
+                      reqName,
+                      formatFriendlyScoringStatus(r.status),
+                      String(finalVal),
+                      r.source ?? 'AUTO',
+                      r.description || r.manual_reason || '',
+                    ]
+                  })
+                  const lv2Rows = lv2Aggregate.map((agg) => [
+                    'Lv2 (Rata-rata Fakultas)',
+                    'SEMUA PRODI',
+                    methodNameMap.get(agg.methodId) ?? agg.methodId,
+                    `Rata-rata dari ${agg.count} prodi`,
+                    'Selesai',
+                    agg.avg.toFixed(2),
+                    'AGREGAT',
+                    '',
+                  ])
+                  exportCsvRows(
+                    `rekap-ami-simutu-${new Date().toISOString().slice(0, 10)}.csv`,
+                    [
+                      'Tingkat',
+                      'Program Studi',
+                      'Metode / Indikator',
+                      'Kebutuhan Data',
+                      'Status',
+                      'Skor Akhir',
+                      'Sumber',
+                      'Keterangan',
+                    ],
+                    [...rows, ...lv2Rows],
+                  )
+                }}
+              >
+                <Download className="mr-1.5 h-3.5 w-3.5" />
+                Ekspor Rekap AMI
               </Button>
-            </Link>
-          )
+            )}
+            {canManage && (
+              <Button
+                variant="outline"
+                onClick={() => setBulkMethodsOpen(true)}
+              >
+                <Upload className="mr-1.5 h-3.5 w-3.5" />
+                Impor Bulk Metode
+              </Button>
+            )}
+            {tab === 'results' ? (
+              <PageHeaderAction
+                label="Hitung Skor"
+                onClick={() => setCalcModalOpen(true)}
+              />
+            ) : (
+              canManage && (
+                <PageHeaderAction
+                  label="Buat Metode"
+                  onClick={() => {
+                    setEditingMethod(null)
+                    setMethodModalOpen(true)
+                  }}
+                />
+              )
+            )}
+          </div>
         }
       />
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-[8px] border border-border-default bg-surface px-4 py-3">
+          <div className="text-[11px] font-semibold text-ink-subtle">
+            Metode Skoring Aktif
+          </div>
+          <div className="mt-1 text-[22px] font-extrabold tabular-nums text-ink-primary">
+            {methodsQuery.data?.length ?? 0}
+          </div>
+        </div>
+        <div className="rounded-[8px] border border-border-default bg-surface px-4 py-3">
+          <div className="text-[11px] font-semibold text-ink-subtle">
+            Total Hasil Kalkulasi
+          </div>
+          <div className="mt-1 text-[22px] font-extrabold tabular-nums text-ink-primary">
+            {resultStats.total}
+          </div>
+        </div>
+        <div className="rounded-[8px] border border-[#C4E6D3] bg-[#F2FBF6] px-4 py-3">
+          <div className="text-[11px] font-semibold text-[#157F4A]">
+            Berhasil / Selesai
+          </div>
+          <div className="mt-1 text-[22px] font-extrabold tabular-nums text-[#157F4A]">
+            {resultStats.finished}
+          </div>
+        </div>
+        <div className="rounded-[8px] border border-[#F3C6C6] bg-[#FFF5F5] px-4 py-3">
+          <div className="text-[11px] font-semibold text-danger-text">
+            Gagal / Perlu Perhatian
+          </div>
+          <div className="mt-1 text-[22px] font-extrabold tabular-nums text-danger-text">
+            {resultStats.failed}
+          </div>
+        </div>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedTabs<ScoringTab>
@@ -515,7 +673,11 @@ export default function ScoringPage() {
             },
             {
               id: 'results',
-              label: `Hasil Kalkulasi (${resultsQuery.data?.length ?? 0})`,
+              label: `Hasil Kalkulasi (${mergedResults.length})`,
+            },
+            {
+              id: 'miniworld',
+              label: 'Miniworld & View Skoring',
             },
           ]}
         />
@@ -572,7 +734,16 @@ export default function ScoringPage() {
         </DangerBanner>
       )}
 
-      {tab === 'methods' ? (
+      {tab === 'miniworld' ? (
+        <Suspense fallback={<TableSkeleton rows={5} />}>
+          <LazyMiniworldViewScoringPanel
+            programs={programs}
+            periods={periodsQuery.data ?? []}
+            requirements={requirements}
+            methods={methodsQuery.data ?? []}
+          />
+        </Suspense>
+      ) : tab === 'methods' ? (
         methodsQuery.isLoading ? (
           <TableSkeleton rows={5} />
         ) : (
@@ -580,6 +751,12 @@ export default function ScoringPage() {
             columns={methodColumns}
             data={methodsQuery.data ?? []}
             getRowKey={(m) => m.id}
+            searchPlaceholder="Cari nama metode, formula, atau deskripsi..."
+            searchFilter={(m, q) =>
+              m.name.toLowerCase().includes(q) ||
+              m.formula.toLowerCase().includes(q) ||
+              (m.description ?? '').toLowerCase().includes(q)
+            }
             emptyTitle="Belum ada metode scoring"
             emptyDescription="Buka Detail Kebutuhan Data pada menu Master Kebutuhan Data untuk menambahkan metode scoring."
           />
@@ -589,23 +766,60 @@ export default function ScoringPage() {
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#DCE7EF] bg-[#F8FBFD] px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              <span className="text-[12px] font-semibold text-[#1E252B]">
-                Filter Program Studi:
-              </span>
-              <select
-                aria-label="Filter Program Studi Skor"
-                className="h-8 rounded-[6px] border border-input bg-white px-2.5 text-[12px]"
-                value={filterProgramId}
-                onChange={(e) => setFilterProgramId(e.target.value)}
-              >
-                <option value="">Semua Prodi (Agregat Lv2)</option>
-                {programs.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.code} — {p.name}
-                  </option>
-                ))}
-              </select>
+            <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+              <div className="w-full sm:w-52">
+                <SearchableSelect
+                  aria-label="Filter Program Studi Skor"
+                  placeholder="Semua Prodi (Agregat Lv2)"
+                  className="h-8 text-[12px]"
+                  value={filterProgramId}
+                  onChange={(e) => setFilterProgramId(e.target.value)}
+                  options={programs.map((p) => ({
+                    value: p.id,
+                    label: `${p.code} — ${p.name}`,
+                  }))}
+                />
+              </div>
+              <div className="w-full sm:w-48">
+                <SearchableSelect
+                  aria-label="Filter Metode Skor"
+                  placeholder="Semua Metode"
+                  className="h-8 text-[12px]"
+                  value={filterResultMethodId}
+                  onChange={(e) => setFilterResultMethodId(e.target.value)}
+                  options={(methodsQuery.data ?? []).map((m) => ({
+                    value: m.id,
+                    label: m.name,
+                  }))}
+                />
+              </div>
+              <div className="w-full sm:w-44">
+                <SearchableSelect
+                  aria-label="Filter Periode Skor"
+                  placeholder="Semua Periode"
+                  className="h-8 text-[12px]"
+                  value={filterResultPeriodId}
+                  onChange={(e) => setFilterResultPeriodId(e.target.value)}
+                  options={(periodsQuery.data ?? []).map((p) => ({
+                    value: p.id,
+                    label: `${p.label} (${p.year})`,
+                  }))}
+                />
+              </div>
+              <div className="w-full sm:w-40">
+                <SearchableSelect
+                  aria-label="Filter Status Skor"
+                  placeholder="Semua Status"
+                  className="h-8 text-[12px]"
+                  value={filterResultStatus}
+                  onChange={(e) => setFilterResultStatus(e.target.value)}
+                  options={[
+                    { value: 'finished', label: 'Selesai' },
+                    { value: 'failed', label: 'Gagal Dihitung' },
+                    { value: 'loading', label: 'Sedang Dihitung' },
+                  ]}
+                />
+              </div>
             </div>
             {filterSubmissionId && (
               <div className="flex items-center gap-2 rounded-[6px] border border-[#BEE0F0] bg-[#EEF8FD] px-2.5 py-1 text-[11.5px] text-[#0E5A7A]">
@@ -641,6 +855,22 @@ export default function ScoringPage() {
               r.id ||
               `${r.scoring_method_id || r.scoringMethodId || 'm'}-${r.submission_id || r.submissionId || 's'}`
             }
+            searchPlaceholder="Cari metode, nama kebutuhan, prodi, atau hasil..."
+            searchFilter={(r, q) => {
+              const mId = r.scoring_method_id || r.scoringMethodId || ''
+              const subId = r.submission_id || r.submissionId || ''
+              const sub = subId ? submissionMap.get(subId) : undefined
+              const mName = methodNameMap.get(mId) ?? mId
+              const rName = sub ? reqNameMap.get(sub.data_requirement_id) ?? '' : ''
+              const fName = sub?.entry?.file_name ?? ''
+              return (
+                mName.toLowerCase().includes(q) ||
+                rName.toLowerCase().includes(q) ||
+                fName.toLowerCase().includes(q) ||
+                (r.program_code ?? '').toLowerCase().includes(q) ||
+                String(r.result ?? '').toLowerCase().includes(q)
+              )
+            }}
             emptyTitle="Belum ada hasil kalkulasi"
             emptyDescription="Klik tombol + Hitung Skor di pojok kanan atas untuk memulai kalkulasi."
           />
@@ -705,6 +935,80 @@ export default function ScoringPage() {
           />
         </Suspense>
       )}
+
+      <BulkImportModal
+        isOpen={bulkMethodsOpen}
+        onClose={() => setBulkMethodsOpen(false)}
+        title="Impor Bulk Metode Skoring (CSV)"
+        description="Buat banyak metode skoring sekaligus dari file CSV. Nama kebutuhan data akan dicocokkan otomatis dengan Master Kebutuhan Data."
+        templateFilename="template-bulk-metode-skoring.csv"
+        expectedColumnsHelp="kebutuhan_data, nama_metode, formula, target, satuan_target, deskripsi"
+        templateCsv={[
+          'kebutuhan_data,nama_metode,formula,target,satuan_target,deskripsi',
+          'Nilai EAP Mahasiswa,Rata-rata Nilai EAP,round(mean(Nilai_EAP), 2),500,angka,Rata-rata skor EAP mahasiswa',
+          'Data Dosen Tetap,Jumlah NDTPS,count(NIDN),12,dosen,Minimal 12 dosen tetap sesuai bidang',
+        ].join('\n')}
+        presetActions={[
+          {
+            label: 'Muat Preset 18 Indikator AMI',
+            csv: [
+              'kebutuhan_data,nama_metode,formula,target,satuan_target,deskripsi',
+              ...AMI_18_INDICATORS.map((ind) => {
+                const defaultReq = requirements[0]?.name || 'Ganti_Nama_Kebutuhan'
+                const esc = (s: string) => `"${s.replace(/"/g, '""')}"`
+                return [
+                  esc(defaultReq),
+                  esc(`${ind.code} — ${ind.name}`),
+                  esc(ind.formula || '0'),
+                  ind.kind === 'skor' ? '3.5' : '1',
+                  ind.kind === 'skor' ? 'skor' : 'angka',
+                  esc(ind.note),
+                ].join(',')
+              }),
+            ].join('\n'),
+          },
+        ]}
+        onImportRow={async (row) => {
+          const reqInput = (
+            row.kebutuhan_data ||
+            row.data_requirements_objective ||
+            row.requirement ||
+            ''
+          ).trim()
+          const matchedReq = requirements.find(
+            (r) =>
+              r.id === reqInput ||
+              r.name.toLowerCase() === reqInput.toLowerCase(),
+          )
+          if (!matchedReq) {
+            throw new Error(
+              `Kebutuhan data "${reqInput}" tidak ditemukan di Master Kebutuhan Data`,
+            )
+          }
+          const name = (row.nama_metode || row.name || '').trim()
+          const formula = (row.formula || '').trim()
+          if (!name || !formula) {
+            throw new Error('nama_metode dan formula wajib diisi')
+          }
+          const rawTarget = (row.target || row.success_rate || '').trim()
+          const numTarget =
+            rawTarget !== '' && Number.isFinite(Number(rawTarget))
+              ? Number(rawTarget)
+              : null
+          const unit = (row.satuan_target || row.target_unit || 'angka').trim()
+          const desc = (row.deskripsi || row.description || '').trim()
+          const res = await createMethodMut.mutateAsync({
+            data_requirements_objective: matchedReq.id,
+            name,
+            formula,
+            success_rate: numTarget,
+            ...(desc ? { description: desc } : {}),
+          })
+          const createdId = res.data?.[0]?.id
+          saveTargetUnit(unit, createdId, `${matchedReq.id}::${name}`)
+          return { label: name, message: `Tersimpan (${matchedReq.name})` }
+        }}
+      />
 
       {calcModalOpen && (
         <Suspense fallback={null}>

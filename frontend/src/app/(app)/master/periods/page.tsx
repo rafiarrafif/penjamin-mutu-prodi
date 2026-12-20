@@ -1,6 +1,8 @@
 'use client'
 
 import { Suspense, lazy, useState } from 'react'
+import { Upload } from 'lucide-react'
+import { BulkImportModal } from '@/components/shared/BulkImportModal'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -8,8 +10,10 @@ import { PageHeaderAction } from '@/components/shared/PageHeaderAction'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { DangerBanner } from '@/components/ui/alert-banner'
 import { Button } from '@/components/ui/button'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { useToast } from '@/components/ui/toast'
 import {
+  useCreatePeriodMutation,
   useDeletePeriodMutation,
   useFrequenciesQuery,
   usePeriodsQuery,
@@ -48,9 +52,11 @@ export default function PeriodsPage() {
     ...(parsedYearFilter ? { year: parsedYearFilter } : {}),
   })
 
+  const createMut = useCreatePeriodMutation()
   const deleteMut = useDeletePeriodMutation()
 
   const [modalOpen, setModalOpen] = useState(false)
+  const [bulkOpen, setBulkOpen] = useState(false)
   const [editing, setEditing] = useState<Period | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Period | null>(null)
 
@@ -197,11 +203,17 @@ export default function PeriodsPage() {
         description="Atur jadwal mulai dan tenggat pelaporan bukti mutu berdasarkan frekuensi."
         actions={
           canManage ? (
-            <PageHeaderAction
-              label="Tambah Periode"
-              variant="action"
-              onClick={openCreate}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={() => setBulkOpen(true)}>
+                <Upload className="mr-1.5 h-3.5 w-3.5" />
+                Impor Bulk
+              </Button>
+              <PageHeaderAction
+                label="Tambah Periode"
+                variant="action"
+                onClick={openCreate}
+              />
+            </div>
           ) : undefined
         }
       />
@@ -238,26 +250,25 @@ export default function PeriodsPage() {
             }
             toolbarExtra={
               <div className="flex flex-wrap items-center gap-2.5">
-                <select
-                  aria-label="Filter frekuensi"
-                  value={filterFreq}
-                  onChange={(e) => setFilterFreq(e.target.value)}
-                  className="h-[40px] rounded-[6px] border border-border-default bg-surface px-3 text-[12px] font-semibold text-[#3A4752] outline-none focus:border-brand-teal"
-                >
-                  <option value="">Frekuensi: Semua</option>
-                  {frequencies.map((f) => (
-                    <option key={f.code} value={f.code}>
-                      {f.label}
-                    </option>
-                  ))}
-                </select>
+                <div className="w-52">
+                  <SearchableSelect
+                    aria-label="Filter frekuensi"
+                    placeholder="Frekuensi: Semua"
+                    value={filterFreq}
+                    onChange={(e) => setFilterFreq(e.target.value)}
+                    options={frequencies.map((f) => ({
+                      value: f.code,
+                      label: f.label,
+                    }))}
+                  />
+                </div>
                 <input
                   type="number"
                   aria-label="Filter tahun"
                   placeholder="Tahun (misal 2026)"
                   value={filterYear}
                   onChange={(e) => setFilterYear(e.target.value)}
-                  className="h-[40px] w-[160px] rounded-[6px] border border-border-default bg-surface px-3 text-[12px] text-ink-primary outline-none focus:border-brand-teal"
+                  className="h-[40px] w-full rounded-[6px] border border-border-default bg-surface px-3 text-[12px] text-ink-primary outline-none focus:border-brand-teal sm:w-[160px]"
                 />
               </div>
             }
@@ -290,6 +301,45 @@ export default function PeriodsPage() {
           />
         </Suspense>
       )}
+
+      <BulkImportModal
+        isOpen={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        title="Impor Bulk Periode Pelaporan (CSV)"
+        description="Tambahkan banyak periode pelaporan sekaligus dari file CSV."
+        templateFilename="template-bulk-periode.csv"
+        expectedColumnsHelp="frekuensi, label, tanggal_mulai, tanggal_selesai, tahun, bulan, semester"
+        templateCsv={[
+          'frekuensi,label,tanggal_mulai,tanggal_selesai,tahun,bulan,semester',
+          'semester,Semester Ganjil 2026,2026-07-01,2026-12-31,2026,,1',
+          'annual,Tahun Ajaran 2026/2027,2026-07-01,2027-06-30,2026,,',
+        ].join('\n')}
+        onImportRow={async (row) => {
+          const freq = (row.frekuensi || row.frequency_code || '').trim()
+          const label = (row.label || '').trim()
+          const start_date = (row.tanggal_mulai || row.start_date || '').trim()
+          const end_date = (row.tanggal_selesai || row.end_date || '').trim()
+          if (!freq || !label || !start_date || !end_date) {
+            throw new Error(
+              'frekuensi, label, tanggal_mulai, dan tanggal_selesai wajib diisi',
+            )
+          }
+          const year = Number(row.tahun || row.year || start_date.slice(0, 4))
+          const month = row.bulan || row.month ? Number(row.bulan || row.month) : null
+          const semester =
+            row.semester ? Number(row.semester) : null
+          await createMut.mutateAsync({
+            frequency_code: freq,
+            label,
+            year,
+            month,
+            semester,
+            start_date,
+            end_date,
+          })
+          return { label, message: `${start_date} s.d. ${end_date}` }
+        }}
+      />
     </>
   )
 }

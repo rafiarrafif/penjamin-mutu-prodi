@@ -247,11 +247,19 @@ export function useDeleteFromAdminMutation() {
 export function useRestoreAccountMutation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (email: string) =>
-      call('/accounts/restore', 'UPDATE', { email }),
-    onSuccess: (_res, email) => {
+    mutationFn: (input: string | { id?: string; email: string }) => {
+      const id = typeof input === 'string' ? undefined : input.id
+      const email = typeof input === 'string' ? input : input.email
+      const endpoint = id
+        ? `/accounts/restore?id=${encodeURIComponent(id)}`
+        : '/accounts/restore'
+      return call(endpoint, 'UPDATE', id ? {} : { email })
+    },
+    onSuccess: (_res, input) => {
+      const email = typeof input === 'string' ? input : input.email
       restoreSoftDeletedAccount(email)
       void queryClient.invalidateQueries({ queryKey: ALL_ACCOUNTS_KEY })
+      void queryClient.invalidateQueries({ queryKey: ['accounts', 'deleted'] })
     },
   })
 }

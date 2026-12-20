@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { useManualScoringMutation } from '@/features/scoring/use-scoring'
 import {
   canFinalizeOrOverrideScore,
@@ -143,34 +144,34 @@ export default function ManualScoringModal({
               <Label htmlFor="manual-source" className="text-[12px]">
                 Sumber
               </Label>
-              <select
+              <SearchableSelect
                 id="manual-source"
-                className="h-9 w-full rounded-[6px] border border-input bg-background px-2.5 text-[13px]"
                 value={source}
                 onChange={(e) =>
                   setSource(e.target.value as 'MANUAL' | 'OVERRIDE')
                 }
-              >
-                <option value="MANUAL">MANUAL</option>
-                <option value="OVERRIDE">OVERRIDE</option>
-              </select>
+                options={[
+                  { value: 'MANUAL', label: 'MANUAL' },
+                  { value: 'OVERRIDE', label: 'OVERRIDE' },
+                ]}
+              />
             </div>
             <div>
               <Label htmlFor="manual-status" className="text-[12px]">
                 Status
               </Label>
-              <select
+              <SearchableSelect
                 id="manual-status"
                 disabled={!canFinal}
-                className="h-9 w-full rounded-[6px] border border-input bg-background px-2.5 text-[13px] disabled:opacity-60"
                 value={canFinal ? status : 'DRAFT'}
                 onChange={(e) =>
                   setStatus(e.target.value as 'DRAFT' | 'FINAL')
                 }
-              >
-                <option value="DRAFT">DRAFT</option>
-                {canFinal && <option value="FINAL">FINAL</option>}
-              </select>
+                options={[
+                  { value: 'DRAFT', label: 'DRAFT' },
+                  ...(canFinal ? [{ value: 'FINAL', label: 'FINAL' }] : []),
+                ]}
+              />
             </div>
           </div>
 

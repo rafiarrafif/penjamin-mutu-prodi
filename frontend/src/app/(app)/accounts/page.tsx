@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import UserDetailModal from '@/components/accounts/UserDetailModal'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -80,6 +81,7 @@ export default function AccountsPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [detailUser, setDetailUser] = useState<Account | null>(null)
   const [detailIsSoftDeleted, setDetailIsSoftDeleted] = useState(false)
+  const [detailInitialEdit, setDetailInitialEdit] = useState(false)
   const [bulkEmailsInput, setBulkEmailsInput] = useState('')
   const [bulkResults, setBulkResults] = useState<BulkApproveRowResult[] | null>(
     null,
@@ -284,15 +286,7 @@ export default function AccountsPage() {
         }
       />
 
-      <div className="rounded-[6px] border border-[#E2E9EE] bg-surface-readonly px-4 py-3 text-[11.5px] leading-[1.5] text-[#6E7E8A]">
-        <strong className="mb-0.5 block text-[12px] font-bold text-ink-secondary">
-          Direktori akun terderivasi
-        </strong>
-        Daftar akun pada panel kanan dirangkum otomatis dari profil sesi,
-        keanggotaan departemen, serta operasi buat/edit akun selama sesi aktif.
-      </div>
-
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0">
         <Card padding="lg">
           {tab === 'list' && (() => {
             const softDeletedMap = new Map<string, Account>()
@@ -341,9 +335,14 @@ export default function AccountsPage() {
               filterFn,
             )
 
-            const openDetailForUser = (u: Account, softDeleted = false) => {
+            const openDetailForUser = (
+              u: Account,
+              softDeleted = false,
+              startEditing = false,
+            ) => {
               setDetailUser(u)
               setDetailIsSoftDeleted(softDeleted)
+              setDetailInitialEdit(startEditing)
             }
 
             return (
@@ -375,18 +374,20 @@ export default function AccountsPage() {
                     onChange={(e) => setUserSearch(e.target.value)}
                     className="h-9 flex-1 rounded-[6px] border border-border-default bg-white px-3 text-[13px] outline-none focus:border-brand-teal"
                   />
-                  <select
-                    aria-label="Filter role user"
-                    value={userRoleFilter}
-                    onChange={(e) => setUserRoleFilter(e.target.value)}
-                    className="h-9 rounded-[6px] border border-border-default bg-white px-3 text-[13px]"
-                  >
-                    <option value="">Semua Role</option>
-                    <option value="director">Direktur</option>
-                    <option value="admin">Admin</option>
-                    <option value="verificator">Verifikator</option>
-                    <option value="lecturer">Dosen</option>
-                  </select>
+                  <div className="w-44">
+                    <SearchableSelect
+                      aria-label="Filter role user"
+                      value={userRoleFilter}
+                      onChange={(e) => setUserRoleFilter(e.target.value)}
+                      placeholder="Semua Role"
+                      options={[
+                        { value: 'director', label: 'Direktur' },
+                        { value: 'admin', label: 'Admin' },
+                        { value: 'verificator', label: 'Verifikator' },
+                        { value: 'lecturer', label: 'Dosen' },
+                      ]}
+                    />
+                  </div>
                 </div>
 
                 <div className="mt-4 overflow-x-auto rounded-[8px] border border-border-default">
@@ -441,10 +442,20 @@ export default function AccountsPage() {
                                   type="button"
                                   size="sm"
                                   variant="outline"
-                                  onClick={() => openDetailForUser(u, false)}
+                                  onClick={() => openDetailForUser(u, false, false)}
                                 >
                                   Cek Detail
                                 </Button>
+                                {canEditOrDeleteAccountRow(role, u.role) && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => openDetailForUser(u, false, true)}
+                                  >
+                                    Edit
+                                  </Button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -525,7 +536,7 @@ export default function AccountsPage() {
                                   isLoading={restoreMut.isPending}
                                   onClick={() => {
                                     void restoreMut
-                                      .mutateAsync(u.email)
+                                      .mutateAsync({ id: u.id, email: u.email })
                                       .then(() => {
                                         showToast({
                                           variant: 'success',
@@ -721,7 +732,7 @@ export default function AccountsPage() {
                     type="file"
                     accept=".csv,text/csv"
                     aria-label="Unggah file CSV akun"
-                    className="block text-[12px] text-ink-secondary file:mr-3 file:rounded-[6px] file:border file:border-border-default file:bg-surface-subtle file:px-3 file:py-1.5 file:text-[12px] file:font-semibold"
+                    className="block w-full max-w-full text-[12px] text-ink-secondary file:mr-3 file:rounded-[6px] file:border file:border-border-default file:bg-surface-subtle file:px-3 file:py-1.5 file:text-[12px] file:font-semibold"
                     onChange={(e) => {
                       const file = e.target.files?.[0]
                       if (!file) return
@@ -1009,101 +1020,16 @@ export default function AccountsPage() {
             </RoleGate>
           )}
         </Card>
-
-        <aside className="flex flex-col gap-4">
-          <Card>
-            <CardTitle>Cache Akun Sesi Ini ({cachedAccounts.length})</CardTitle>
-            <CardDescription className="mt-0.5">
-              Akun yang dibuat atau diubah selama sesi ini tersimpan di memori
-              klien untuk dipilih ulang dengan cepat.
-            </CardDescription>
-
-            <div className="mt-3">
-              {cachedAccounts.length === 0 ? (
-                <EmptyState
-                  title="Belum ada akun di cache"
-                  description="Buat atau edit akun untuk melihatnya tersimpan di sini."
-                />
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {cachedAccounts.map((acc) => {
-                    const editable = canEditOrDeleteAccountRow(role, acc.role)
-                    return (
-                      <li
-                        key={acc.id}
-                        className="rounded-[6px] border border-border-default bg-surface-tinted px-3 py-2.5 text-[12px]"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <strong className="text-ink-primary">
-                            {acc.fullname}
-                          </strong>
-                          <span className="rounded bg-surface-subtle px-1.5 py-0.5 text-[10.5px] font-semibold">
-                            {formatRoleLabel(acc.role)}
-                          </span>
-                        </div>
-                        <div className="truncate text-ink-muted">
-                          {acc.email}
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              void copyText(acc.id, 'UUID')
-                            }}
-                          >
-                            Salin UUID
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              void copyText(acc.email, 'Email')
-                            }}
-                          >
-                            Salin Email
-                          </Button>
-                          {editable && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                setDetailUser(acc)
-                                setDetailIsSoftDeleted(false)
-                              }}
-                            >
-                              Cek Detail
-                            </Button>
-                          )}
-                          {editable && (
-                            <Button
-                              size="sm"
-                              variant="danger-outline"
-                              onClick={() => {
-                                setDeleteTargetAccount(acc)
-                                setDeleteEmailInput(acc.email)
-                                setDeleteMode('soft')
-                                setDeleteDialogOpen(true)
-                              }}
-                            >
-                              Hapus
-                            </Button>
-                          )}
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </div>
-          </Card>
-        </aside>
       </div>
 
       <UserDetailModal
         user={detailUser}
         isSoftDeleted={detailIsSoftDeleted}
-        onClose={() => setDetailUser(null)}
+        initialEditMode={detailInitialEdit}
+        onClose={() => {
+          setDetailUser(null)
+          setDetailInitialEdit(false)
+        }}
         onUpdated={(updated) => {
           setDetailUser(updated)
           showToast({

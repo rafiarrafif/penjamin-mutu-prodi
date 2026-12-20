@@ -6,6 +6,7 @@ import { Download } from 'lucide-react'
 import { TasklistWidget } from '@/components/dashboard/TasklistWidget'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { RefreshButton } from '@/components/shared/RefreshButton'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { SegmentedTabs } from '@/components/shared/SegmentedTabs'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { StatusBadge } from '@/components/shared/StatusBadge'
@@ -305,48 +306,48 @@ export default function DashboardPage() {
       )}
 
       {submissionsAvailable && (
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
-        <div className="rounded-[8px] border border-border-default bg-surface px-5 py-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-5">
+        <div className="rounded-[8px] border border-border-default bg-surface px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="text-[11px] font-semibold text-ink-subtle">
             Total submission
           </div>
-          <div className="mt-1.5 text-[26px] font-extrabold leading-[1.15] text-ink-primary tabular-nums">
+          <div className="mt-1.5 text-[22px] font-extrabold leading-[1.15] text-ink-primary tabular-nums sm:text-[26px]">
             {submissionsQuery.isLoading ? '...' : statusCounts.total}
           </div>
         </div>
 
-        <div className="rounded-[8px] border border-border-default bg-surface px-5 py-4">
+        <div className="rounded-[8px] border border-border-default bg-surface px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="text-[11px] font-semibold text-ink-subtle">
             Menunggu review
           </div>
-          <div className="mt-1.5 text-[26px] font-extrabold leading-[1.15] text-ink-primary tabular-nums">
+          <div className="mt-1.5 text-[22px] font-extrabold leading-[1.15] text-ink-primary tabular-nums sm:text-[26px]">
             {submissionsQuery.isLoading ? '...' : statusCounts.hold}
           </div>
         </div>
 
-        <div className="rounded-[8px] border border-border-default bg-surface px-5 py-4">
+        <div className="rounded-[8px] border border-border-default bg-surface px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="text-[11px] font-semibold text-ink-subtle">
             Diterima
           </div>
-          <div className="mt-1.5 text-[26px] font-extrabold leading-[1.15] text-ink-primary tabular-nums">
+          <div className="mt-1.5 text-[22px] font-extrabold leading-[1.15] text-ink-primary tabular-nums sm:text-[26px]">
             {submissionsQuery.isLoading ? '...' : statusCounts.accept}
           </div>
         </div>
 
-        <div className="rounded-[8px] border border-border-default bg-surface px-5 py-4">
+        <div className="rounded-[8px] border border-border-default bg-surface px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="text-[11px] font-semibold text-ink-subtle">
             Perlu revisi
           </div>
-          <div className="mt-1.5 text-[26px] font-extrabold leading-[1.15] text-ink-primary tabular-nums">
+          <div className="mt-1.5 text-[22px] font-extrabold leading-[1.15] text-ink-primary tabular-nums sm:text-[26px]">
             {submissionsQuery.isLoading ? '...' : statusCounts.revision}
           </div>
         </div>
 
-        <div className="col-span-2 rounded-[8px] border border-border-default bg-surface px-5 py-4 lg:col-span-1">
+        <div className="col-span-2 rounded-[8px] border border-border-default bg-surface px-4 py-3.5 sm:px-5 sm:py-4 lg:col-span-1">
           <div className="text-[11px] font-semibold text-ink-subtle">
             Ditolak
           </div>
-          <div className="mt-1.5 text-[26px] font-extrabold leading-[1.15] text-ink-primary tabular-nums">
+          <div className="mt-1.5 text-[22px] font-extrabold leading-[1.15] text-ink-primary tabular-nums sm:text-[26px]">
             {submissionsQuery.isLoading ? '...' : statusCounts.reject}
           </div>
         </div>
@@ -543,22 +544,20 @@ export default function DashboardPage() {
               {activeTab === 'matrix' ? (
                 <div className="flex flex-col gap-3.5 p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <select
-                      aria-label="Filter frekuensi matriks"
-                      value={effectiveFreq}
-                      onChange={(e) => setMatrixFreq(e.target.value)}
-                      className="h-[38px] rounded-[6px] border border-border-default bg-surface px-3 text-[12px] font-semibold text-[#3A4752] outline-none focus:border-brand-teal"
-                    >
-                      {frequencies.length === 0 ? (
-                        <option value="">Semua Frekuensi</option>
-                      ) : (
-                        frequencies.map((f) => (
-                          <option key={f.code} value={f.code}>
-                            {f.label} ({f.code})
-                          </option>
-                        ))
-                      )}
-                    </select>
+                    <div className="w-60">
+                      <SearchableSelect
+                        aria-label="Filter frekuensi matriks"
+                        value={effectiveFreq}
+                        onChange={(e) => setMatrixFreq(e.target.value)}
+                        placeholder={
+                          frequencies.length === 0 ? 'Semua Frekuensi' : undefined
+                        }
+                        options={frequencies.map((f) => ({
+                          value: f.code,
+                          label: `${f.label} (${f.code})`,
+                        }))}
+                      />
+                    </div>
                     <span className="text-[11.5px] text-ink-subtle">
                       Menampilkan {matrixRequirements.length} kebutuhan &times;{' '}
                       {matrixPeriods.length} periode

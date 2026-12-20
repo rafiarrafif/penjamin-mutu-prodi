@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Calculator, CheckCircle2, Download, FileSpreadsheet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { useRequirementColumnsQuery } from '@/features/documents/use-documents'
 import { useScoringMethodsQuery } from '@/features/scoring/use-scoring'
 import { getRequirementColumnName } from '@/lib/api/schemas/document'
@@ -133,17 +134,20 @@ export default function CsvPreviewCard({
             data dari <strong>{file.name}</strong>.
           </CardDescription>
         </div>
-        <select
-          aria-label="Separator CSV submission"
-          value={parsed.delimiter}
-          onChange={(e) => setManualDelimiter(e.target.value as CsvDelimiter)}
-          className="h-[28px] rounded border border-border-default bg-surface px-2 text-[11px] text-ink-primary"
-        >
-          <option value=";">Separator: {formatDelimiterLabel(';')}</option>
-          <option value=",">Separator: {formatDelimiterLabel(',')}</option>
-          <option value={'\t'}>Separator: {formatDelimiterLabel('\t')}</option>
-          <option value="|">Separator: {formatDelimiterLabel('|')}</option>
-        </select>
+        <div className="w-48">
+          <SearchableSelect
+            aria-label="Separator CSV submission"
+            value={parsed.delimiter}
+            onChange={(e) => setManualDelimiter(e.target.value as CsvDelimiter)}
+            className="h-[32px] text-[11px]"
+            options={[
+              { value: ';', label: `Separator: ${formatDelimiterLabel(';')}` },
+              { value: ',', label: `Separator: ${formatDelimiterLabel(',')}` },
+              { value: '\t', label: `Separator: ${formatDelimiterLabel('\t')}` },
+              { value: '|', label: `Separator: ${formatDelimiterLabel('|')}` },
+            ]}
+          />
+        </div>
       </div>
 
       {conversionInfo?.needsConversion && (

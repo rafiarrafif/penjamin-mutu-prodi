@@ -10,6 +10,7 @@ const LazySubmissionDataModal = lazy(
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { RefreshButton } from '@/components/shared/RefreshButton'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { DangerBanner } from '@/components/ui/alert-banner'
@@ -338,63 +339,62 @@ export default function SubmissionsPage() {
             )
           }}
           toolbarExtra={
-            <div className="flex flex-wrap items-center gap-2.5">
-              <select
-                aria-label="Filter program studi"
-                value={filterProgramId}
-                onChange={(e) => setFilterProgramId(e.target.value)}
-                className="h-[40px] max-w-[200px] rounded-[6px] border border-border-default bg-surface px-3 text-[12px] font-semibold text-[#3A4752] outline-none focus:border-brand-teal"
-              >
-                <option value="">Semua Prodi</option>
-                {programs.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.sortname || p.code || p.slug || p.level} — {p.name}
-                  </option>
-                ))}
-              </select>
+            <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+              <div className="w-full sm:w-52">
+                <SearchableSelect
+                  aria-label="Filter program studi"
+                  placeholder="Semua Prodi"
+                  value={filterProgramId}
+                  onChange={(e) => setFilterProgramId(e.target.value)}
+                  options={programs.map((p) => ({
+                    value: p.id,
+                    label: `${p.sortname || p.code || p.slug || p.level} — ${p.name}`,
+                  }))}
+                />
+              </div>
 
-              <select
-                aria-label="Filter kebutuhan data"
-                value={filterReqId}
-                onChange={(e) => setFilterReqId(e.target.value)}
-                className="h-[40px] max-w-[220px] rounded-[6px] border border-border-default bg-surface px-3 text-[12px] font-semibold text-[#3A4752] outline-none focus:border-brand-teal"
-              >
-                <option value="">Semua Kebutuhan Data</option>
-                {requirements.map((req) => (
-                  <option key={req.id} value={req.id}>
-                    {req.name}
-                  </option>
-                ))}
-              </select>
+              <div className="w-full sm:w-56">
+                <SearchableSelect
+                  aria-label="Filter kebutuhan data"
+                  placeholder="Semua Kebutuhan Data"
+                  value={filterReqId}
+                  onChange={(e) => setFilterReqId(e.target.value)}
+                  options={requirements.map((req) => ({
+                    value: req.id,
+                    label: req.name,
+                  }))}
+                />
+              </div>
 
-              <select
-                aria-label="Filter periode"
-                value={filterPeriodId}
-                onChange={(e) => setFilterPeriodId(e.target.value)}
-                className="h-[40px] max-w-[190px] rounded-[6px] border border-border-default bg-surface px-3 text-[12px] font-semibold text-[#3A4752] outline-none focus:border-brand-teal"
-              >
-                <option value="">Semua Periode</option>
-                {periods.map((period) => (
-                  <option key={period.id} value={period.id}>
-                    {period.label} ({period.year})
-                  </option>
-                ))}
-              </select>
+              <div className="w-full sm:w-48">
+                <SearchableSelect
+                  aria-label="Filter periode"
+                  placeholder="Semua Periode"
+                  value={filterPeriodId}
+                  onChange={(e) => setFilterPeriodId(e.target.value)}
+                  options={periods.map((period) => ({
+                    value: period.id,
+                    label: `${period.label} (${period.year})`,
+                  }))}
+                />
+              </div>
 
-              <select
-                aria-label="Filter status"
-                value={filterStatus}
-                onChange={(e) =>
-                  setFilterStatus(e.target.value as SubmissionStatus | '')
-                }
-                className="h-[40px] rounded-[6px] border border-border-default bg-surface px-3 text-[12px] font-semibold text-[#3A4752] outline-none focus:border-brand-teal"
-              >
-                <option value="">Status: Semua</option>
-                <option value="hold">Menunggu review (hold)</option>
-                <option value="accept">Diterima (accept)</option>
-                <option value="revision">Perlu revisi (revision)</option>
-                <option value="reject">Ditolak (reject)</option>
-              </select>
+              <div className="w-full sm:w-48">
+                <SearchableSelect
+                  aria-label="Filter status"
+                  placeholder="Status: Semua"
+                  value={filterStatus}
+                  onChange={(e) =>
+                    setFilterStatus(e.target.value as SubmissionStatus | '')
+                  }
+                  options={[
+                    { value: 'hold', label: 'Menunggu review (hold)' },
+                    { value: 'accept', label: 'Diterima (accept)' },
+                    { value: 'revision', label: 'Perlu revisi (revision)' },
+                    { value: 'reject', label: 'Ditolak (reject)' },
+                  ]}
+                />
+              </div>
             </div>
           }
           emptyTitle="Belum ada submission"

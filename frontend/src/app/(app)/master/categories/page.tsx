@@ -2,6 +2,8 @@
 
 import { Suspense, lazy, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Upload } from 'lucide-react'
+import { BulkImportModal } from '@/components/shared/BulkImportModal'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -12,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import {
   useCategoriesQuery,
+  useCreateCategoryMutation,
   useDeleteCategoryMutation,
 } from '@/features/documents/use-documents'
 import { canCrudMasterData, formatRoleLabel } from '@/features/session/rbac'
@@ -30,9 +33,11 @@ export default function CategoriesPage() {
   const { showToast } = useToast()
 
   const query = useCategoriesQuery()
+  const createMut = useCreateCategoryMutation()
   const deleteMut = useDeleteCategoryMutation()
 
   const [modalOpen, setModalOpen] = useState(false)
+  const [bulkOpen, setBulkOpen] = useState(false)
   const [editing, setEditing] = useState<Category | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null)
 
@@ -153,11 +158,17 @@ export default function CategoriesPage() {
         description="Atur pengelompokan kategori kebutuhan dokumen penjaminan mutu program studi."
         actions={
           canManage ? (
-            <PageHeaderAction
-              label="Tambah Kategori"
-              variant="action"
-              onClick={openCreate}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={() => setBulkOpen(true)}>
+                <Upload className="mr-1.5 h-3.5 w-3.5" />
+                Impor Bulk
+              </Button>
+              <PageHeaderAction
+                label="Tambah Kategori"
+                variant="action"
+                onClick={openCreate}
+              />
+            </div>
           ) : undefined
         }
       />
@@ -212,6 +223,33 @@ export default function CategoriesPage() {
           />
         </Suspense>
       )}
+
+      <BulkImportModal
+        isOpen={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        title="Impor Bulk Kategori Data (CSV)"
+        description="Tambahkan banyak kategori data sekaligus dari file CSV."
+        templateFilename="template-bulk-kategori.csv"
+        expectedColumnsHelp="nama, slug (opsional)"
+        templateCsv={[
+          'nama,slug',
+          'Kurikulum dan Pembelajaran,kurikulum-pembelajaran',
+          'Penelitian dan Pengabdian,penelitian-pengabdian',
+        ].join('\n')}
+        onImportRow={async (row) => {
+          const name = (row.nama || row.name || '').trim()
+          if (!name) throw new Error('Kolom nama wajib diisi')
+          const rawSlug = (row.slug || '').trim()
+          const slug =
+            rawSlug ||
+            name
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '-')
+              .replace(/^-+|-+$/g, '')
+          await createMut.mutateAsync({ name, slug })
+          return { label: name, message: `Slug: ${slug}` }
+        }}
+      />
     </>
   )
 }

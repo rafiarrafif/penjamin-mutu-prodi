@@ -6,6 +6,7 @@ import { SegmentedTabs } from '@/components/shared/SegmentedTabs'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { DangerBanner } from '@/components/ui/alert-banner'
 import { Button } from '@/components/ui/button'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import {
   useAuditLogsQuery,
   useFailedLoginLogsQuery,
@@ -33,6 +34,7 @@ const METHOD_COLOR: Record<string, string> = {
 export default function AuditPage() {
   const { role } = useSession()
   const [tab, setTab] = useState<TabId>('audit')
+  const [actionFilter, setActionFilter] = useState('')
   const isAllowed = canManageAccounts(role)
 
   const auditQuery = useAuditLogsQuery(isAllowed)
@@ -218,7 +220,9 @@ export default function AuditPage() {
         </DangerBanner>
       ) : tab === 'audit' ? (
         <DataTable
-          data={auditQuery.data ?? []}
+          data={(auditQuery.data ?? []).filter((r) =>
+            actionFilter ? r.action.toUpperCase() === actionFilter : true,
+          )}
           columns={auditColumns}
           getRowKey={(r) => r.id}
           searchPlaceholder="Cari email, endpoint, atau IP"
@@ -227,6 +231,21 @@ export default function AuditPage() {
             r.endpoint.toLowerCase().includes(q) ||
             r.ip.includes(q) ||
             r.action.toLowerCase().includes(q)
+          }
+          toolbarExtra={
+            <div className="w-44">
+              <SearchableSelect
+                aria-label="Filter Aksi Audit"
+                placeholder="Semua Aksi"
+                value={actionFilter}
+                onChange={(e) => setActionFilter(e.target.value)}
+                options={[
+                  { value: 'CREATE', label: 'CREATE (Tambah)' },
+                  { value: 'UPDATE', label: 'UPDATE (Ubah)' },
+                  { value: 'DELETE', label: 'DELETE (Hapus)' },
+                ]}
+              />
+            </div>
           }
           emptyTitle="Belum ada audit log"
           emptyDescription="Operasi CREATE / UPDATE / DELETE oleh pengguna terautentikasi akan muncul di sini."

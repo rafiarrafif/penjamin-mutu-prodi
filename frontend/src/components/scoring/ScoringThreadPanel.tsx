@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import {
   useCreateScoringCommentMutation,
   useDeleteScoringCommentMutation,
@@ -125,20 +126,21 @@ export default function ScoringThreadPanel({
                 {error && (
                   <div className="text-[11px] text-red-600">{error}</div>
                 )}
-                <select
+                <SearchableSelect
                   aria-label="Jenis Komentar"
-                  className="h-8 w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
+                  className="h-8 text-[12px]"
                   value={kind}
                   onChange={(e) =>
                     setKind(
                       e.target.value as 'CATATAN' | 'PERTANYAAN' | 'KEPUTUSAN',
                     )
                   }
-                >
-                  <option value="CATATAN">CATATAN</option>
-                  <option value="PERTANYAAN">PERTANYAAN</option>
-                  <option value="KEPUTUSAN">KEPUTUSAN</option>
-                </select>
+                  options={[
+                    { value: 'CATATAN', label: 'CATATAN' },
+                    { value: 'PERTANYAAN', label: 'PERTANYAAN' },
+                    { value: 'KEPUTUSAN', label: 'KEPUTUSAN' },
+                  ]}
+                />
                 <textarea
                   rows={2}
                   className="w-full rounded-[6px] border border-input bg-background p-2 text-[12px]"

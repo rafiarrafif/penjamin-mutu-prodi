@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { ActionModal } from '@/components/shared/ActionModal'
 import { FileDropzone } from '@/components/shared/FileDropzone'
 import { Button } from '@/components/ui/button'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { useToast } from '@/components/ui/toast'
 import { useUploadRequirementColumnsMutation } from '@/features/documents/use-documents'
 import { normalizeApiError } from '@/lib/adapters/payload'
@@ -12,6 +13,7 @@ import type { ColumnDataType } from '@/lib/api/schemas/document'
 import {
   buildColumnsCsvFile,
   formatDelimiterLabel,
+  isReservedMathWord,
   isValidMathSymbol,
   parseCsvFile,
   toValidColumnSymbol,
@@ -191,22 +193,25 @@ export default function RequirementColumnsModal({
               </span>
               <div className="flex items-center gap-2">
                 {delimiter && selectedFile && (
-                  <select
-                    aria-label="Separator CSV"
-                    value={delimiter}
-                    onChange={(e) =>
-                      void parseWithDelimiter(
-                        selectedFile,
-                        e.target.value as CsvDelimiter,
-                      )
-                    }
-                    className="h-[26px] rounded border border-[#C7E3F0] bg-surface px-1.5 text-[11px] text-ink-primary"
-                  >
-                    <option value=";">Separator: {formatDelimiterLabel(';')}</option>
-                    <option value=",">Separator: {formatDelimiterLabel(',')}</option>
-                    <option value={'\t'}>Separator: {formatDelimiterLabel('\t')}</option>
-                    <option value="|">Separator: {formatDelimiterLabel('|')}</option>
-                  </select>
+                  <div className="w-48">
+                    <SearchableSelect
+                      aria-label="Separator CSV"
+                      value={delimiter}
+                      onChange={(e) =>
+                        void parseWithDelimiter(
+                          selectedFile,
+                          e.target.value as CsvDelimiter,
+                        )
+                      }
+                      className="h-[30px] text-[11px]"
+                      options={[
+                        { value: ';', label: `Separator: ${formatDelimiterLabel(';')}` },
+                        { value: ',', label: `Separator: ${formatDelimiterLabel(',')}` },
+                        { value: '\t', label: `Separator: ${formatDelimiterLabel('\t')}` },
+                        { value: '|', label: `Separator: ${formatDelimiterLabel('|')}` },
+                      ]}
+                    />
+                  </div>
                 )}
                 {!allTypesSelected && (
                   <span className="text-[11px] font-semibold text-danger-text">
@@ -254,31 +259,36 @@ export default function RequirementColumnsModal({
                           {col.originalName !== col.name && (
                             <div className="mt-0.5 text-[10px] text-ink-muted">
                               Asal CSV: {col.originalName}
+                              {isReservedMathWord(col.originalName.trim()) &&
+                                ' (otomatis diawali col_ karena kata tercadang mathjs)'}
+                            </div>
+                          )}
+                          {!validSym && isReservedMathWord(col.name) && (
+                            <div className="mt-0.5 text-[10px] font-semibold text-danger-text">
+                              Nama "{col.name}" adalah kata tercadang/built-in mathjs. Gunakan nama lain (mis. col_{col.name}).
                             </div>
                           )}
                         </td>
                         <td className="px-3 py-2">
-                          <select
+                          <SearchableSelect
                             aria-label={`Tipe data untuk ${col.name}`}
+                            placeholder="— Pilih tipe data —"
                             value={col.data_type}
                             disabled={uploadMut.isPending}
+                            hasError={col.data_type === ''}
                             onChange={(e) =>
                               handleTypeChange(
                                 idx,
                                 e.target.value as ColumnDataType | '',
                               )
                             }
-                            className={`h-[32px] w-full rounded-[5px] border bg-surface px-2 text-[11.5px] font-medium outline-none focus:border-brand-teal ${
-                              col.data_type === ''
-                                ? 'border-danger-text text-ink-muted'
-                                : 'border-border-default text-ink-primary'
-                            }`}
-                          >
-                            <option value="">— Pilih tipe data —</option>
-                            <option value="string">string</option>
-                            <option value="number">number</option>
-                            <option value="boolean">boolean</option>
-                          </select>
+                            className="h-[32px] text-[11.5px]"
+                            options={[
+                              { value: 'string', label: 'string' },
+                              { value: 'number', label: 'number' },
+                              { value: 'boolean', label: 'boolean' },
+                            ]}
+                          />
                         </td>
                       </tr>
                     )

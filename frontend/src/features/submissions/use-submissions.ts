@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { call, callMultipart } from '@/lib/api/client'
 import { ApiError } from '@/lib/api/errors'
+import { isCsvFile, parseCsvFile } from '@/lib/csv/csv-parser'
 import {
   SubmissionSchema,
   SubmissionStatusHistoryItemSchema,
@@ -127,12 +128,66 @@ export interface UploadSubmissionVars {
   data_requirement_id: string
   period_id: string
   program_id?: string
+  requirement_name?: string
+  program_code?: string
+  period_label?: string
+  period_year?: number
   file: File
   proof_link?: string | null
   is_secret: boolean
   is_public?: boolean
   onProgress?: (percent: number) => void
   signal?: AbortSignal
+}
+
+async function ingestAndAutoScore(params: {
+  submissionId: string
+  dataRequirementId: string
+  periodId: string
+  programId?: string
+  requirementName?: string
+  programCode?: string
+  periodLabel?: string
+  periodYear?: number
+  file?: File | null
+}) {
+  try {
+    if (params.file && isCsvFile(params.file)) {
+      const parsed = await parseCsvFile(params.file)
+      if (parsed.headers.length > 0 && parsed.rows.length > 0) {
+        await call('/miniworld/ingest', 'CREATE', {
+          submission_id: params.submissionId,
+          data_requirement_id: params.dataRequirementId,
+          requirement_name: params.requirementName ?? '',
+          program_study_id: params.programId ?? null,
+          program_code: params.programCode ?? null,
+          period_id: params.periodId,
+          period_label: params.periodLabel ?? null,
+          default_year: params.periodYear ?? null,
+          headers: parsed.headers,
+          rows: parsed.rows,
+        })
+      }
+    }
+    const methodsRes = await call('/scoring/methods/getalllist', 'READ', {
+      data_requirements_objective: params.dataRequirementId,
+    })
+    const methods = Array.isArray(methodsRes.data)
+      ? (methodsRes.data as Array<{ id?: string }>)
+      : []
+    await Promise.allSettled(
+      methods
+        .filter((m) => typeof m.id === 'string' && m.id.length > 0)
+        .map((m) =>
+          call('/scoring/results/calculate', 'CREATE', {
+            scoring_method_id: m.id,
+            submission_id: params.submissionId,
+          }),
+        ),
+    )
+  } catch {
+    // Non-blocking: auto-ingest & auto-scoring run best-effort after upload
+  }
 }
 
 export function useUploadSubmissionMutation() {
@@ -162,6 +217,22 @@ export function useUploadSubmissionMutation() {
     },
     onSuccess: (res, vars) => {
       const created = res.data[0]
+      if (created?.id) {
+        void ingestAndAutoScore({
+          submissionId: created.id,
+          dataRequirementId: vars.data_requirement_id,
+          periodId: vars.period_id,
+          programId: vars.program_id,
+          requirementName: vars.requirement_name,
+          programCode: vars.program_code,
+          periodLabel: vars.period_label,
+          periodYear: vars.period_year,
+          file: vars.file,
+        }).then(() => {
+          void queryClient.invalidateQueries({ queryKey: ['scoring', 'results'] })
+          void queryClient.invalidateQueries({ queryKey: ['miniworld'] })
+        })
+      }
       void queryClient.invalidateQueries({ queryKey: SUBMISSIONS_KEY })
       void queryClient.invalidateQueries({ queryKey: REVIEW_QUEUE_KEY })
       if (created?.id) {
@@ -256,7 +327,20 @@ export function useEditSubmissionMutation() {
         signal: vars.signal,
       })
     },
-    onSuccess: (_res, vars) => {
+    onSuccess: (res, vars) => {
+      const updated = res.data[0]
+      if (vars.file && updated?.data_requirement_id) {
+        void ingestAndAutoScore({
+          submissionId: vars.submission_id,
+          dataRequirementId: updated.data_requirement_id,
+          periodId: updated.period_id,
+          programId: updated.program_study_id ?? updated.program_id ?? undefined,
+          file: vars.file,
+        }).then(() => {
+          void queryClient.invalidateQueries({ queryKey: ['scoring', 'results'] })
+          void queryClient.invalidateQueries({ queryKey: ['miniworld'] })
+        })
+      }
       void queryClient.invalidateQueries({ queryKey: SUBMISSIONS_KEY })
       void queryClient.invalidateQueries({ queryKey: REVIEW_QUEUE_KEY })
       void queryClient.invalidateQueries({

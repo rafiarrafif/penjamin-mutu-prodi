@@ -139,8 +139,11 @@ export function canEditOrDeleteAccountRow(
   actorRole?: string | null,
   targetRole?: string | null,
 ): boolean {
+  const actor = actorRole?.toLowerCase()
   const target = targetRole?.toLowerCase()
-  if (target === 'director' || target === 'dekan') return false
+  if (target === 'director' || target === 'dekan') {
+    return actor === 'director' || actor === 'dekan'
+  }
   return canManageAccounts(actorRole)
 }
 

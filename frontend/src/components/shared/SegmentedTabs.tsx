@@ -15,7 +15,7 @@ export function SegmentedTabs<T extends string>({
   onChange: (next: T) => void
 }) {
   return (
-    <div className="inline-flex w-fit flex-wrap items-center gap-1 rounded-[7px] border border-border-default bg-surface p-1">
+    <div className="no-scrollbar flex w-full items-center gap-1 overflow-x-auto rounded-[8px] border border-border-default bg-surface p-1 sm:inline-flex sm:w-fit">
       {items.map((item) => {
         const active = item.id === value
         return (
@@ -23,7 +23,7 @@ export function SegmentedTabs<T extends string>({
             key={item.id}
             type="button"
             onClick={() => onChange(item.id)}
-            className={`rounded-[5px] px-3 py-1.5 text-[12px] transition-colors cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap rounded-[6px] px-3.5 py-2 text-[12px] transition-colors cursor-pointer sm:px-3 sm:py-1.5 ${
               active
                 ? 'bg-nav-active font-bold text-brand-deep'
                 : 'font-medium text-ink-muted hover:bg-[#F3F7FA] hover:text-ink-primary'

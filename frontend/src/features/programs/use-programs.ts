@@ -39,6 +39,23 @@ export function useProgramsQuery() {
   })
 }
 
+export function useProgramDetailQuery(programStudyId?: string) {
+  return useQuery<Program | null>({
+    queryKey: ['programs', 'detail', programStudyId || 'none'] as const,
+    enabled: Boolean(programStudyId),
+    staleTime: 60_000,
+    queryFn: async () => {
+      const res = await call(
+        '/programstudies/getspecific',
+        'READ',
+        { program_study_id: programStudyId },
+        { schema: ProgramSchema },
+      )
+      return res.data[0] ?? null
+    },
+  })
+}
+
 export function useDeletedProgramsQuery() {
   return useQuery<Program[]>({
     queryKey: ['programs', 'deleted'] as const,

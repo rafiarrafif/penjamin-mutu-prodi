@@ -1,4 +1,29 @@
+import * as math from 'mathjs'
 import { toColumnVariable } from '@/lib/scoring/formula-engine'
+
+export const RESERVED_MATH_NAMES = new Set([
+  'mod',
+  'to',
+  'in',
+  'and',
+  'xor',
+  'or',
+  'not',
+  'end',
+  'true',
+  'false',
+  'null',
+  'undefined',
+  'Infinity',
+  'NaN',
+  'i',
+])
+
+export function isReservedMathWord(name: string): boolean {
+  const trimmed = name.trim()
+  if (!trimmed) return false
+  return RESERVED_MATH_NAMES.has(trimmed) || trimmed in math
+}
 
 export type CsvDelimiter = ',' | ';' | '\t' | '|'
 
@@ -269,11 +294,12 @@ export function toValidColumnSymbol(rawName: string): string {
     .replace(/^_+|_+$/g, '')
     .replace(/_{2,}/g, '_')
   if (!cleaned) return 'kolom'
-  return /^[0-9]/.test(cleaned) ? `col_${cleaned}` : cleaned
+  const candidate = /^[0-9]/.test(cleaned) ? `col_${cleaned}` : cleaned
+  return isReservedMathWord(candidate) ? `col_${candidate}` : candidate
 }
 
 export function isValidMathSymbol(name: string): boolean {
-  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !isReservedMathWord(name)
 }
 
 export function buildColumnsCsvText(

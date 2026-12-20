@@ -2,6 +2,8 @@
 
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Upload } from 'lucide-react'
+import { BulkImportModal } from '@/components/shared/BulkImportModal'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -9,9 +11,11 @@ import { PageHeaderAction } from '@/components/shared/PageHeaderAction'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { DangerBanner } from '@/components/ui/alert-banner'
 import { Button } from '@/components/ui/button'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { useToast } from '@/components/ui/toast'
 import {
   useCategoriesQuery,
+  useCreateRequirementMutation,
   useDeleteRequirementMutation,
   useFrequenciesQuery,
   useRequirementsQuery,
@@ -41,9 +45,11 @@ export default function RequirementsPage() {
     ...(filterFrequencyCode ? { frequency_code: filterFrequencyCode } : {}),
   })
 
+  const createMut = useCreateRequirementMutation()
   const deleteMut = useDeleteRequirementMutation()
 
   const [modalOpen, setModalOpen] = useState(false)
+  const [bulkOpen, setBulkOpen] = useState(false)
   const [editing, setEditing] = useState<DataRequirement | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<DataRequirement | null>(null)
 
@@ -188,11 +194,17 @@ export default function RequirementsPage() {
         description="Atur kebutuhan bukti mutu program studi beserta kategori dan frekuensi pengumpulannya."
         actions={
           canManage ? (
-            <PageHeaderAction
-              label="Tambah Kebutuhan"
-              variant="action"
-              onClick={openCreate}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={() => setBulkOpen(true)}>
+                <Upload className="mr-1.5 h-3.5 w-3.5" />
+                Impor Bulk
+              </Button>
+              <PageHeaderAction
+                label="Tambah Kebutuhan"
+                variant="action"
+                onClick={openCreate}
+              />
+            </div>
           ) : undefined
         }
       />
@@ -230,32 +242,30 @@ export default function RequirementsPage() {
             }
             toolbarExtra={
               <div className="flex flex-wrap items-center gap-2.5">
-                <select
-                  aria-label="Filter kategori"
-                  value={filterCategoryId}
-                  onChange={(e) => setFilterCategoryId(e.target.value)}
-                  className="h-[40px] rounded-[6px] border border-border-default bg-surface px-3 text-[12px] font-semibold text-[#3A4752] outline-none focus:border-brand-teal"
-                >
-                  <option value="">Kategori: Semua</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Filter frekuensi"
-                  value={filterFrequencyCode}
-                  onChange={(e) => setFilterFrequencyCode(e.target.value)}
-                  className="h-[40px] rounded-[6px] border border-border-default bg-surface px-3 text-[12px] font-semibold text-[#3A4752] outline-none focus:border-brand-teal"
-                >
-                  <option value="">Frekuensi: Semua</option>
-                  {frequencies.map((f) => (
-                    <option key={f.code} value={f.code}>
-                      {f.label}
-                    </option>
-                  ))}
-                </select>
+                <div className="w-56">
+                  <SearchableSelect
+                    aria-label="Filter kategori"
+                    placeholder="Kategori: Semua"
+                    value={filterCategoryId}
+                    onChange={(e) => setFilterCategoryId(e.target.value)}
+                    options={categories.map((c) => ({
+                      value: c.id,
+                      label: c.name,
+                    }))}
+                  />
+                </div>
+                <div className="w-52">
+                  <SearchableSelect
+                    aria-label="Filter frekuensi"
+                    placeholder="Frekuensi: Semua"
+                    value={filterFrequencyCode}
+                    onChange={(e) => setFilterFrequencyCode(e.target.value)}
+                    options={frequencies.map((f) => ({
+                      value: f.code,
+                      label: f.label,
+                    }))}
+                  />
+                </div>
               </div>
             }
             emptyTitle="Belum ada kebutuhan data"
@@ -287,6 +297,49 @@ export default function RequirementsPage() {
           />
         </Suspense>
       )}
+
+      <BulkImportModal
+        isOpen={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        title="Impor Bulk Kebutuhan Data (CSV)"
+        description="Tambahkan banyak kebutuhan data sekaligus. Nama atau ID kategori akan dicocokkan otomatis."
+        templateFilename="template-bulk-kebutuhan-data.csv"
+        expectedColumnsHelp="nama, kategori, frekuensi"
+        templateCsv={[
+          'nama,kategori,frekuensi',
+          'Data Dosen Tetap,Sumber Daya Manusia,annual',
+          'Nilai EAP Mahasiswa,Mahasiswa,semester',
+        ].join('\n')}
+        onImportRow={async (row) => {
+          const name = (row.nama || row.name || '').trim()
+          const catInput = (row.kategori || row.category || '').trim()
+          const freqInput = (row.frekuensi || row.frequency || '').trim()
+          if (!name || !catInput || !freqInput) {
+            throw new Error('nama, kategori, dan frekuensi wajib diisi')
+          }
+          const matchedCat = categories.find(
+            (c) =>
+              c.id === catInput ||
+              c.name.toLowerCase() === catInput.toLowerCase() ||
+              c.slug.toLowerCase() === catInput.toLowerCase(),
+          )
+          if (!matchedCat) {
+            throw new Error(`Kategori "${catInput}" tidak ditemukan`)
+          }
+          const matchedFreq = frequencies.find(
+            (f) =>
+              f.code.toLowerCase() === freqInput.toLowerCase() ||
+              f.label.toLowerCase() === freqInput.toLowerCase(),
+          )
+          const frequency_code = matchedFreq?.code ?? freqInput
+          await createMut.mutateAsync({
+            name,
+            data_category_id: matchedCat.id,
+            frequency_code,
+          })
+          return { label: name, message: `${matchedCat.name} · ${frequency_code}` }
+        }}
+      />
     </>
   )
 }

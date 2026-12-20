@@ -6,6 +6,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react'
 import { cn } from '@/lib/utils'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 
 interface BaseFieldProps {
   label: string
@@ -239,31 +240,19 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(
           )}
         </label>
 
-        <select
+        <SearchableSelect
           ref={ref}
           id={id}
+          options={options}
+          placeholder={placeholder}
           required={required}
           disabled={disabled}
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={describedBy || undefined}
-          className={cn(
-            'h-[38px] w-full rounded-[6px] border px-3 text-[12.5px] outline-none transition-all',
-            disabled
-              ? 'border-border-default bg-surface-readonly text-[#5C6B77] cursor-not-allowed'
-              : 'border-border-strong bg-surface text-ink-primary focus:border-brand-teal focus:ring-3 focus:ring-brand-teal/15',
-            error &&
-              'border-danger-text focus:border-danger-text focus:ring-danger-text/15',
-            className,
-          )}
+          hasError={Boolean(error)}
+          className={className}
           {...props}
-        >
-          {placeholder && <option value="">{placeholder}</option>}
-          {options.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+        />
 
         {error && (
           <p

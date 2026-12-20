@@ -14,6 +14,7 @@ import { DangerBanner } from '@/components/ui/alert-banner'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { SelectField, TextareaField } from '@/components/ui/form-field'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { useToast } from '@/components/ui/toast'
 import {
   usePeriodsQuery,
@@ -45,6 +46,8 @@ export default function ReviewQueuePage() {
   const reviewMut = useReviewSubmissionMutation()
 
   const [target, setTarget] = useState<Submission | null>(null)
+  const [filterProgramId, setFilterProgramId] = useState('')
+  const [filterPeriodId, setFilterPeriodId] = useState('')
 
   const form = useForm<ReviewSubmissionFormValues>({
     resolver: zodResolver(ReviewSubmissionFormSchema),
@@ -67,7 +70,19 @@ export default function ReviewQueuePage() {
     [programsQuery.data],
   )
 
-  const queueItems = useMemo(() => queueQuery.data ?? [], [queueQuery.data])
+  const queueItems = useMemo(() => {
+    const raw = queueQuery.data ?? []
+    return raw.filter((item) => {
+      if (filterProgramId) {
+        const pid = item.program_study_id || item.program_id || ''
+        if (pid !== filterProgramId) return false
+      }
+      if (filterPeriodId && item.period_id !== filterPeriodId) {
+        return false
+      }
+      return true
+    })
+  }, [queueQuery.data, filterProgramId, filterPeriodId])
   const earliestItem = useMemo(() => {
     if (queueItems.length === 0) return null
     return [...queueItems].sort((a, b) =>
@@ -308,6 +323,34 @@ export default function ReviewQueuePage() {
           columns={columns}
           getRowKey={(row) => row.id}
           searchPlaceholder="Cari kebutuhan atau nama berkas"
+          toolbarExtra={
+            <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+              <div className="w-full sm:w-52">
+                <SearchableSelect
+                  aria-label="Filter Program Studi Antrian"
+                  placeholder="Semua Prodi"
+                  value={filterProgramId}
+                  onChange={(e) => setFilterProgramId(e.target.value)}
+                  options={(programsQuery.data ?? []).map((p) => ({
+                    value: p.id,
+                    label: `${p.code} — ${p.name}`,
+                  }))}
+                />
+              </div>
+              <div className="w-full sm:w-48">
+                <SearchableSelect
+                  aria-label="Filter Periode Antrian"
+                  placeholder="Semua Periode"
+                  value={filterPeriodId}
+                  onChange={(e) => setFilterPeriodId(e.target.value)}
+                  options={(periodsQuery.data ?? []).map((p) => ({
+                    value: p.id,
+                    label: `${p.label} (${p.year})`,
+                  }))}
+                />
+              </div>
+            </div>
+          }
           searchFilter={(row, q) =>
             (
               reqMap.get(row.data_requirement_id)?.name ??

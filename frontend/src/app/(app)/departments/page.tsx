@@ -2,16 +2,20 @@
 
 import { Suspense, lazy, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Upload } from 'lucide-react'
+import { BulkImportModal } from '@/components/shared/BulkImportModal'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { PageHeaderAction } from '@/components/shared/PageHeaderAction'
+import { RefreshButton } from '@/components/shared/RefreshButton'
 import { RoleGate } from '@/components/shared/RoleGate'
 import { TableSkeleton } from '@/components/shared/Skeleton'
 import { DangerBanner } from '@/components/ui/alert-banner'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import {
+  useCreateDepartmentMutation,
   useDeleteDepartmentMutation,
   useDepartmentsQuery,
 } from '@/features/departments/use-departments'
@@ -34,9 +38,11 @@ export default function DepartmentsPage() {
   const scopeQuery = useMyDepartmentScopeQuery()
 
   const query = useDepartmentsQuery()
+  const createMut = useCreateDepartmentMutation()
   const deleteMut = useDeleteDepartmentMutation()
 
   const [modalOpen, setModalOpen] = useState(false)
+  const [bulkOpen, setBulkOpen] = useState(false)
   const [editingDept, setEditingDept] = useState<Department | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Department | null>(null)
 
@@ -171,13 +177,24 @@ export default function DepartmentsPage() {
         title="Kelola departemen & PIC"
         description="Atur unit/departemen program studi, anggota aktif, dan pemetaan penanggung jawab kebutuhan data."
         actions={
-          <RoleGate min="admin">
-            <PageHeaderAction
-              label="Tambah Departemen"
-              variant="action"
-              onClick={openCreate}
+          <div className="flex flex-wrap items-center gap-2">
+            <RefreshButton
+              label="Muat Ulang"
+              isRefreshing={query.isFetching}
+              onRefresh={() => query.refetch()}
             />
-          </RoleGate>
+            <RoleGate min="admin">
+              <Button variant="outline" onClick={() => setBulkOpen(true)}>
+                <Upload className="mr-1.5 h-3.5 w-3.5" />
+                Impor Bulk
+              </Button>
+              <PageHeaderAction
+                label="Tambah Departemen"
+                variant="action"
+                onClick={openCreate}
+              />
+            </RoleGate>
+          </div>
         }
       />
 
@@ -260,6 +277,30 @@ export default function DepartmentsPage() {
           />
         </Suspense>
       )}
+
+      <BulkImportModal
+        isOpen={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        title="Impor Bulk Departemen (CSV)"
+        description="Tambahkan banyak departemen/unit sekaligus dari file CSV."
+        templateFilename="template-bulk-departemen.csv"
+        expectedColumnsHelp="nama, deskripsi (opsional)"
+        templateCsv={[
+          'nama,deskripsi',
+          'KPPMF,Komisi Penelitian Pengabdian Masyarakat Fakultas',
+          'Akademik dan Kemahasiswaan,Unit layanan akademik dan prestasi mahasiswa',
+        ].join('\n')}
+        onImportRow={async (row) => {
+          const name = (row.nama || row.name || '').trim()
+          const description = (row.deskripsi || row.description || '').trim()
+          if (!name) throw new Error('Kolom nama departemen wajib diisi')
+          await createMut.mutateAsync({
+            name,
+            ...(description ? { description } : {}),
+          })
+          return { label: name, message: 'Departemen ditambahkan' }
+        }}
+      />
     </>
   )
 }

@@ -5,10 +5,12 @@ export const DepartmentSchema = z
     id: z.string(),
     name: z.string(),
     description: z.string().nullable().optional(),
-    active_member_count: z.number().optional(),
-    active_pic_assignment_count: z.number().optional(),
+    active_member_count: z.coerce.number().nullable().optional(),
+    active_pic_assignment_count: z.coerce.number().nullable().optional(),
     createdAt: z.string().optional(),
     updatedAt: z.string().optional(),
+    created_at: z.string().optional(),
+    updated_at: z.string().optional(),
   })
   .passthrough()
 

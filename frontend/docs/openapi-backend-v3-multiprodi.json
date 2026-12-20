@@ -321,6 +321,48 @@
         },
         "responses": { "200": { "description": "Daftar riwayat skor append-only" } }
       }
+    },
+    "/miniworld/ingest": {
+      "post": {
+        "summary": "Simpan setiap baris CSV submission ke database Miniworld",
+        "responses": { "201": { "description": "Baris CSV berhasil disimpan ke Miniworld" } }
+      }
+    },
+    "/miniworld/rows": {
+      "post": {
+        "summary": "Query baris data Miniworld dengan filter tabel, prodi, periode, dan tahun angkatan",
+        "responses": { "200": { "description": "Daftar baris Miniworld" } }
+      }
+    },
+    "/miniworld/views/calculate": {
+      "post": {
+        "summary": "Hitung agregasi database view Miniworld dan formula skoring dengan filter",
+        "responses": { "200": { "description": "Hasil kalkulasi view Miniworld" } }
+      }
+    },
+    "/miniworld/lecturers/getalllist": {
+      "post": { "summary": "List lecturers from Miniworld", "responses": { "200": { "description": "OK" } } }
+    },
+    "/miniworld/students/cohorts/getalllist": {
+      "post": { "summary": "List student cohorts from Miniworld", "responses": { "200": { "description": "OK" } } }
+    },
+    "/miniworld/research/projects/getalllist": {
+      "post": { "summary": "List research projects from Miniworld", "responses": { "200": { "description": "OK" } } }
+    },
+    "/miniworld/communityservice/projects/getalllist": {
+      "post": { "summary": "List community service projects from Miniworld", "responses": { "200": { "description": "OK" } } }
+    },
+    "/miniworld/publications/getalllist": {
+      "post": { "summary": "List publications from Miniworld", "responses": { "200": { "description": "OK" } } }
+    },
+    "/miniworld/achievements/records/getalllist": {
+      "post": { "summary": "List student achievements from Miniworld", "responses": { "200": { "description": "OK" } } }
+    },
+    "/miniworld/achievements/tracer/getalllist": {
+      "post": { "summary": "List tracer study responses from Miniworld", "responses": { "200": { "description": "OK" } } }
+    },
+    "/miniworld/curriculum/courses/getalllist": {
+      "post": { "summary": "List curriculum courses from Miniworld", "responses": { "200": { "description": "OK" } } }
     }
   }
 }

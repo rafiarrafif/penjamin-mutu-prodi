@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { RefreshButton } from '@/components/shared/RefreshButton'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -60,6 +61,8 @@ export default function CoveragePage() {
 
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>('')
   const [selectedProgramId, setSelectedProgramId] = useState<string>('')
+  const [selectedStatus, setSelectedStatus] = useState<string>('')
+  const [reqSearch, setReqSearch] = useState<string>('')
   const [reminderMessage, setReminderMessage] = useState<string | null>(null)
 
   const periods = periodsQuery.data ?? []
@@ -70,21 +73,17 @@ export default function CoveragePage() {
 
   const serverCoverageQuery = useCoverageQuery({
     ...(activePeriodId ? { period_id: activePeriodId } : {}),
-    ...(selectedProgramId ? { program_id: selectedProgramId } : {}),
   })
 
-  // Merge server coverage with derived coverage when backend endpoint is in fallback mode
-  const coverageItems = useMemo<CoverageItem[]>(() => {
+  // Compute coverage across ALL active programs so summary cards always show real totals
+  const allCoverageItems = useMemo<CoverageItem[]>(() => {
     if ((serverCoverageQuery.data ?? []).length > 0) {
       return serverCoverageQuery.data ?? []
     }
     const items: CoverageItem[] = []
     const activePeriod = periods.find((p) => p.id === activePeriodId)
-    const targetPrograms = selectedProgramId
-      ? programs.filter((p) => p.id === selectedProgramId)
-      : programs
 
-    for (const prog of targetPrograms) {
+    for (const prog of programs) {
       for (const req of requirements) {
         if (!activePeriodId) continue
         const matching = submissions
@@ -128,15 +127,19 @@ export default function CoveragePage() {
     serverCoverageQuery.data,
     periods,
     activePeriodId,
-    selectedProgramId,
     programs,
     requirements,
     submissions,
   ])
 
+  const coverageItems = useMemo<CoverageItem[]>(() => {
+    if (!selectedProgramId) return allCoverageItems
+    return allCoverageItems.filter((c) => c.program_id === selectedProgramId)
+  }, [allCoverageItems, selectedProgramId])
+
   const progressByProgram = useMemo(() => {
     return programs.map((prog) => {
-      const rows = coverageItems.filter((c) => c.program_id === prog.id)
+      const rows = allCoverageItems.filter((c) => c.program_id === prog.id)
       const total = rows.length
       const submitted = rows.filter((r) => r.coverage_status !== 'belum').length
       const onTime = rows.filter(
@@ -146,12 +149,29 @@ export default function CoveragePage() {
       const onTimePct = submitted > 0 ? Math.round((onTime / submitted) * 100) : 0
       return { program: prog, total, submitted, onTime, pct, onTimePct }
     })
-  }, [programs, coverageItems])
+  }, [programs, allCoverageItems])
 
   const missingRows = useMemo(
     () => coverageItems.filter((c) => c.coverage_status === 'belum'),
     [coverageItems],
   )
+
+  const filteredRequirements = useMemo(() => {
+    const q = reqSearch.trim().toLowerCase()
+    return requirements.filter((req) => {
+      if (q && !req.name.toLowerCase().includes(q)) return false
+      if (selectedStatus) {
+        const hasMatch = programs.some((p) => {
+          const cell = coverageItems.find(
+            (c) => c.program_id === p.id && c.requirement_id === req.id,
+          )
+          return (cell?.coverage_status || 'belum') === selectedStatus
+        })
+        if (!hasMatch) return false
+      }
+      return true
+    })
+  }, [requirements, reqSearch, selectedStatus, programs, coverageItems])
 
   const handleExportCsv = () => {
     const header = [
@@ -202,32 +222,53 @@ export default function CoveragePage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            aria-label="Filter Periode"
-            className="h-9 rounded-[6px] border border-input bg-background px-3 text-[13px]"
-            value={activePeriodId}
-            onChange={(e) => setSelectedPeriodId(e.target.value)}
-          >
-            {periods.map((per) => (
-              <option key={per.id} value={per.id}>
-                {per.label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Filter Program Studi"
-            className="h-9 rounded-[6px] border border-input bg-background px-3 text-[13px]"
-            value={selectedProgramId}
-            onChange={(e) => setSelectedProgramId(e.target.value)}
-          >
-            <option value="">Semua Prodi</option>
-            {programs.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.code} — {p.name}
-              </option>
-            ))}
-          </select>
+        <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+          <div className="w-full sm:w-48">
+            <SearchableSelect
+              aria-label="Filter Periode"
+              value={activePeriodId}
+              onChange={(e) => setSelectedPeriodId(e.target.value)}
+              options={periods.map((per) => ({
+                value: per.id,
+                label: per.label,
+              }))}
+            />
+          </div>
+          <div className="w-full sm:w-56">
+            <SearchableSelect
+              aria-label="Filter Program Studi"
+              placeholder="Semua Prodi"
+              value={selectedProgramId}
+              onChange={(e) => setSelectedProgramId(e.target.value)}
+              options={programs.map((p) => ({
+                value: p.id,
+                label: `${p.code} — ${p.name}`,
+              }))}
+            />
+          </div>
+          <div className="w-full sm:w-44">
+            <SearchableSelect
+              aria-label="Filter Status Kepatuhan"
+              placeholder="Semua Status"
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              options={[
+                { value: 'belum', label: 'Belum Mengumpulkan' },
+                { value: 'menunggu_review', label: 'Menunggu Review' },
+                { value: 'accept', label: 'Diterima' },
+                { value: 'revision', label: 'Perlu Revisi' },
+                { value: 'reject', label: 'Ditolak' },
+              ]}
+            />
+          </div>
+          <input
+            type="search"
+            aria-label="Cari Kebutuhan Data"
+            placeholder="Cari kebutuhan data..."
+            value={reqSearch}
+            onChange={(e) => setReqSearch(e.target.value)}
+            className="h-[38px] w-full rounded-[6px] border border-border-default bg-surface px-3 text-[12.5px] outline-none focus:border-brand-teal sm:w-48"
+          />
           <RefreshButton
             label="Muat Ulang Coverage"
             isRefreshing={
@@ -253,14 +294,33 @@ export default function CoveragePage() {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {progressByProgram.map(({ program, total, submitted, pct, onTimePct }) => (
-          <Card key={program.id}>
+        {progressByProgram.map(({ program, total, submitted, pct, onTimePct }) => {
+          const isFocused = selectedProgramId === program.id
+          return (
+          <Card
+            key={program.id}
+            onClick={() =>
+              setSelectedProgramId(isFocused ? '' : program.id)
+            }
+            className={`cursor-pointer transition-all hover:border-brand-teal ${
+              isFocused
+                ? 'border-brand-teal bg-[#F0F8FC] ring-2 ring-brand-teal/30'
+                : ''
+            }`}
+          >
             <CardContent className="pt-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-1.5">
                 <span className="font-mono text-[12px] font-bold text-brand-teal">
                   {program.code}
                 </span>
-                <Badge variant="outline">{program.level}</Badge>
+                <div className="flex items-center gap-1">
+                  {isFocused && (
+                    <span className="rounded bg-brand-teal px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      Difilter
+                    </span>
+                  )}
+                  <Badge variant="outline">{program.level}</Badge>
+                </div>
               </div>
               <div className="mt-1 truncate text-[14px] font-semibold text-[#1E252B]">
                 {program.name}
@@ -277,16 +337,45 @@ export default function CoveragePage() {
                   style={{ width: `${pct}%` }}
                 />
               </div>
+              <div className="mt-1.5 text-[10.5px] text-ink-muted">
+                {isFocused
+                  ? 'Klik lagi untuk menampilkan semua prodi'
+                  : 'Klik kartu untuk fokus ke prodi ini'}
+              </div>
             </CardContent>
           </Card>
-        ))}
+          )
+        })}
       </div>
 
+      {selectedProgramId && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#BEE0F0] bg-[#EEF8FD] px-4 py-2.5 text-[12.5px] text-[#0E5A7A]">
+          <span>
+            Menampilkan kepatuhan khusus Program Studi:{' '}
+            <strong>
+              {programs.find((p) => p.id === selectedProgramId)?.code} —{' '}
+              {programs.find((p) => p.id === selectedProgramId)?.name}
+            </strong>
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setSelectedProgramId('')}
+          >
+            Tampilkan Semua Prodi
+          </Button>
+        </div>
+      )}
+
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base">
             Matriks Prodi × Kebutuhan Data
           </CardTitle>
+          <span className="text-[11px] font-medium text-ink-subtle md:hidden">
+            Geser ke samping untuk melihat semua prodi &rarr;
+          </span>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           {programs.length === 0 || requirements.length === 0 ? (
@@ -296,24 +385,38 @@ export default function CoveragePage() {
           ) : (
             <table className="w-full border-collapse text-[12px]">
               <thead>
-                <tr className="border-b border-[#E8EEF3] text-left">
-                  <th className="p-2.5 font-semibold text-[#1E252B]">
+                <tr className="border-b border-[#E8EEF3] bg-[#F8FBFD] text-left">
+                  <th className="sticky left-0 z-10 bg-[#F8FBFD] p-2.5 font-semibold text-[#1E252B] shadow-[2px_0_4px_rgba(16,42,67,0.04)]">
                     Kebutuhan Data
                   </th>
-                  {programs.map((p) => (
-                    <th key={p.id} className="p-2.5 text-center font-semibold">
-                      {p.code}
+                  {(selectedProgramId
+                    ? programs.filter((p) => p.id === selectedProgramId)
+                    : programs
+                  ).map((p) => (
+                    <th
+                      key={p.id}
+                      className="border-l border-[#DCE7EF] p-2.5 text-center font-semibold"
+                    >
+                      <div className="font-mono text-[12px] font-bold text-brand-teal">
+                        {p.code}
+                      </div>
+                      <div className="max-w-[140px] truncate text-[10.5px] font-normal text-ink-muted">
+                        {p.name}
+                      </div>
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E8EEF3]">
-                {requirements.slice(0, 25).map((req) => (
+                {filteredRequirements.slice(0, 35).map((req) => (
                   <tr key={req.id}>
-                    <td className="max-w-[260px] truncate p-2.5 font-medium text-[#1E252B]">
+                    <td className="sticky left-0 z-10 max-w-[180px] truncate bg-surface p-2.5 font-medium text-[#1E252B] shadow-[2px_0_4px_rgba(16,42,67,0.04)] sm:max-w-[260px]">
                       {req.name}
                     </td>
-                    {programs.map((p) => {
+                    {(selectedProgramId
+                      ? programs.filter((p) => p.id === selectedProgramId)
+                      : programs
+                    ).map((p) => {
                       const cell = coverageItems.find(
                         (c) =>
                           c.program_id === p.id && c.requirement_id === req.id,
@@ -323,7 +426,7 @@ export default function CoveragePage() {
                       return (
                         <td
                           key={p.id}
-                          className={`p-2 text-center ${style.cellClass}`}
+                          className={`border-l border-[#E8EEF3] p-2 text-center ${style.cellClass}`}
                         >
                           <span>{style.label}</span>
                           {cell?.is_late && (

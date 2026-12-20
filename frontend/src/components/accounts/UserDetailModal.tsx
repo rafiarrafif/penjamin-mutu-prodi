@@ -27,6 +27,7 @@ import type { Account } from '@/lib/api/schemas/session'
 interface UserDetailModalProps {
   user: Account | null
   isSoftDeleted?: boolean
+  initialEditMode?: boolean
   onClose: () => void
   onUpdated?: (updated: Account) => void
   onRequestSoftDelete?: (user: Account) => void
@@ -37,6 +38,7 @@ interface UserDetailModalProps {
 export default function UserDetailModal({
   user,
   isSoftDeleted = false,
+  initialEditMode = false,
   onClose,
   onUpdated,
   onRequestSoftDelete,
@@ -65,7 +67,7 @@ export default function UserDetailModal({
 
   useEffect(() => {
     if (!user) return
-    setIsEditing(false)
+    setIsEditing(Boolean(initialEditMode && !isSoftDeleted))
     setErrorMsg(null)
     form.reset({
       account_id: user.id,
@@ -77,7 +79,7 @@ export default function UserDetailModal({
       phone_no: typeof user.phone_no === 'string' ? user.phone_no : '',
       address: typeof user.address === 'string' ? user.address : '',
     })
-  }, [user, form])
+  }, [user, initialEditMode, isSoftDeleted, form])
 
   if (!user) return null
 
@@ -86,24 +88,62 @@ export default function UserDetailModal({
 
   const handleSave = async (values: EditFromAdminFormValues) => {
     setErrorMsg(null)
+    const nextFullname = (values.fullname ?? '').trim()
+    const nextEmail = (values.email ?? '').trim()
+    const nextRole = allowRoleChange ? (values.role ?? '').trim() : ''
+    const nextSex = (values.sex ?? '').trim()
+    const nextPhone = (values.phone_no ?? '').trim()
+    const nextAddress = (values.address ?? '').trim()
+
+    const origFullname = (user.fullname ?? '').trim()
+    const origEmail = (user.email ?? '').trim()
+    const origRole = (user.role ?? '').trim()
+    const origSex = typeof user.sex === 'string' ? user.sex.trim() : ''
+    const origPhone =
+      typeof user.phone_no === 'string' ? user.phone_no.trim() : ''
+    const origAddress =
+      typeof user.address === 'string' ? user.address.trim() : ''
+
+    const changedPayload: {
+      account_id: string
+      fullname?: string
+      email?: string
+      role?: string
+      sex?: string
+      phone_no?: string
+      address?: string
+    } = { account_id: user.id }
+
+    if (nextFullname && nextFullname !== origFullname) {
+      changedPayload.fullname = nextFullname
+    }
+    if (nextEmail && nextEmail !== origEmail) {
+      changedPayload.email = nextEmail
+    }
+    if (allowRoleChange && nextRole && nextRole !== origRole) {
+      changedPayload.role = nextRole
+    }
+    if (nextSex && nextSex !== origSex) {
+      changedPayload.sex = nextSex
+    }
+    if (nextPhone !== origPhone) {
+      changedPayload.phone_no = nextPhone
+    }
+    if (nextAddress !== origAddress) {
+      changedPayload.address = nextAddress
+    }
+
+    const hasChanges = Object.keys(changedPayload).length > 1
+    if (!hasChanges) {
+      setIsEditing(false)
+      return
+    }
+
     try {
-      const res = await editMut.mutateAsync({
-        account_id: user.id,
-        ...(values.fullname ? { fullname: values.fullname } : {}),
-        ...(values.email ? { email: values.email } : {}),
-        ...(allowRoleChange && values.role ? { role: values.role } : {}),
-        ...(values.sex ? { sex: values.sex } : {}),
-        ...(values.phone_no ? { phone_no: values.phone_no } : {}),
-        ...(values.address ? { address: values.address } : {}),
-      })
+      const res = await editMut.mutateAsync(changedPayload)
       const updated: Account = res.data[0] ?? {
         ...user,
-        ...(values.fullname ? { fullname: values.fullname } : {}),
-        ...(values.email ? { email: values.email } : {}),
-        ...(allowRoleChange && values.role ? { role: values.role } : {}),
-        ...(values.sex ? { sex: values.sex } : {}),
-        ...(values.phone_no ? { phone_no: values.phone_no } : {}),
-        ...(values.address ? { address: values.address } : {}),
+        ...changedPayload,
       }
       setIsEditing(false)
       onUpdated?.(updated)
@@ -213,13 +253,15 @@ export default function UserDetailModal({
                   >
                     Edit
                   </Button>
-                  <Button
-                    type="button"
-                    variant="danger"
-                    onClick={() => onRequestSoftDelete?.(user)}
-                  >
-                    Delete (Soft Delete)
-                  </Button>
+                  {user.id !== currentAccount?.id && (
+                    <Button
+                      type="button"
+                      variant="danger"
+                      onClick={() => onRequestSoftDelete?.(user)}
+                    >
+                      Delete (Soft Delete)
+                    </Button>
+                  )}
                 </>
               )}
               {isSoftDeleted && editable && (
@@ -229,10 +271,12 @@ export default function UserDetailModal({
                     variant="action"
                     isLoading={restoreMut.isPending}
                     onClick={() => {
-                      void restoreMut.mutateAsync(user.email).then(() => {
-                        onRestored?.(user.email)
-                        onClose()
-                      })
+                      void restoreMut
+                        .mutateAsync({ id: user.id, email: user.email })
+                        .then(() => {
+                          onRestored?.(user.email)
+                          onClose()
+                        })
                     }}
                   >
                     Aktifkan Kembali (Recovery)

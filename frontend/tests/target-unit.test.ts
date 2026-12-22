@@ -3,7 +3,7 @@ import { ScoringMethodFormSchema } from '@/lib/api/schemas/scoring'
 import { formatScoringTarget } from '@/lib/scoring/target-unit'
 
 describe('Scoring Target & Unit Flexibility', () => {
-  it('accepts non-percentage numeric targets above 100 and decimals', () => {
+  it('accepts unrestricted non-negative integer targets (e.g. count 250 or salary 5000000) and rejects decimals', () => {
     const res1 = ScoringMethodFormSchema.safeParse({
       data_requirements_objective: 'req-1',
       name: 'Jumlah Publikasi',
@@ -14,23 +14,32 @@ describe('Scoring Target & Unit Flexibility', () => {
     })
     expect(res1.success).toBe(true)
 
-    const res2 = ScoringMethodFormSchema.safeParse({
+    const resSalary = ScoringMethodFormSchema.safeParse({
       data_requirements_objective: 'req-1',
-      name: 'Skor AMI',
+      name: 'Target Gaji Lulusan',
+      formula: 'mean(Gaji)',
+      success_rate: 5000000,
+      target_unit: 'Rp',
+    })
+    expect(resSalary.success).toBe(true)
+
+    const resDecimal = ScoringMethodFormSchema.safeParse({
+      data_requirements_objective: 'req-1',
+      name: 'Skor Desimal',
       formula: 'mean(Skor)',
       success_rate: 3.5,
       target_unit: 'skor',
     })
-    expect(res2.success).toBe(true)
+    expect(resDecimal.success).toBe(false)
   })
 
-  it('formats targets according to unit without forcing percentage', () => {
+  it('formats integer targets according to unit without forcing percentage', () => {
     expect(formatScoringTarget(80, '%')).toBe('80%')
     expect(formatScoringTarget(150, 'angka')).toBe('150')
-    expect(formatScoringTarget(3.5, 'skor')).toBe('3.5 skor')
+    expect(formatScoringTarget(5000000, 'Rp')).toBe('Rp 5.000.000')
+    expect(formatScoringTarget(4, 'skor')).toBe('4 skor')
     expect(formatScoringTarget(12, 'dosen')).toBe('12 dosen')
     expect(formatScoringTarget(150, null)).toBe('150')
-    expect(formatScoringTarget(3.5, null)).toBe('3.5')
     expect(formatScoringTarget(null, '%')).toBe('—')
   })
 })

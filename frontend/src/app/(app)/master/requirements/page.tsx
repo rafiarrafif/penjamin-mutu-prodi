@@ -2,7 +2,7 @@
 
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Upload } from 'lucide-react'
+import { FileSpreadsheet, Upload } from 'lucide-react'
 import { BulkImportModal } from '@/components/shared/BulkImportModal'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
@@ -18,6 +18,7 @@ import {
   useCreateRequirementMutation,
   useDeleteRequirementMutation,
   useFrequenciesQuery,
+  useRequirementColumnsQuery,
   useRequirementsQuery,
 } from '@/features/documents/use-documents'
 import { canCrudMasterData, formatRoleLabel } from '@/features/session/rbac'
@@ -30,6 +31,43 @@ import type { DataRequirement } from '@/lib/api/schemas/document'
 const LazyRequirementFormModal = lazy(
   () => import('@/components/master/RequirementFormModal'),
 )
+const LazyBulkTemplateUploadModal = lazy(
+  () => import('@/components/master/BulkTemplateUploadModal'),
+)
+
+function RequirementColumnCountBadge({
+  requirementId,
+}: {
+  requirementId: string
+}) {
+  const colsQuery = useRequirementColumnsQuery(requirementId)
+  if (colsQuery.isLoading) {
+    return (
+      <span className="inline-flex rounded-full bg-surface-subtle px-2 py-0.5 text-[10.5px] text-ink-muted">
+        Memuat...
+      </span>
+    )
+  }
+  const count = colsQuery.data?.length ?? 0
+  if (count > 0) {
+    return (
+      <Link
+        to={`/master/requirements/${requirementId}`}
+        className="inline-flex items-center rounded-full border border-[#B7E4C7] bg-[#ECFDF3] px-2.5 py-0.5 text-[11px] font-bold text-[#157F4A] no-underline hover:opacity-85 tabular-nums"
+      >
+        {count} kolom
+      </Link>
+    )
+  }
+  return (
+    <Link
+      to={`/master/requirements/${requirementId}`}
+      className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-amber-800 no-underline hover:opacity-85"
+    >
+      Belum ada template
+    </Link>
+  )
+}
 
 export default function RequirementsPage() {
   const { role } = useSession()
@@ -50,6 +88,7 @@ export default function RequirementsPage() {
 
   const [modalOpen, setModalOpen] = useState(false)
   const [bulkOpen, setBulkOpen] = useState(false)
+  const [bulkTemplateOpen, setBulkTemplateOpen] = useState(false)
   const [editing, setEditing] = useState<DataRequirement | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<DataRequirement | null>(null)
 
@@ -153,6 +192,11 @@ export default function RequirementsPage() {
         row.frequencyCode,
     },
     {
+      key: 'template_columns',
+      header: 'Template Kolom',
+      render: (row) => <RequirementColumnCountBadge requirementId={row.id} />,
+    },
+    {
       key: 'actions',
       header: 'Aksi',
       align: 'right',
@@ -195,6 +239,13 @@ export default function RequirementsPage() {
         actions={
           canManage ? (
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setBulkTemplateOpen(true)}
+              >
+                <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" />
+                Upload Bulk Template CSV
+              </Button>
               <Button variant="outline" onClick={() => setBulkOpen(true)}>
                 <Upload className="mr-1.5 h-3.5 w-3.5" />
                 Impor Bulk
@@ -334,12 +385,22 @@ export default function RequirementsPage() {
           const frequency_code = matchedFreq?.code ?? freqInput
           await createMut.mutateAsync({
             name,
-            data_category_id: matchedCat.id,
+            category_id: matchedCat.id,
             frequency_code,
           })
           return { label: name, message: `${matchedCat.name} · ${frequency_code}` }
         }}
       />
+
+      {bulkTemplateOpen && (
+        <Suspense fallback={null}>
+          <LazyBulkTemplateUploadModal
+            isOpen={bulkTemplateOpen}
+            requirements={requirementsQuery.data ?? []}
+            onClose={() => setBulkTemplateOpen(false)}
+          />
+        </Suspense>
+      )}
     </>
   )
 }

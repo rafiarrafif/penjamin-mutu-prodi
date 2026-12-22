@@ -91,7 +91,13 @@ export const ScoringMethodFormSchema = z.object({
     .min(1, 'Formula wajib diisi.')
     .max(2000, 'Formula maksimal 2000 karakter.'),
   success_rate: z
-    .union([z.coerce.number().min(0, 'Target minimal 0'), z.literal('')])
+    .union([
+      z.coerce
+        .number()
+        .int('Target harus berupa bilangan bulat (integer), misalnya 80 atau 5000000.')
+        .min(0, 'Target minimal 0'),
+      z.literal(''),
+    ])
     .optional(),
   target_unit: z.string().max(32).optional(),
   description: z

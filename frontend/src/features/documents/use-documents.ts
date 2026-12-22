@@ -342,42 +342,47 @@ export function requirementColumnsKey(requirementId: string) {
   return ['requirement-columns', requirementId] as const
 }
 
+export async function fetchRequirementColumnsList(
+  requirementId: string,
+): Promise<RequirementColumn[]> {
+  if (!requirementId) return []
+  try {
+    const res = await call<unknown>(
+      '/documents/requirements/columns/getlist',
+      'READ',
+      { data_requirement_id: requirementId },
+      { treat404AsSuccess: true },
+    )
+    if (res.status === 404) return []
+    const rawItems = res.data ?? []
+    const first = rawItems[0] as
+      | unknown[]
+      | { columns?: unknown[]; items?: unknown[] }
+      | undefined
+    const list =
+      rawItems.length === 1 && Array.isArray(first)
+        ? first
+        : rawItems.length === 1 &&
+            first &&
+            typeof first === 'object' &&
+            Array.isArray((first as { columns?: unknown[] }).columns)
+          ? (first as { columns: unknown[] }).columns
+          : rawItems.flatMap((item) => (Array.isArray(item) ? item : [item]))
+    return list.map((item) => RequirementColumnSchema.parse(item))
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      return []
+    }
+    throw err
+  }
+}
+
 export function useRequirementColumnsQuery(requirementId: string) {
   return useQuery({
     queryKey: requirementColumnsKey(requirementId),
     enabled: Boolean(requirementId),
     staleTime: 60_000,
-    queryFn: async (): Promise<RequirementColumn[]> => {
-      try {
-        const res = await call<unknown>(
-          '/documents/requirements/columns/getlist',
-          'READ',
-          { data_requirement_id: requirementId },
-        )
-        const rawItems = res.data ?? []
-        const first = rawItems[0] as
-          | unknown[]
-          | { columns?: unknown[]; items?: unknown[] }
-          | undefined
-        const list =
-          rawItems.length === 1 && Array.isArray(first)
-            ? first
-            : rawItems.length === 1 &&
-                first &&
-                typeof first === 'object' &&
-                Array.isArray((first as { columns?: unknown[] }).columns)
-              ? (first as { columns: unknown[] }).columns
-              : rawItems.flatMap((item) =>
-                  Array.isArray(item) ? item : [item],
-                )
-        return list.map((item) => RequirementColumnSchema.parse(item))
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 404) {
-          return []
-        }
-        throw err
-      }
-    },
+    queryFn: () => fetchRequirementColumnsList(requirementId),
   })
 }
 

@@ -562,7 +562,7 @@ export default function ProgramsPage() {
           if (!code || !name) {
             throw new Error('kode dan nama prodi wajib diisi')
           }
-          await createMutation.mutateAsync({ code, name, level, kind })
+          await createMutation.mutateAsync({ code, name, level, kind, is_active: true })
           return { label: `${code} — ${name}`, message: `${level} · ${kind}` }
         }}
       />

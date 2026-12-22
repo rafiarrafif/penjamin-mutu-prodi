@@ -11,6 +11,12 @@ import {
   type SubmissionStatus,
   type SubmissionStatusHistoryItem,
 } from '@/lib/api/schemas/submission'
+import { RequirementSchema } from '@/lib/api/schemas/document'
+import { ScoringMethodSchema } from '@/lib/api/schemas/scoring'
+import {
+  evaluateCrossRequirementMethod,
+  extractCrossRefsFromFormula,
+} from '@/lib/scoring/cross-requirement'
 
 export const SUBMISSIONS_KEY = ['submissions'] as const
 export const REVIEW_QUEUE_KEY = ['submissions', 'review-queue'] as const
@@ -169,14 +175,22 @@ async function ingestAndAutoScore(params: {
         })
       }
     }
-    const methodsRes = await call('/scoring/methods/getalllist', 'READ', {
-      data_requirements_objective: params.dataRequirementId,
-    })
-    const methods = Array.isArray(methodsRes.data)
-      ? (methodsRes.data as Array<{ id?: string }>)
-      : []
+    const methodsRes = await call(
+      '/scoring/methods/getalllist',
+      'READ',
+      { data_requirements_objective: params.dataRequirementId },
+      { schema: ScoringMethodSchema },
+    )
+    const methods = methodsRes.data ?? []
+    const normalMethods = methods.filter(
+      (m) => !/\bref_[a-z0-9_]+__[A-Za-z_][A-Za-z0-9_]*\b/.test(m.formula),
+    )
+    const crossMethods = methods.filter((m) =>
+      /\bref_[a-z0-9_]+__[A-Za-z_][A-Za-z0-9_]*\b/.test(m.formula),
+    )
+
     await Promise.allSettled(
-      methods
+      normalMethods
         .filter((m) => typeof m.id === 'string' && m.id.length > 0)
         .map((m) =>
           call('/scoring/results/calculate', 'CREATE', {
@@ -185,6 +199,35 @@ async function ingestAndAutoScore(params: {
           }),
         ),
     )
+
+    if (crossMethods.length > 0) {
+      const [reqsRes, subsRes] = await Promise.all([
+        call('/documents/requirements/getalllist', 'READ', {}, { schema: RequirementSchema }),
+        call('/submissions/getalllist', 'READ', {}, { schema: SubmissionSchema }),
+      ])
+      const allRequirements = reqsRes.data ?? []
+      const allSubmissions = subsRes.data ?? []
+      const primarySub = allSubmissions.find((s) => s.id === params.submissionId)
+      const primaryCsvText =
+        params.file && isCsvFile(params.file) ? await params.file.text() : undefined
+
+      if (primarySub) {
+        await Promise.allSettled(
+          crossMethods.map((m) => {
+            const det = extractCrossRefsFromFormula(m.formula, allRequirements)
+            if (!det.hasCrossRefs) return Promise.resolve()
+            return evaluateCrossRequirementMethod({
+              method: m,
+              primarySubmission: primarySub,
+              allSubmissions,
+              allRequirements,
+              periodLabel: params.periodLabel,
+              primaryCsvTextOverride: primaryCsvText,
+            })
+          }),
+        )
+      }
+    }
   } catch {
     // Non-blocking: auto-ingest & auto-scoring run best-effort after upload
   }

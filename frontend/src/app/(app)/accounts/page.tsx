@@ -308,7 +308,7 @@ export default function AccountsPage() {
             }
             for (const a of allAccountsQuery.data ?? []) {
               const key = (a.email || a.id).toLowerCase()
-              if (a.deleted_at) {
+              if (a.deletedAt) {
                 softDeletedMap.set(key, a)
                 mergedMap.delete(key)
               } else if (!softDeletedMap.has(key)) {

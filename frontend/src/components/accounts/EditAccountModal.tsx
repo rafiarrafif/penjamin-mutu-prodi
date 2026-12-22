@@ -87,7 +87,9 @@ export default function EditAccountModal({
         payload.role = values.role
       }
 
-      const res = await editMut.mutateAsync(payload)
+      const res = await editMut.mutateAsync(
+        payload as unknown as Parameters<typeof editMut.mutateAsync>[0],
+      )
       showToast({
         variant: 'success',
         title: res.message.title || 'Akun berhasil diperbarui',

@@ -164,19 +164,27 @@ function UploadSubmissionForm() {
   const watchedReqId = form.watch('data_requirement_id')
   const watchedPeriodId = form.watch('period_id')
   const reqColumnsQuery = useRequirementColumnsQuery(watchedReqId)
-  const downloadTemplateMut = useDownloadRequirementTemplateMutation(watchedReqId)
+  const downloadTemplateMut = useDownloadRequirementTemplateMutation()
 
   async function handleDownloadTemplate() {
     if (!watchedReqId) return
     try {
-      const res = await downloadTemplateMut.mutateAsync()
-      const item = res.data[0]
-      if (item?.file_data_base64) {
-        const blob = base64ToBlob(
-          item.file_data_base64,
-          item.content_type || 'text/csv',
+      const item = await downloadTemplateMut.mutateAsync(watchedReqId)
+      const base64 = item?.file_data_base64 || item?.csv_base64
+      if (base64) {
+        const blob = base64ToBlob(base64, 'text/csv')
+        triggerBlobDownload(
+          blob,
+          item.file_name || item.fileName || 'template-kebutuhan.csv',
         )
-        triggerBlobDownload(blob, item.file_name || 'template-kebutuhan.csv')
+      } else if (item?.content) {
+        const blob = new Blob([item.content], {
+          type: 'text/csv;charset=utf-8',
+        })
+        triggerBlobDownload(
+          blob,
+          item.file_name || item.fileName || 'template-kebutuhan.csv',
+        )
       } else {
         const cols = (reqColumnsQuery.data ?? []).map(getRequirementColumnName)
         if (cols.length > 0) {

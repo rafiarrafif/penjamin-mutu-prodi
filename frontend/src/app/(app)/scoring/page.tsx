@@ -2,7 +2,7 @@
 
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Download, Upload } from 'lucide-react'
+import { Download, RotateCcw, Upload } from 'lucide-react'
 import { BulkImportModal } from '@/components/shared/BulkImportModal'
 import { exportCsvRows } from '@/lib/api/download'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
 import { SearchableSelect } from '@/components/ui/searchable-select'
+import { useToast } from '@/components/ui/toast'
 import {
   usePeriodsQuery,
   useRequirementsQuery,
@@ -76,12 +77,14 @@ type ScoringTab = 'methods' | 'results' | 'miniworld'
 
 export default function ScoringPage() {
   const { role } = useSession()
+  const { showToast } = useToast()
   const canManage = canCrudMasterData(role)
   const canManual = canInputManualScore(role)
   const [searchParams, setSearchParams] = useSearchParams()
   const filterProgramId = searchParams.get('program_id') ?? ''
   const filterSubmissionId = searchParams.get('submission_id') ?? ''
   const urlTab = searchParams.get('tab')
+  const [retryingFailed, setRetryingFailed] = useState(false)
 
   const setFilterProgramId = (val: string) => {
     const next = new URLSearchParams(searchParams)
@@ -90,10 +93,15 @@ export default function ScoringPage() {
     setSearchParams(next, { replace: true })
   }
 
-  const clearSubmissionFilter = () => {
+  const setFilterSubmissionId = (val: string) => {
     const next = new URLSearchParams(searchParams)
-    next.delete('submission_id')
+    if (val) next.set('submission_id', val)
+    else next.delete('submission_id')
     setSearchParams(next, { replace: true })
+  }
+
+  const clearSubmissionFilter = () => {
+    setFilterSubmissionId('')
   }
 
   const [tab, setTab] = useState<ScoringTab>(
@@ -105,6 +113,9 @@ export default function ScoringPage() {
   )
   const [filterReqId, setFilterReqId] = useState('')
   const [filterResultStatus, setFilterResultStatus] = useState('')
+  const [filterTargetStatus, setFilterTargetStatus] = useState<
+    '' | 'met' | 'unmet' | 'no_target'
+  >('')
   const [filterResultMethodId, setFilterResultMethodId] = useState('')
   const [filterResultPeriodId, setFilterResultPeriodId] = useState('')
   const [methodModalOpen, setMethodModalOpen] = useState(false)
@@ -138,6 +149,56 @@ export default function ScoringPage() {
     () => new Map((submissionsQuery.data ?? []).map((s) => [s.id, s])),
     [submissionsQuery.data],
   )
+  const methodMap = useMemo(
+    () => new Map((methodsQuery.data ?? []).map((m) => [m.id, m])),
+    [methodsQuery.data],
+  )
+
+  function getTargetEvaluation(r: ScoringResult): {
+    status: 'met' | 'unmet' | 'no_target' | 'pending'
+    targetLabel: string | null
+  } {
+    const st = String(r.status || '').toLowerCase()
+    if (st === 'failed' || st === 'loading') {
+      return { status: 'pending', targetLabel: null }
+    }
+    const mId = r.scoring_method_id || r.scoringMethodId || ''
+    const method = methodMap.get(mId)
+    const rawTarget = method?.success_rate ?? method?.successRate
+    if (
+      rawTarget === null ||
+      rawTarget === undefined ||
+      Number.isNaN(Number(rawTarget))
+    ) {
+      return { status: 'no_target', targetLabel: null }
+    }
+    const targetNum = Number(rawTarget)
+    const reqId =
+      method?.data_requirements_objective ||
+      method?.dataRequirementsObjective ||
+      ''
+    const unit =
+      method?.target_unit ??
+      getSavedTargetUnit(method?.id, `${reqId}::${method?.name ?? ''}`)
+    const targetLabel = formatScoringTarget(targetNum, unit)
+
+    const rawScore = r.final_score ?? r.score ?? r.result
+    const cleanedScore =
+      typeof rawScore === 'number'
+        ? rawScore
+        : typeof rawScore === 'string'
+          ? Number(rawScore.replace(/[^\d.-]/g, ''))
+          : Number.NaN
+
+    if (!Number.isFinite(cleanedScore)) {
+      return { status: 'no_target', targetLabel }
+    }
+    return {
+      status: cleanedScore >= targetNum ? 'met' : 'unmet',
+      targetLabel,
+    }
+  }
+
   const mergedResults = useMemo(() => {
     const base = resultsQuery.data ?? []
     const v2 = v2ResultsQuery.data ?? []
@@ -200,15 +261,21 @@ export default function ScoringPage() {
         const pId = r.period_id || (subId ? submissionMap.get(subId)?.period_id : '')
         if (pId !== filterResultPeriodId) return false
       }
+      if (filterTargetStatus) {
+        const ev = getTargetEvaluation(r)
+        if (ev.status !== filterTargetStatus) return false
+      }
       return true
     })
   }, [
     resultsQuery.data,
     v2ResultsQuery.data,
     submissionMap,
+    methodMap,
     filterProgramId,
     filterSubmissionId,
     filterResultStatus,
+    filterTargetStatus,
     filterResultMethodId,
     filterResultPeriodId,
   ])
@@ -401,6 +468,49 @@ export default function ScoringPage() {
             className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${pillClass}`}
           >
             {formatFriendlyScoringStatus(r.status)}
+          </span>
+        )
+      },
+    },
+    {
+      key: 'target_status',
+      header: 'Capaian Target',
+      render: (r) => {
+        const ev = getTargetEvaluation(r)
+        if (ev.status === 'pending') {
+          return <span className="text-[11.5px] text-ink-muted">—</span>
+        }
+        if (ev.status === 'met') {
+          return (
+            <div className="flex flex-col gap-0.5">
+              <span className="inline-flex w-fit items-center rounded-full border border-[#B7E4C7] bg-[#ECFDF3] px-2.5 py-0.5 text-[11px] font-bold text-[#157F4A]">
+                ✓ Memenuhi Target
+              </span>
+              {ev.targetLabel && (
+                <span className="text-[10.5px] text-ink-muted">
+                  Target: ≥ {ev.targetLabel}
+                </span>
+              )}
+            </div>
+          )
+        }
+        if (ev.status === 'unmet') {
+          return (
+            <div className="flex flex-col gap-0.5">
+              <span className="inline-flex w-fit items-center rounded-full border border-danger-border bg-danger-soft px-2.5 py-0.5 text-[11px] font-bold text-danger-text">
+                ✕ Belum Memenuhi
+              </span>
+              {ev.targetLabel && (
+                <span className="text-[10.5px] text-ink-muted">
+                  Target: ≥ {ev.targetLabel}
+                </span>
+              )}
+            </div>
+          )
+        }
+        return (
+          <span className="inline-flex w-fit items-center rounded-full border border-border-default bg-surface-subtle px-2 py-0.5 text-[10.5px] font-medium text-ink-muted">
+            Tanpa Target
           </span>
         )
       },
@@ -806,6 +916,32 @@ export default function ScoringPage() {
                   }))}
                 />
               </div>
+              <div className="w-full sm:w-56">
+                <SearchableSelect
+                  aria-label="Filter Submission Skor"
+                  placeholder="Semua Submission"
+                  className="h-8 text-[12px]"
+                  value={filterSubmissionId}
+                  onChange={(e) => setFilterSubmissionId(e.target.value)}
+                  options={(submissionsQuery.data ?? []).map((sub) => {
+                    const reqName =
+                      reqNameMap.get(sub.data_requirement_id) ?? 'Submission'
+                    const prog =
+                      sub.program_code ||
+                      programMap.get(
+                        sub.program_study_id || sub.program_id || '',
+                      )?.code ||
+                      ''
+                    const file = sub.entry?.file_name
+                      ? ` · ${sub.entry.file_name}`
+                      : ''
+                    return {
+                      value: sub.id,
+                      label: `${prog ? `[${prog}] ` : ''}${reqName}${file}`,
+                    }
+                  })}
+                />
+              </div>
               <div className="w-full sm:w-40">
                 <SearchableSelect
                   aria-label="Filter Status Skor"
@@ -820,6 +956,68 @@ export default function ScoringPage() {
                   ]}
                 />
               </div>
+              <div className="w-full sm:w-44">
+                <SearchableSelect
+                  aria-label="Filter Capaian Target"
+                  placeholder="Semua Capaian Target"
+                  className="h-8 text-[12px]"
+                  value={filterTargetStatus}
+                  onChange={(e) =>
+                    setFilterTargetStatus(
+                      e.target.value as '' | 'met' | 'unmet' | 'no_target',
+                    )
+                  }
+                  options={[
+                    { value: 'met', label: '✓ Memenuhi Target' },
+                    { value: 'unmet', label: '✕ Belum Memenuhi' },
+                    { value: 'no_target', label: 'Tanpa Target' },
+                  ]}
+                />
+              </div>
+              {resultStats.failed > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  isLoading={retryingFailed}
+                  loadingText="Menghitung ulang..."
+                  onClick={() => {
+                    const failedItems = mergedResults.filter(
+                      (r) => String(r.status || '').toLowerCase() === 'failed',
+                    )
+                    if (failedItems.length === 0) return
+                    setRetryingFailed(true)
+                    void Promise.allSettled(
+                      failedItems.map((r) => {
+                        const mId =
+                          r.scoring_method_id || r.scoringMethodId || ''
+                        const sId = r.submission_id || r.submissionId || ''
+                        if (!mId || !sId) return Promise.resolve()
+                        return calculateMut.mutateAsync({
+                          scoring_method_id: mId,
+                          submission_id: sId,
+                        })
+                      }),
+                    )
+                      .then((settled) => {
+                        const okCount = settled.filter(
+                          (s) => s.status === 'fulfilled',
+                        ).length
+                        showToast({
+                          variant: okCount > 0 ? 'success' : 'error',
+                          title: 'Hitung ulang selesai dipicu',
+                          description: `${okCount} dari ${failedItems.length} kalkulasi gagal telah dikirim ulang.`,
+                        })
+                        void resultsQuery.refetch()
+                        void v2ResultsQuery.refetch()
+                      })
+                      .finally(() => setRetryingFailed(false))
+                  }}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Hitung Ulang Gagal ({resultStats.failed})</span>
+                </Button>
+              )}
             </div>
             {filterSubmissionId && (
               <div className="flex items-center gap-2 rounded-[6px] border border-[#BEE0F0] bg-[#EEF8FD] px-2.5 py-1 text-[11.5px] text-[#0E5A7A]">

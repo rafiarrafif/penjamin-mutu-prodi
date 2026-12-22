@@ -195,6 +195,9 @@ export const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>
 export interface SelectOption {
   value: string
   label: string
+  badge?: string
+  badgeTone?: 'default' | 'success' | 'warning'
+  title?: string
 }
 
 export interface SelectFieldProps

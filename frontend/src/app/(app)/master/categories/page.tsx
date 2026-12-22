@@ -246,7 +246,7 @@ export default function CategoriesPage() {
               .toLowerCase()
               .replace(/[^a-z0-9]+/g, '-')
               .replace(/^-+|-+$/g, '')
-          await createMut.mutateAsync({ name, slug })
+          await createMut.mutateAsync(name)
           return { label: name, message: `Slug: ${slug}` }
         }}
       />

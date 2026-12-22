@@ -1,7 +1,15 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Calculator, Database, Filter, Sparkles } from 'lucide-react'
+import {
+  Calculator,
+  Database,
+  Download,
+  Filter,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-react'
 import { RefreshButton } from '@/components/shared/RefreshButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -14,6 +22,7 @@ import {
   useMiniworldRowsQuery,
   type MiniworldViewCalcResult,
 } from '@/features/miniworld/use-miniworld'
+import { exportCsvRows } from '@/lib/api/download'
 import type { Period, DataRequirement } from '@/lib/api/schemas/document'
 import type { ProgramStudy } from '@/lib/api/schemas/program'
 import type { ScoringMethod } from '@/lib/api/schemas/scoring'
@@ -42,6 +51,16 @@ export default function MiniworldViewScoringPanel({
   const [viewResult, setViewResult] = useState<MiniworldViewCalcResult | null>(
     null,
   )
+  const [rowSearch, setRowSearch] = useState('')
+  const [whereCol, setWhereCol] = useState('')
+  const [whereOp, setWhereOp] = useState<
+    'contains' | 'eq' | 'neq' | 'gte' | 'lte' | 'gt' | 'lt'
+  >('contains')
+  const [whereVal, setWhereVal] = useState('')
+  const [sortCol, setSortCol] = useState<string>('')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
+  const [page, setPage] = useState(1)
+  const pageSize = 25
 
   const rowsQuery = useMiniworldRowsQuery({
     ...(table ? { miniworld_table: table } : {}),
@@ -53,6 +72,14 @@ export default function MiniworldViewScoringPanel({
   const calcViewMut = useCalculateMiniworldViewMutation()
 
   const rows = useMemo(() => rowsQuery.data ?? [], [rowsQuery.data])
+  const reqNameMap = useMemo(
+    () => new Map(requirements.map((req) => [req.id, req.name])),
+    [requirements],
+  )
+  const getRowRequirementName = (r: (typeof rows)[number]) =>
+    r.requirement_name ||
+    (r.data_requirement_id ? reqNameMap.get(r.data_requirement_id) : '') ||
+    '—'
   const availableCohortYears = useMemo(() => {
     const set = new Set<string>()
     for (const r of rows) {
@@ -63,11 +90,119 @@ export default function MiniworldViewScoringPanel({
 
   const sampleColumns = useMemo(() => {
     const cols = new Set<string>()
-    for (const r of rows.slice(0, 10)) {
+    for (const r of rows.slice(0, 50)) {
       for (const k of Object.keys(r.data ?? {})) cols.add(k)
     }
     return Array.from(cols)
   }, [rows])
+
+  const queriedRows = useMemo(() => {
+    const q = rowSearch.trim().toLowerCase()
+    const wv = whereVal.trim()
+    const wvLower = wv.toLowerCase()
+    const wvNum = Number(wv)
+
+    const filtered = rows.filter((r) => {
+      if (q) {
+        const hay = [
+          getRowRequirementName(r),
+          r.program_code ?? '',
+          r.cohort_year ?? '',
+          r.period_label ?? '',
+          ...Object.values(r.data ?? {}).map((v) => String(v ?? '')),
+        ]
+          .join(' ')
+          .toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+
+      if (whereCol && wv !== '') {
+        const rawCell =
+          whereCol === '__requirement_name'
+            ? getRowRequirementName(r)
+            : whereCol === '__program_code'
+              ? r.program_code ?? ''
+              : whereCol === '__cohort_year'
+                ? r.cohort_year ?? ''
+                : r.data?.[whereCol] ?? ''
+        const cellStr = String(rawCell).trim()
+        const cellLower = cellStr.toLowerCase()
+        const cellNum = Number(cellStr)
+
+        switch (whereOp) {
+          case 'contains':
+            if (!cellLower.includes(wvLower)) return false
+            break
+          case 'eq':
+            if (cellLower !== wvLower) return false
+            break
+          case 'neq':
+            if (cellLower === wvLower) return false
+            break
+          case 'gte':
+            if (!Number.isFinite(cellNum) || !Number.isFinite(wvNum) || cellNum < wvNum)
+              return false
+            break
+          case 'lte':
+            if (!Number.isFinite(cellNum) || !Number.isFinite(wvNum) || cellNum > wvNum)
+              return false
+            break
+          case 'gt':
+            if (!Number.isFinite(cellNum) || !Number.isFinite(wvNum) || cellNum <= wvNum)
+              return false
+            break
+          case 'lt':
+            if (!Number.isFinite(cellNum) || !Number.isFinite(wvNum) || cellNum >= wvNum)
+              return false
+            break
+        }
+      }
+      return true
+    })
+
+    if (!sortCol) return filtered
+    return [...filtered].sort((a, b) => {
+      const av =
+        sortCol === '__requirement_name'
+          ? getRowRequirementName(a)
+          : sortCol === '__program_code'
+            ? a.program_code ?? ''
+            : sortCol === '__cohort_year'
+              ? a.cohort_year ?? ''
+              : a.data?.[sortCol] ?? ''
+      const bv =
+        sortCol === '__requirement_name'
+          ? getRowRequirementName(b)
+          : sortCol === '__program_code'
+            ? b.program_code ?? ''
+            : sortCol === '__cohort_year'
+              ? b.cohort_year ?? ''
+              : b.data?.[sortCol] ?? ''
+      const an = Number(av)
+      const bn = Number(bv)
+      if (Number.isFinite(an) && Number.isFinite(bn) && av !== '' && bv !== '') {
+        return sortDir === 'asc' ? an - bn : bn - an
+      }
+      const cmp = String(av).localeCompare(String(bv), 'id', { numeric: true })
+      return sortDir === 'asc' ? cmp : -cmp
+    })
+  }, [rows, rowSearch, whereCol, whereOp, whereVal, sortCol, sortDir])
+
+  const totalPages = Math.max(1, Math.ceil(queriedRows.length / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const visibleRows = queriedRows.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize,
+  )
+
+  function toggleSort(colKey: string) {
+    if (sortCol === colKey) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    } else {
+      setSortCol(colKey)
+      setSortDir('asc')
+    }
+  }
 
   async function handleRunViewScoring() {
     const res = await calcViewMut.mutateAsync({
@@ -95,9 +230,8 @@ export default function MiniworldViewScoringPanel({
               </Badge>
             </CardTitle>
             <CardDescription className="mt-0.5">
-              Setiap baris data CSV yang diunggah otomatis tersimpan rapi di
-              sini. Saring berdasarkan program studi, periode, atau tahun
-              angkatan untuk menghitung capaian indikator AMI.
+              Di backend (<code className="font-mono text-[11px]">server2</code>), setiap baris CSV otomatis tersimpan ke tabel internal{' '}
+              <code className="font-mono text-[11px]">submission_population</code> (akses database/engine). Panel ini menyimpan cerminan baris yang diunggah lewat web agar Anda tetap bisa mencari, memfilter (WHERE), dan mengevaluasi rumus langsung dari browser.
             </CardDescription>
           </div>
           <RefreshButton
@@ -333,61 +467,295 @@ export default function MiniworldViewScoringPanel({
       <Card>
         <CardContent className="pt-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-[14px]">
-              Pratinjau Baris Data Tersimpan ({rows.length} baris)
-            </CardTitle>
-            <span className="text-[11.5px] text-ink-muted">
-              Menampilkan hingga 50 baris terbaru dalam format tabel
-            </span>
+            <div>
+              <CardTitle className="text-[14px]">
+                Query &amp; Eksplorasi Baris Data Tersimpan ({queriedRows.length}{' '}
+                {queriedRows.length !== rows.length
+                  ? `dari ${rows.length} baris`
+                  : 'baris'}
+                )
+              </CardTitle>
+              <p className="mt-0.5 text-[11.5px] text-ink-muted">
+                Cari teks di semua kolom, saring kondisi kolom (WHERE), urutkan
+                dengan klik header, atau ekspor hasil query ke CSV.
+              </p>
+            </div>
+            {queriedRows.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const headers = [
+                    'Kebutuhan_Data',
+                    'Prodi',
+                    'Tahun_Angkatan',
+                    ...sampleColumns,
+                  ]
+                  const csvRows = queriedRows.map((r) => [
+                    getRowRequirementName(r),
+                    r.program_code || r.program_study_id || '',
+                    r.cohort_year || '',
+                    ...sampleColumns.map((c) =>
+                      r.data?.[c] !== undefined && r.data?.[c] !== null
+                        ? String(r.data[c])
+                        : '',
+                    ),
+                  ])
+                  exportCsvRows(
+                    `query-miniworld-${new Date().toISOString().slice(0, 10)}.csv`,
+                    headers,
+                    csvRows,
+                  )
+                }}
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Ekspor Hasil Query (CSV)</span>
+              </Button>
+            )}
           </div>
+
+          {rows.length > 0 && (
+            <div className="mb-3 grid grid-cols-1 gap-2 rounded-[8px] border border-[#DCE7EF] bg-[#F8FBFD] p-3 sm:grid-cols-2 lg:grid-cols-12">
+              <div className="relative lg:col-span-4">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
+                <input
+                  type="search"
+                  aria-label="Cari di semua kolom data tersimpan"
+                  placeholder="Cari di semua kolom (NIM, nama, nilai...)"
+                  value={rowSearch}
+                  onChange={(e) => {
+                    setRowSearch(e.target.value)
+                    setPage(1)
+                  }}
+                  className="h-9 w-full rounded-[6px] border border-border-default bg-surface pl-8 pr-3 text-[12px] text-ink-primary outline-none focus:border-brand-teal"
+                />
+              </div>
+
+              <div className="lg:col-span-3">
+                <SearchableSelect
+                  aria-label="Kolom filter kondisi WHERE"
+                  placeholder="Filter Kolom (WHERE)..."
+                  className="h-9 text-[12px]"
+                  value={whereCol}
+                  onChange={(e) => {
+                    setWhereCol(e.target.value)
+                    setPage(1)
+                  }}
+                  options={[
+                    { value: '__requirement_name', label: 'Kebutuhan Data' },
+                    { value: '__program_code', label: 'Prodi' },
+                    { value: '__cohort_year', label: 'Tahun / Angkatan' },
+                    ...sampleColumns.map((c) => ({
+                      value: c,
+                      label: c.replace(/_/g, ' '),
+                    })),
+                  ]}
+                />
+              </div>
+
+              <div className="lg:col-span-2">
+                <SearchableSelect
+                  aria-label="Operator filter kondisi"
+                  className="h-9 text-[12px]"
+                  value={whereOp}
+                  onChange={(e) => {
+                    setWhereOp(
+                      e.target.value as
+                        | 'contains'
+                        | 'eq'
+                        | 'neq'
+                        | 'gte'
+                        | 'lte'
+                        | 'gt'
+                        | 'lt',
+                    )
+                    setPage(1)
+                  }}
+                  options={[
+                    { value: 'contains', label: 'Mengandung' },
+                    { value: 'eq', label: 'Sama (=)' },
+                    { value: 'neq', label: 'Tidak Sama (!=)' },
+                    { value: 'gte', label: 'Lebih/Sama (>=)' },
+                    { value: 'lte', label: 'Kurang/Sama (<=)' },
+                    { value: 'gt', label: 'Lebih Dari (>)' },
+                    { value: 'lt', label: 'Kurang Dari (<)' },
+                  ]}
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5 lg:col-span-3">
+                <input
+                  type="text"
+                  aria-label="Nilai filter kondisi"
+                  placeholder="Nilai filter..."
+                  value={whereVal}
+                  onChange={(e) => {
+                    setWhereVal(e.target.value)
+                    setPage(1)
+                  }}
+                  className="h-9 min-w-0 flex-1 rounded-[6px] border border-border-default bg-surface px-2.5 text-[12px] text-ink-primary outline-none focus:border-brand-teal"
+                />
+                {(rowSearch || whereCol || whereVal || sortCol) && (
+                  <button
+                    type="button"
+                    title="Reset filter query"
+                    onClick={() => {
+                      setRowSearch('')
+                      setWhereCol('')
+                      setWhereOp('contains')
+                      setWhereVal('')
+                      setSortCol('')
+                      setPage(1)
+                    }}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] border border-border-default bg-surface text-ink-muted hover:bg-surface-subtle hover:text-ink-primary cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {rows.length === 0 ? (
             <div className="rounded-[8px] border border-dashed border-border-default p-6 text-center text-[12.5px] text-ink-muted">
               Belum ada data tersimpan pada filter ini. Unggah file CSV melalui
               menu <strong>Unggah Dokumen</strong> agar setiap barisnya otomatis
               masuk ke sini.
             </div>
+          ) : queriedRows.length === 0 ? (
+            <div className="rounded-[8px] border border-dashed border-border-default p-6 text-center text-[12.5px] text-ink-muted">
+              Tidak ada baris data yang cocok dengan kriteria pencarian / filter
+              kolom Anda.
+            </div>
           ) : (
-            <div className="max-h-80 overflow-auto rounded-[8px] border border-border-default">
-              <table className="w-full border-collapse text-left text-[11.5px]">
-                <thead>
-                  <tr className="bg-table-head font-bold text-ink-primary">
-                    <th className="whitespace-nowrap px-3 py-2">Prodi</th>
-                    <th className="whitespace-nowrap px-3 py-2">Tahun / Angkatan</th>
-                    {sampleColumns.slice(0, 8).map((col) => (
-                      <th key={col} className="whitespace-nowrap px-3 py-2">
-                        {col.replace(/_/g, ' ')}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.slice(0, 50).map((r) => (
-                    <tr
-                      key={r.id}
-                      className="border-b border-[#E9EFF4] last:border-b-0 hover:bg-[#FAFDFE]"
-                    >
-                      <td className="whitespace-nowrap px-3 py-2 font-semibold text-brand-teal">
-                        {r.program_code || r.program_study_id?.slice(0, 8) || '—'}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">
-                        {r.cohort_year || '—'}
-                      </td>
-                      {sampleColumns.slice(0, 8).map((col) => (
-                        <td
-                          key={col}
-                          className="max-w-[220px] truncate px-3 py-2 text-ink-secondary"
-                          title={String(r.data?.[col] ?? '')}
+            <>
+              <div className="max-h-96 overflow-auto rounded-[8px] border border-border-default">
+                <table className="w-full border-collapse text-left text-[11.5px]">
+                  <thead className="sticky top-0 z-10">
+                    <tr className="bg-table-head font-bold text-ink-primary">
+                      <th className="whitespace-nowrap px-3 py-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleSort('__requirement_name')}
+                          className="inline-flex items-center gap-1 font-bold hover:opacity-80 cursor-pointer"
                         >
-                          {r.data?.[col] !== undefined && r.data?.[col] !== ''
-                            ? String(r.data[col])
-                            : '—'}
-                        </td>
+                          <span>Kebutuhan Data</span>
+                          {sortCol === '__requirement_name' && (
+                            <span>{sortDir === 'asc' ? '↑' : '↓'}</span>
+                          )}
+                        </button>
+                      </th>
+                      <th className="whitespace-nowrap px-3 py-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleSort('__program_code')}
+                          className="inline-flex items-center gap-1 font-bold hover:opacity-80 cursor-pointer"
+                        >
+                          <span>Prodi</span>
+                          {sortCol === '__program_code' && (
+                            <span>{sortDir === 'asc' ? '↑' : '↓'}</span>
+                          )}
+                        </button>
+                      </th>
+                      <th className="whitespace-nowrap px-3 py-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleSort('__cohort_year')}
+                          className="inline-flex items-center gap-1 font-bold hover:opacity-80 cursor-pointer"
+                        >
+                          <span>Tahun / Angkatan</span>
+                          {sortCol === '__cohort_year' && (
+                            <span>{sortDir === 'asc' ? '↑' : '↓'}</span>
+                          )}
+                        </button>
+                      </th>
+                      {sampleColumns.map((col) => (
+                        <th key={col} className="whitespace-nowrap px-3 py-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleSort(col)}
+                            className="inline-flex items-center gap-1 font-bold hover:opacity-80 cursor-pointer"
+                          >
+                            <span>{col.replace(/_/g, ' ')}</span>
+                            {sortCol === col && (
+                              <span>{sortDir === 'asc' ? '↑' : '↓'}</span>
+                            )}
+                          </button>
+                        </th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {visibleRows.map((r) => (
+                      <tr
+                        key={r.id}
+                        className="border-b border-[#E9EFF4] last:border-b-0 hover:bg-[#FAFDFE]"
+                      >
+                        <td
+                          className="max-w-[200px] truncate px-3 py-2 font-medium text-ink-primary"
+                          title={getRowRequirementName(r)}
+                        >
+                          {getRowRequirementName(r)}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 font-semibold text-brand-teal">
+                          {r.program_code || r.program_study_id?.slice(0, 8) || '—'}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                          {r.cohort_year || '—'}
+                        </td>
+                        {sampleColumns.map((col) => (
+                          <td
+                            key={col}
+                            className="max-w-[220px] truncate px-3 py-2 text-ink-secondary"
+                            title={String(r.data?.[col] ?? '')}
+                          >
+                            {r.data?.[col] !== undefined && r.data?.[col] !== ''
+                              ? String(r.data[col])
+                              : '—'}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {totalPages > 1 && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-ink-subtle">
+                  <span className="tabular-nums">
+                    Menampilkan {(safePage - 1) * pageSize + 1}–
+                    {Math.min(safePage * pageSize, queriedRows.length)} dari{' '}
+                    {queriedRows.length} baris
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={safePage <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      &lsaquo; Sebelumnya
+                    </Button>
+                    <span className="px-2 font-semibold text-ink-primary tabular-nums">
+                      Hal {safePage} / {totalPages}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={safePage >= totalPages}
+                      onClick={() =>
+                        setPage((p) => Math.min(totalPages, p + 1))
+                      }
+                    >
+                      Berikutnya &rsaquo;
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </CardContent>
       </Card>

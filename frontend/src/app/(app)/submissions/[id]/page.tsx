@@ -2,6 +2,7 @@
 
 import { Suspense, lazy, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Check, ExternalLink, Link2 } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { ActionModal } from '@/components/shared/ActionModal'
@@ -42,6 +43,11 @@ import {
 } from '@/features/submissions/use-submissions'
 import { getRequirementColumnName } from '@/lib/api/schemas/document'
 import { isCsvFile, normalizeSubmissionCsvFile } from '@/lib/csv/csv-parser'
+import {
+  copyTextToClipboard,
+  getPublicSubmissionPath,
+  getPublicSubmissionUrl,
+} from '@/lib/public-links'
 import { FormField } from '@/components/ui/form-field'
 import { ApiError } from '@/lib/api/errors'
 import {
@@ -74,6 +80,27 @@ export default function SubmissionDetailPage() {
   const [editProofLink, setEditProofLink] = useState('')
   const [editIsSecret, setEditIsSecret] = useState(false)
   const [editIsPublic, setEditIsPublic] = useState(false)
+  const [copiedPublicLink, setCopiedPublicLink] = useState(false)
+
+  async function handleCopyPublicLink(targetId: string) {
+    const url = getPublicSubmissionUrl(targetId)
+    const ok = await copyTextToClipboard(url)
+    if (ok) {
+      setCopiedPublicLink(true)
+      showToast({
+        variant: 'success',
+        title: 'Link publik disalin',
+        description: url,
+      })
+      window.setTimeout(() => setCopiedPublicLink(false), 2000)
+    } else {
+      showToast({
+        variant: 'error',
+        title: 'Gagal menyalin link publik',
+        description: 'Silakan salin tautan secara manual.',
+      })
+    }
+  }
 
   const detailQuery = useSubmissionDetailQuery(submissionId)
   const submission = detailQuery.data
@@ -342,6 +369,28 @@ export default function SubmissionDetailPage() {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {activeSub.is_public && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void handleCopyPublicLink(activeSub.id)}
+              >
+                {copiedPublicLink ? (
+                  <>
+                    <Check
+                      className="h-3.5 w-3.5 text-emerald-600"
+                      aria-hidden="true"
+                    />
+                    <span>Link Disalin</span>
+                  </>
+                ) : (
+                  <>
+                    <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Salin Link Publik</span>
+                  </>
+                )}
+              </Button>
+            )}
             {activeSub.entry && (
               <Button variant="outline" onClick={() => setDataModalOpen(true)}>
                 Lihat Isi Data
@@ -465,9 +514,28 @@ export default function SubmissionDetailPage() {
                 </dt>
                 <dd className="mt-1 text-[12.5px]">
                   {activeSub.is_public ? (
-                    <span className="inline-flex items-center rounded-[4px] border border-[#C4E6D3] bg-[#F2FBF6] px-2 py-0.5 text-[11px] font-bold text-[#157F4A]">
-                      Publik (dapat dicek tanpa login)
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center rounded-[4px] border border-[#C4E6D3] bg-[#F2FBF6] px-2 py-0.5 text-[11px] font-bold text-[#157F4A]">
+                        Publik (dapat dicek tanpa login)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyPublicLink(activeSub.id)}
+                        className="inline-flex items-center gap-1 rounded-[4px] border border-border-default bg-surface px-2 py-0.5 text-[11px] font-semibold text-brand-deep transition-colors hover:bg-surface-subtle cursor-pointer"
+                      >
+                        <Link2 className="h-3 w-3" aria-hidden="true" />
+                        <span>{copiedPublicLink ? 'Disalin' : 'Salin Link'}</span>
+                      </button>
+                      <a
+                        href={getPublicSubmissionPath(activeSub.id)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-teal no-underline hover:underline"
+                      >
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        <span>Buka</span>
+                      </a>
+                    </div>
                   ) : (
                     <span className="text-ink-secondary">
                       Internal (perlu login)

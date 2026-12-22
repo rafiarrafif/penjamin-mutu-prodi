@@ -1,9 +1,10 @@
 const STORAGE_KEY = 'simutu_scoring_target_units_v1'
 
 export const TARGET_UNIT_PRESETS = [
-  { value: 'angka', label: 'Angka biasa (tanpa satuan)' },
+  { value: 'angka', label: 'Angka bulat (integer)' },
+  { value: 'Rp', label: 'Rupiah (Rp)' },
   { value: '%', label: 'Persentase (%)' },
-  { value: 'skor', label: 'Skor (0–4)' },
+  { value: 'skor', label: 'Skor' },
   { value: 'rasio', label: 'Rasio' },
   { value: 'custom', label: 'Satuan lainnya...' },
 ] as const
@@ -64,21 +65,25 @@ export function formatScoringTarget(
   if (rate === null || rate === undefined || Number.isNaN(Number(rate))) {
     return '—'
   }
-  const num = Number(rate)
+  const num = Math.round(Number(rate))
+  const formatted = num.toLocaleString('id-ID')
   const cleanUnit = unit?.trim()
   if (cleanUnit === 'angka' || cleanUnit === 'none') {
-    return String(num)
+    return formatted
+  }
+  if (cleanUnit === 'Rp' || cleanUnit?.toLowerCase() === 'rupiah') {
+    return `Rp ${formatted}`
   }
   if (cleanUnit === '%') {
-    return `${num}%`
+    return `${formatted}%`
   }
   if (cleanUnit) {
-    return `${num} ${cleanUnit}`
+    return `${formatted} ${cleanUnit}`
   }
   // Heuristic when no explicit unit was saved:
-  // > 100 or <= 4 (typical count or 0-4 AMI score) -> plain number; otherwise legacy %
-  if (num > 100 || (num > 0 && num <= 4) || num === 0) {
-    return String(num)
+  // > 100 (e.g. target gaji / nominal / jumlah besar) or <= 4 -> plain integer
+  if (num > 100 || (num >= 0 && num <= 4)) {
+    return formatted
   }
-  return `${num}%`
+  return `${formatted}%`
 }

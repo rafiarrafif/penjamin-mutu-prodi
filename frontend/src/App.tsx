@@ -7,6 +7,10 @@ import LoginPage from './app/(public)/login/page'
 import LandingPage from './app/(public)/page'
 import NotFoundPage from './app/not-found'
 
+const PublicSubmissionPage = lazy(
+  () => import('./app/(public)/public/submissions/[id]/page'),
+)
+
 const DashboardPage = lazy(() => import('./app/(app)/dashboard/page'))
 const SubmissionsPage = lazy(() => import('./app/(app)/submissions/page'))
 const NewSubmissionPage = lazy(() => import('./app/(app)/submissions/new/page'))
@@ -60,6 +64,10 @@ export function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/auth/callback" element={<AuthCallbackPage />} />
         <Route path="/contact-admin" element={<ContactAdminPage />} />
+        <Route
+          path="/public/submissions/:id"
+          element={<PublicSubmissionPage />}
+        />
 
         <Route element={<ProtectedAppLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />

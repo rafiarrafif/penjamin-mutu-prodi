@@ -326,8 +326,8 @@ export default function PeriodsPage() {
           }
           const year = Number(row.tahun || row.year || start_date.slice(0, 4))
           const month = row.bulan || row.month ? Number(row.bulan || row.month) : null
-          const semester =
-            row.semester ? Number(row.semester) : null
+          const rawSem = row.semester ? Number(row.semester) : null
+          const semester: 1 | 2 | null = rawSem === 1 || rawSem === 2 ? rawSem : null
           await createMut.mutateAsync({
             frequency_code: freq,
             label,

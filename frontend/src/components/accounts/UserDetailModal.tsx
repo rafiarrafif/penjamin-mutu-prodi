@@ -140,7 +140,9 @@ export default function UserDetailModal({
     }
 
     try {
-      const res = await editMut.mutateAsync(changedPayload)
+      const res = await editMut.mutateAsync(
+        changedPayload as unknown as Parameters<typeof editMut.mutateAsync>[0],
+      )
       const updated: Account = res.data[0] ?? {
         ...user,
         ...changedPayload,

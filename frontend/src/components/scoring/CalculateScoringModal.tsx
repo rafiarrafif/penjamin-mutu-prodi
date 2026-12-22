@@ -1,6 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { ActionModal } from '@/components/shared/ActionModal'
@@ -24,6 +26,12 @@ import {
   CalculateScoringFormSchema,
   type CalculateScoringFormValues,
 } from '@/lib/api/schemas/scoring'
+import {
+  evaluateCrossRequirementMethod,
+  extractCrossRefsFromFormula,
+  findSamePeriodSubmission,
+  getMethodCrossLinks,
+} from '@/lib/scoring/cross-requirement'
 
 export interface CalculateScoringModalProps {
   isOpen: boolean
@@ -42,6 +50,7 @@ export default function CalculateScoringModal({
   onClose,
 }: CalculateScoringModalProps) {
   const { showToast } = useToast()
+  const queryClient = useQueryClient()
   const methodsQuery = useScoringMethodsQuery()
   const submissionsQuery = useSubmissionsQuery()
   const reqsQuery = useRequirementsQuery()
@@ -51,6 +60,7 @@ export default function CalculateScoringModal({
   const isLecturer = (role ?? '').toLowerCase() === 'lecturer'
   const scopeQuery = useMyDepartmentScopeQuery()
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [crossPending, setCrossPending] = useState(false)
 
   const reqMap = useMemo(
     () => new Map((reqsQuery.data ?? []).map((r) => [r.id, r.name])),
@@ -92,9 +102,14 @@ export default function CalculateScoringModal({
   })
 
   const selectedMethodId = form.watch('scoring_method_id')
+  const selectedSubmissionId = form.watch('submission_id')
   const selectedMethod = useMemo(
     () => methods.find((m) => m.id === selectedMethodId) ?? null,
     [methods, selectedMethodId],
+  )
+  const selectedSubmission = useMemo(
+    () => submissions.find((s) => s.id === selectedSubmissionId) ?? null,
+    [submissions, selectedSubmissionId],
   )
 
   const filteredSubmissions = useMemo(() => {
@@ -103,8 +118,102 @@ export default function CalculateScoringModal({
     return submissions.filter((s) => s.data_requirement_id === reqId)
   }, [submissions, selectedMethod])
 
+  const crossDetection = useMemo(() => {
+    if (!selectedMethod) {
+      return { hasCrossRefs: false, refs: [], unresolvedAliases: [] }
+    }
+    const savedLinks = {
+      ...getMethodCrossLinks(selectedMethod.id),
+      ...getMethodCrossLinks(
+        `${selectedMethod.data_requirements_objective || selectedMethod.dataRequirementsObjective || ''}::${selectedMethod.name}`,
+      ),
+    }
+    return extractCrossRefsFromFormula(
+      selectedMethod.formula,
+      reqsQuery.data ?? [],
+      savedLinks,
+    )
+  }, [selectedMethod, reqsQuery.data])
+
+  const crossMatchStatus = useMemo(() => {
+    if (!crossDetection.hasCrossRefs || !selectedSubmission) return null
+    const allSubs = submissionsQuery.data ?? []
+    const progId =
+      selectedSubmission.program_study_id ||
+      selectedSubmission.program_id ||
+      null
+    const items = crossDetection.refs.map((ref) => {
+      const matched = findSamePeriodSubmission(
+        allSubs,
+        ref.requirementId,
+        selectedSubmission.period_id,
+        progId,
+      )
+      return {
+        ...ref,
+        matchedSubmission: matched,
+      }
+    })
+    return {
+      periodId: selectedSubmission.period_id,
+      periodLabel:
+        periodMap.get(selectedSubmission.period_id) ??
+        selectedSubmission.period_id,
+      items,
+      missing: items.filter((i) => !i.matchedSubmission),
+    }
+  }, [crossDetection, selectedSubmission, submissionsQuery.data, periodMap])
+
   async function onSubmit(values: CalculateScoringFormValues) {
     setSubmitError(null)
+    if (selectedMethod && crossDetection.hasCrossRefs) {
+      const primarySub = submissions.find((s) => s.id === values.submission_id)
+      if (!primarySub) {
+        setSubmitError('Submission utama tidak ditemukan.')
+        return
+      }
+      setCrossPending(true)
+      try {
+        const result = await evaluateCrossRequirementMethod({
+          method: selectedMethod,
+          primarySubmission: primarySub,
+          allSubmissions: submissionsQuery.data ?? [],
+          allRequirements: reqsQuery.data ?? [],
+          periodLabel: periodMap.get(primarySub.period_id),
+        })
+        if (!result.ok) {
+          setSubmitError(result.error || 'Kalkulasi lintas kebutuhan gagal.')
+          showToast({
+            variant: 'error',
+            title: 'Kalkulasi lintas kebutuhan gagal',
+            description: result.error || 'Kalkulasi lintas kebutuhan gagal.',
+          })
+          return
+        }
+        void queryClient.invalidateQueries({ queryKey: ['scoring', 'results'] })
+        showToast({
+          variant: 'success',
+          title: `Skor lintas kebutuhan: ${result.value}`,
+          description: result.description,
+        })
+        onClose()
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Gagal menghitung rumus lintas kebutuhan.'
+        setSubmitError(message)
+        showToast({
+          variant: 'error',
+          title: 'Kalkulasi lintas kebutuhan gagal',
+          description: message,
+        })
+      } finally {
+        setCrossPending(false)
+      }
+      return
+    }
+
     try {
       const res = await calculateMut.mutateAsync(values)
       showToast({
@@ -143,7 +252,7 @@ export default function CalculateScoringModal({
     <ActionModal
       isOpen={isOpen}
       onClose={onClose}
-      isSubmitting={calculateMut.isPending}
+      isSubmitting={calculateMut.isPending || crossPending}
       onReset={() => {
         form.reset()
         setSubmitError(null)
@@ -198,6 +307,61 @@ export default function CalculateScoringModal({
           {...form.register('submission_id')}
         />
 
+        {crossDetection.hasCrossRefs && (
+          <div className="space-y-2">
+            <div className="rounded-[7px] border border-[#C4B5FD] bg-[#F5F3FF] px-3 py-2.5 text-[11.5px] text-[#5B21B6]">
+              <div className="font-bold">
+                Rumus Lintas Kebutuhan Data (Berlaku untuk Semua Periode)
+              </div>
+              <p className="mt-0.5 text-[11px] leading-snug text-[#6D28D9]">
+                Pengolahan otomatis mencocokkan file dari{' '}
+                <strong>
+                  {crossDetection.refs.map((r) => r.requirementName).join(', ')}
+                </strong>{' '}
+                pada <strong>periode yang sama</strong> dengan submission utama.
+              </p>
+            </div>
+
+            {crossMatchStatus && crossMatchStatus.missing.length > 0 && (
+              <div className="rounded-[7px] border border-amber-300 bg-amber-50 px-3 py-2.5 text-[11.5px] text-amber-900">
+                <div className="font-bold">
+                  ⚠ File Belum Lengkap untuk Periode {crossMatchStatus.periodLabel}
+                </div>
+                <p className="mt-0.5 text-[11px] leading-snug text-amber-800">
+                  Pengolahan membutuhkan file pada periode yang sama. Segera
+                  unggah kebutuhan data berikut terlebih dahulu:
+                </p>
+                <ul className="mt-1.5 space-y-1">
+                  {crossMatchStatus.missing.map((m) => (
+                    <li
+                      key={m.requirementId}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded bg-white/80 px-2 py-1 text-[11px]"
+                    >
+                      <span className="font-semibold text-amber-950">
+                        {m.requirementName}
+                      </span>
+                      <Link
+                        to={`/submissions/new?requirement_id=${encodeURIComponent(m.requirementId)}&period_id=${encodeURIComponent(crossMatchStatus.periodId)}`}
+                        onClick={onClose}
+                        className="font-bold text-brand-deep underline hover:text-brand-teal"
+                      >
+                        Unggah Sekarang &rarr;
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {crossMatchStatus && crossMatchStatus.missing.length === 0 && (
+              <div className="rounded-[7px] border border-[#B7E4C7] bg-[#ECFDF3] px-3 py-2 text-[11px] font-semibold text-[#157F4A]">
+                ✓ Semua file pasangan pada periode{' '}
+                {crossMatchStatus.periodLabel} sudah tersedia dan siap diolah.
+              </div>
+            )}
+          </div>
+        )}
+
         {submitError && (
           <DangerBanner title="Gagal memulai kalkulasi">
             {submitError}
@@ -216,7 +380,7 @@ export default function CalculateScoringModal({
           <Button
             type="submit"
             variant="action"
-            isLoading={calculateMut.isPending}
+            isLoading={calculateMut.isPending || crossPending}
             loadingText="Menghitung..."
           >
             Mulai Kalkulasi

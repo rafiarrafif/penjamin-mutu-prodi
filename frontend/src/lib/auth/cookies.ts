@@ -2,7 +2,7 @@ export const SESSION_COOKIE_NAME = 'simutu_session_token'
 
 export function getBackendEndpoint(): string {
   return (
-    process.env.BACKEND_ENDPOINT || 'https://server1.simutu.my.id'
+    process.env.BACKEND_ENDPOINT || 'https://server2.simutu.my.id'
   ).replace(/\/+$/, '')
 }
 

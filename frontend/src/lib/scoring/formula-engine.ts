@@ -192,8 +192,12 @@ export interface FormulaValidationResult {
 export function validateScoringFormula(
   formula: string,
   allowedVariables: string[] = [],
+  options?: { allowExtendedFunctions?: boolean },
 ): FormulaValidationResult {
   const trimmed = formula.trim()
+  const useExtended =
+    options?.allowExtendedFunctions ??
+    /\bref_[a-z0-9_]+__[A-Za-z_][A-Za-z0-9_]*\b/.test(trimmed)
   if (!trimmed) {
     return {
       valid: false,
@@ -233,8 +237,12 @@ export function validateScoringFormula(
           if (BLOCKED_IDENTIFIERS.has(fnName)) {
             blockedFound = fnName
           } else if (
-            typeof (standardMath as unknown as Record<string, unknown>)[fnName] !==
-            'function'
+            typeof (
+              (useExtended ? math : standardMath) as unknown as Record<
+                string,
+                unknown
+              >
+            )[fnName] !== 'function'
           ) {
             unknownFnError =
               UNSUPPORTED_CUSTOM_FUNCTION_HINTS[fnName] ??

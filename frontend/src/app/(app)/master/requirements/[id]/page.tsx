@@ -398,7 +398,7 @@ export default function RequirementDetailPage() {
                               m.target_unit ??
                                 getSavedTargetUnit(
                                   m.id,
-                                  `${m.data_requirements_objective || id}::${m.name}`,
+                                  `${m.data_requirements_objective || requirementId}::${m.name}`,
                                 ),
                             )}
                           </td>

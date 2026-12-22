@@ -105,7 +105,7 @@ export default function CoveragePage() {
             : latest.status
         items.push({
           program_id: prog.id,
-          program_code: prog.sortname || prog.code || prog.slug,
+          program_code: prog.sortname || prog.code || prog.slug || undefined,
           program_name: prog.name,
           requirement_id: req.id,
           requirement_name: req.name,

@@ -37,7 +37,7 @@ export function markAccountSoftDeleted(account: Account) {
     )
   ) {
     softDeletedAccounts = [
-      { ...account, deleted_at: new Date().toISOString() },
+      { ...account, deletedAt: new Date().toISOString() },
       ...softDeletedAccounts,
     ]
   }

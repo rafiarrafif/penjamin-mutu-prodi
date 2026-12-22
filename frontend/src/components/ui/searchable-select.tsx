@@ -14,6 +14,9 @@ import { cn } from '@/lib/utils'
 export interface SearchableSelectOption {
   value: string
   label: string
+  badge?: string
+  badgeTone?: 'default' | 'success' | 'warning'
+  title?: string
 }
 
 export interface SearchableSelectProps
@@ -185,8 +188,9 @@ export const SearchableSelect = forwardRef<
         )}
       >
         <span
+          title={selectedOption?.title ?? selectedOption?.label}
           className={cn(
-            'truncate',
+            'min-w-0 flex-1 truncate',
             !selectedOption && placeholder ? 'text-ink-subtle' : '',
           )}
         >
@@ -194,6 +198,20 @@ export const SearchableSelect = forwardRef<
             ? selectedOption.label
             : placeholder || '— Pilih opsi —'}
         </span>
+        {selectedOption?.badge && (
+          <span
+            className={cn(
+              'shrink-0 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+              selectedOption.badgeTone === 'success'
+                ? 'bg-[#ECFDF3] text-[#157F4A]'
+                : selectedOption.badgeTone === 'warning'
+                  ? 'bg-amber-50 text-amber-800'
+                  : 'bg-surface-subtle text-ink-muted',
+            )}
+          >
+            {selectedOption.badge}
+          </span>
+        )}
         <ChevronDown
           className={cn(
             'h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform',
@@ -269,6 +287,10 @@ export const SearchableSelect = forwardRef<
                   <button
                     key={opt.value}
                     type="button"
+                    title={
+                      opt.title ??
+                      (opt.badge ? `${opt.label} (${opt.badge})` : opt.label)
+                    }
                     onClick={() => selectValue(opt.value)}
                     className={cn(
                       'flex w-full items-center justify-between gap-2 rounded-[5px] px-2.5 py-1.5 text-left text-[12px] cursor-pointer',
@@ -277,10 +299,26 @@ export const SearchableSelect = forwardRef<
                         : 'text-ink-primary hover:bg-surface-subtle',
                     )}
                   >
-                    <span className="truncate">{opt.label}</span>
-                    {isSelected && (
-                      <Check className="h-3.5 w-3.5 shrink-0 text-brand-teal" />
-                    )}
+                    <span className="min-w-0 flex-1 truncate">{opt.label}</span>
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      {opt.badge && (
+                        <span
+                          className={cn(
+                            'whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+                            opt.badgeTone === 'success'
+                              ? 'bg-[#ECFDF3] text-[#157F4A]'
+                              : opt.badgeTone === 'warning'
+                                ? 'bg-amber-50 text-amber-800'
+                                : 'bg-surface-subtle text-ink-muted',
+                          )}
+                        >
+                          {opt.badge}
+                        </span>
+                      )}
+                      {isSelected && (
+                        <Check className="h-3.5 w-3.5 shrink-0 text-brand-teal" />
+                      )}
+                    </span>
                   </button>
                 )
               })

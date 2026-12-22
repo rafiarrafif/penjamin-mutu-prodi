@@ -2,7 +2,7 @@
 
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Lock } from 'lucide-react'
+import { Globe, Link2, Lock } from 'lucide-react'
 
 const LazySubmissionDataModal = lazy(
   () => import('@/components/scoring/SubmissionDataModal'),
@@ -15,6 +15,7 @@ import { TableSkeleton } from '@/components/shared/Skeleton'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { DangerBanner } from '@/components/ui/alert-banner'
 import { Button } from '@/components/ui/button'
+import { useToast } from '@/components/ui/toast'
 import { countSubmissionsByStatus } from '@/features/derived/use-derived'
 import {
   usePeriodsQuery,
@@ -25,6 +26,10 @@ import { formatRoleLabel } from '@/features/session/rbac'
 import { useSession } from '@/features/session/session-context'
 import { useSubmissionsQuery } from '@/features/submissions/use-submissions'
 import { formatFileSize } from '@/lib/api/download'
+import {
+  copyTextToClipboard,
+  getPublicSubmissionUrl,
+} from '@/lib/public-links'
 import type {
   Submission,
   SubmissionStatus,
@@ -37,6 +42,7 @@ function formatTimestamp(iso?: string | null): string {
 
 export default function SubmissionsPage() {
   const { role } = useSession()
+  const { showToast } = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
   const [filterReqId, setFilterReqId] = useState('')
   const [filterPeriodId, setFilterPeriodId] = useState('')
@@ -127,6 +133,12 @@ export default function SubmissionsPage() {
                   Rahasia
                 </span>
               )}
+              {row.is_public && (
+                <span className="inline-flex items-center gap-0.5 rounded-[4px] border border-[#C4E6D3] bg-[#F2FBF6] px-1.5 py-0.5 text-[10px] font-bold text-[#157F4A]">
+                  <Globe className="h-2.5 w-2.5" aria-hidden="true" />
+                  Publik
+                </span>
+              )}
             </div>
           </div>
         )
@@ -207,7 +219,32 @@ export default function SubmissionsPage() {
           ft.startsWith('image/') ||
           /\.(pdf|png|jpe?g|gif|webp)$/i.test(fn)
         return (
-          <div className="inline-flex items-center gap-1.5">
+          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+            {row.is_public && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                title="Salin tautan publik tanpa login"
+                onClick={() => {
+                  const url = getPublicSubmissionUrl(row.id)
+                  void copyTextToClipboard(url).then((ok) => {
+                    showToast({
+                      variant: ok ? 'success' : 'error',
+                      title: ok
+                        ? 'Link publik disalin'
+                        : 'Gagal menyalin link publik',
+                      description: ok
+                        ? url
+                        : 'Silakan buka detail dan salin tautan secara manual.',
+                    })
+                  })
+                }}
+              >
+                <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Salin Link</span>
+              </Button>
+            )}
             {row.entry && !isPdfOrImage && (
               <Button
                 type="button"
